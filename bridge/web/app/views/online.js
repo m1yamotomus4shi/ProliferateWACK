@@ -47,7 +47,7 @@ export async function render(view, params = {}) {
     </div>
     <div id="olBody"></div>
     <details class="panel ol-settings" id="olSettings">
-      <summary><b>Online rooms</b> <span class="dim small" id="olRelayState"></span></summary>
+      <summary><b>Relay server (optional)</b> <span class="dim small" id="olRelayState"></span></summary>
       <div class="ol-set-body">
         <label class="field">Relay server address
           <input type="url" id="olRelay" placeholder="wss://relay.example.org" spellcheck="false" autocomplete="off"></label>
@@ -91,7 +91,7 @@ export async function render(view, params = {}) {
     const r = relay();
     $('#olRelay').value = opts.relay != null ? opts.relay : '';
     $('#olRelay').placeholder = info.relayDefault || 'wss://relay.example.org';
-    $('#olRelayState').textContent = r ? '· online codes on' : '· online codes off';
+    $('#olRelayState').textContent = r ? '· on' : '· not used';
     $('#olRelayNote').innerHTML = r
       ? `Online rooms go through <code>${esc(r)}</code>. The relay only passes messages between you and your friends; it never sees your deck files.`
       : 'No relay is set up, so online codes are off. Friends on the same home network (Wi-Fi) can still join with your address. Online codes will work once a relay address is filled in above or comes with an update.';
@@ -514,7 +514,7 @@ export async function render(view, params = {}) {
           <label class="field">Your name<input type="text" id="olJName" maxlength="24" value="${esc(opts.name || '')}" placeholder="Friend" spellcheck="false" autocomplete="nickname"></label>
           <label class="field" style="margin-top:12px">Game code or address
             <input type="text" id="olJCode" value="${esc(prefill || opts.join || '')}" placeholder="${onPhone() ? (r ? 'Code, or paste an invite' : 'Paste the invite') : r ? 'K7QP4M  or  192.168.1.20:7780/K7QP4M' : onAndroid() ? '192.168.1.20:7780/K7QP4M' : 'K7QM-4TXP-9RBD'}" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off"></label>
-          <p class="small dim ol-join-hint">${r ? 'A 6-letter code joins online. An address joins over your home network.' : 'Online codes are off (no relay set up): pick a game on your Wi-Fi below, or ask your host for their home-network address.'}</p>
+          <p class="small dim ol-join-hint">${!onAndroid() ? "Paste your host's game code. An address or a game on your Wi-Fi works too." : r ? 'A 6-letter code joins online. An address joins over your home network.' : 'Pick a game on your Wi-Fi below, or ask your host for their home-network address.'}</p>
           <div class="row" style="margin-top:12px"><button type="button" class="btn primary" id="olJoin">${icon('users', 'sm')} Join</button></div>
           <div id="olJoinErr" style="margin-top:12px"></div>
           <details class="ol-lan"><summary class="small">Game code not working? Swap codes by hand</summary><div id="olJCodes"></div></details><!-- fork: connect with codes -->
@@ -522,7 +522,7 @@ export async function render(view, params = {}) {
             <div id="olLanList" aria-live="polite"><p class="small dim">Looking for games on your Wi-Fi…</p></div></div>
         </section>
         <section class="panel ol-help" data-m-fold aria-labelledby="h-olhow"><div class="panel-title"><h2 id="h-olhow">How it works</h2></div>
-          <ol class="small dim"><li>Your host opens a room and tells you the code.</li><li>You pick one of your decks; its list goes to the host's Proliferate, which checks it.</li>
+          <ol class="small dim"><li>Your host opens a room and sends you the game code.</li><li>You pick one of your decks; its list goes to the host's Proliferate, which checks it.</li>
           <li>When everyone is ready the host starts. You see only your own hand; Forge on the host's ${onAndroid() ? 'phone or PC' : 'PC'} runs every rule.</li></ol></section>
       </div>`;
     if (onAndroid()) body.querySelector('#olJCodes').parentElement.remove();
