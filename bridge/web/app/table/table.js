@@ -668,7 +668,9 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     if (!m || !m.name || gameOver) { if (w) w.hidden = true; return; }
     if (!w) { w = el('div', 'tw-waiting'); w.setAttribute('role', 'status'); root.appendChild(w); }
     w.hidden = false;
-    if (m.disconnected && typeof m.graceLeft === 'number') {
+    if (m.disconnected && m.graceLeft > 86400) {   // fork: no time limit, the game waits
+      w.textContent = `Waiting for ${m.name} to reconnect. The game is paused${isRemote ? '.' : '; you can remove them in Play with friends.'}`;
+    } else if (m.disconnected && typeof m.graceLeft === 'number') {
       let left = m.graceLeft;
       const paint = () => { w.textContent = `Waiting for ${m.name} to reconnect (${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')})…`; };
       paint();
@@ -4604,8 +4606,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     b.classList.add('tw-armed');
     clearTimeout(exitTimer);
     exitTimer = setTimeout(() => { exitArmed = 0; b.classList.remove('tw-armed'); b.blur(); }, armMs);
-    // 0.3.3: alone against the AI the game waits as long as you like; only a game with friends has a limit (OnlineHost.GRACE_SECONDS)
-    toast(`Click again to leave. The game waits for you until you rejoin${isRemote || withFriends ? ' (up to 3 minutes, then you concede)' : ''}. To give up, use Concede.`, '', root.classList.contains('tw-touch') ? 6000 : undefined);
+    // fork: the game waits as long as you like, with friends too (OnlineHost.GRACE_SECONDS)
+    toast(`Click again to leave. The game waits for you until you rejoin. To give up, use Concede.`, '', root.classList.contains('tw-touch') ? 6000 : undefined);
   };
 
   root.addEventListener('click', e => {

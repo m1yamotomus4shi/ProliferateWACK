@@ -1051,6 +1051,8 @@ body:has(#tableLayer:not([hidden])) #updateNotices { display: none !important; }
 /* ---- Home: a short hero band, the six modes in one row, one row of recent decks */
 .home .hero { grid-template-columns: minmax(0, 1fr) auto; gap: 24px; padding: clamp(16px, 2.4vh, 28px) clamp(22px, 2.4vw, 40px); }
 .home .brand-hero { width: clamp(170px, 12vw, 240px); margin: 0 0 2px; }
+.home .brand-hero.wack-title { width: auto; font-size: clamp(22px, 2vw, 32px); font-weight: 800; letter-spacing: .03em; color: var(--accent); }   /* fork */
+.home .wack-update { margin: 4px 0 10px; }
 .home .hero .page-head .eyebrow { margin-bottom: 2px; }
 .home .hero h1 { font-size: clamp(30px, 4vh, 42px); }
 .home .hero p { margin: 4px 0 clamp(10px, 1.6vh, 16px); max-width: 1100px; font-size: 15.5px; }

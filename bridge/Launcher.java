@@ -530,6 +530,41 @@ public class Launcher {
         return d == null || d.isBlank() ? bridge.resolve("build") : Path.of(d).toAbsolutePath();
     }
 
+    // fork: the WebRTC library for "connect with codes" (bridge/src/mtgar/bridge/P2p.java), pinned by SHA-256
+    static final String WEBRTC_VERSION = "1.0.2";
+    static final String WEBRTC_URL = "https://repo1.maven.org/maven2/dev/onvoid/webrtc/webrtc-java/" + WEBRTC_VERSION + "/";
+
+    /** The two jars in tools/webrtc (downloaded once), as a classpath. */
+    static String webrtcClasspath() throws IOException {
+        String os = System.getProperty("os.name").toLowerCase(), arm = System.getProperty("os.arch").equals("aarch64") ? "aarch64" : "x86_64";
+        String platform = WINDOWS ? "windows-x86_64" : os.contains("mac") ? "macos-" + arm : null;
+        if (platform == null) throw new IOException("No pinned WebRTC library for this system (Windows and Mac only).");
+        java.util.Map<String, String> pins = java.util.Map.of(
+                "", "a4e2ef7b86baa8903b701ddbc889fbab246d48d6a3a7164c1c96db32787a6468", "-windows-x86_64", "8a8107f184e5ef6ca39e523b6207fbef99a32d5fc296e8befc1a72e8204ad25d", "-macos-aarch64", "e408a0eaba75d557d69fc6bd5a4add3d5c382fe889e4e0e4a5c62af25e26ed01", "-macos-x86_64", "8e802b145c92dc4aac49695b91bf66a49ba327532cb743ca4aee60c402617002");
+        List<String> jars = new ArrayList<>();
+        for (String classifier : List.of("", "-" + platform)) {
+            String name = "webrtc-java-" + WEBRTC_VERSION + classifier + ".jar";
+            Path jar = tools.resolve("webrtc").resolve(name);
+            if (!Files.exists(jar) || !sha256(jar).equals(pins.get(classifier))) {
+                System.out.println("== Downloading " + name + " ...");
+                Files.createDirectories(jar.getParent());
+                HttpResponse<Path> r;
+                try {
+                    r = HttpClient.newHttpClient()
+                            .send(HttpRequest.newBuilder(URI.create(WEBRTC_URL + name)).build(), HttpResponse.BodyHandlers.ofFile(jar));
+                } catch (InterruptedException e) {
+                    throw new IOException("Interrupted", e);
+                }
+                if (r.statusCode() != 200 || !sha256(jar).equals(pins.get(classifier))) {
+                    Files.deleteIfExists(jar);
+                    throw new IOException(name + " could not be downloaded, or is not the pinned file.");
+                }
+            }
+            jars.add(jar.toString());
+        }
+        return String.join(File.pathSeparator, jars);
+    }
+
     /** Compile bridge/src and bridge/test into bridge/build (a few seconds). */
     static boolean buildBridge() throws Exception {
         Path jar = forgeJar();
@@ -538,7 +573,8 @@ public class Launcher {
             return false;
         }
         // a test build with its own folder holds engine patches compiled ahead of the jar: a class they add is only there
-        String cp = (System.getenv("PROLIFERATE_BUILD_DIR") == null ? "" : buildDir() + java.io.File.pathSeparator) + jar;
+        String cp = (System.getenv("PROLIFERATE_BUILD_DIR") == null ? "" : buildDir() + java.io.File.pathSeparator) + jar
+                + File.pathSeparator + webrtcClasspath();
         List<String> args = new ArrayList<>(List.of("-d", buildDir().toString(), "-cp", cp,
                 "-encoding", "UTF-8", "-nowarn"));
         for (String dir : List.of("src", "test")) {
@@ -743,7 +779,7 @@ public class Launcher {
     /** "java -cp bridge/build;forge.jar <mainClass>" using the same Java that runs this launcher. */
     static List<String> javaCommand(String mainClass) throws IOException {
         String java = Path.of(System.getProperty("java.home"), "bin", WINDOWS ? "java.exe" : "java").toString();
-        String cp = buildDir() + File.pathSeparator + forgeJar();
+        String cp = buildDir() + File.pathSeparator + forgeJar() + File.pathSeparator + webrtcClasspath();
         return new ArrayList<>(List.of(java, "-Xmx4096m", "-Dio.netty.tryReflectionSetAccessible=true",
                 "-Dfile.encoding=UTF-8", "-cp", cp, mainClass));
     }

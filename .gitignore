@@ -20,6 +20,7 @@ engine/sim-game1.log
 # ---- Downloaded toolchains (setup.bat downloads them again) --------------------------------------
 tools/jdk-*/
 tools/apache-maven-*/
+tools/webrtc/
 
 # ---- Raw CC0 source recordings for the sound effects (tools/audio/fetch_sources.py downloads them again;
 #      licences in tools/audio/SOURCES.md). The rendered effects in bridge/web/app/assets/sfx are committed. ----

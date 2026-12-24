@@ -24,7 +24,7 @@ const store = {
 };
 
 /** The full notes of a version: its release page (the release exists before anybody can have the version). */
-export const fullNotesUrl = version => `https://github.com/cmiles7888/Proliferate/releases/tag/v${encodeURIComponent(version)}`;
+export const fullNotesUrl = version => `https://github.com/m1yamotomus4shi/ProliferateWACK/releases/tag/v${encodeURIComponent(version)}`;
 
 /** The section under "## In short" (up to the next heading), or "" when the notes have none. */
 export function inShort(md) {

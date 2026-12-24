@@ -78,8 +78,11 @@ import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
  * POST /api/online/start | stop | kick | chat. Guest protocol: docs/MULTIPLAYER.md.
  */
 final class OnlineHost {
-    /** A friend whose connection drops may come back within this many seconds; after that the seat concedes. */
-    static final long GRACE_SECONDS = 180;
+    /**
+     * Fork: a friend whose connection drops keeps their seat until they are back (ten years = no limit; upstream concedes
+     * after 180 s). The game pauses at their decision; the host can still remove them (their seat then concedes).
+     */
+    static final long GRACE_SECONDS = 10L * 365 * 24 * 3600;
     /** After the host's own table joined, how long the game waits for the friends' tables before it starts anyway. */
     static final long JOIN_WAIT_MS = 60_000;
     static final int MAX_FRAME = 64 * 1024, MAX_DECK_TEXT = 32 * 1024, MAX_DECK_LINES = 300, MAX_DECK_CARDS = 250;
@@ -309,12 +312,35 @@ final class OnlineHost {
             case "/api/online/lobby": return hostView();
             case "/api/online/host": return post ? host(body(ex)) : null;
             case "/api/online/start": return post ? start(body(ex)) : null;
-            case "/api/online/stop": return post ? stopHosting("The host closed the room.") : null;
+            case "/api/online/stop": {
+                if (!post) return null;
+                JsonObject stopped = stopHosting("The host closed the room.");
+                try { p2p("stop", null); } catch (Exception e) { /* no WebRTC in this build */ }
+                return stopped;
+            }
             case "/api/online/kick": return post ? kick(str(body(ex), "id")) : null;
             case "/api/online/chat": return post ? hostChat(str(body(ex), "text")) : null;
             case "/api/online/internet": return post ? internet(bool(body(ex), "on", false)) : null;   // R16 upnp
+            case "/api/online/p2p/invite": return post ? p2p("invite", null) : null;   // fork: connect with codes (P2p.java)
+            case "/api/online/p2p/reply": return post ? p2p("reply", body(ex)) : null;
+            case "/api/online/p2p/accept": return post ? p2p("accept", body(ex)) : null;
+            case "/api/online/p2p/status": return p2p("status", null);
             case "/api/online/discover": return discover();   // R22 p2p: games on this Wi-Fi (LanDiscovery)
             default: return null;
+        }
+    }
+
+    /** Fork: P2p by name, so a build without it (Android, or the WebRTC jar missing) still runs. */
+    private JsonObject p2p(String action, JsonObject body) throws Exception {
+        try {
+            var m = Class.forName("mtgar.bridge.P2p").getDeclaredMethod("api", String.class, JsonObject.class, JsonObject.class);
+            return (JsonObject) m.invoke(null, action, body, "reply".equals(action) ? hostView() : null);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            Throwable c = e.getCause();
+            if (c instanceof LinkageError) throw new IOException("Connecting with codes doesn't work on this computer.");
+            throw c instanceof Exception x ? x : new IOException(c);
+        } catch (ClassNotFoundException | NoClassDefFoundError e) {
+            throw new IOException("This build can't connect with codes.");
         }
     }
 
@@ -432,6 +458,7 @@ final class OnlineHost {
         String relayUrl = cleanRelay(req.has("relay") && !str(req, "relay").isBlank() ? str(req, "relay") : defaultRelay());
         boolean wantOnline = bool(req, "online", relayUrl != null) && relayUrl != null;
         room = r;
+        Awake.start();   // fork: a sleeping host ends the game for everyone
         // home-network listener (R16 upnp: also for internet friends: the router forwards them to it)
         if ((wantLan || wantNet) && r.listener == null) {
             try {
@@ -484,6 +511,7 @@ final class OnlineHost {
             return o;
         }
         room = null;
+        Awake.stop();   // fork
         List<Session> all;
         synchronized (r.sessions) { all = new ArrayList<>(r.sessions); }
         for (Session s : all) {

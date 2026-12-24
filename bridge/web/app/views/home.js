@@ -53,7 +53,8 @@ export async function render(view) {
   view.innerHTML = `
     <section class="hero">
       <div>
-        <img class="brand-hero" src="assets/brand/proliferate-bloom-wordmark-gold.svg" alt="Proliferate">
+        <div class="brand-hero wack-title">PROLIFERATE: WACK Version</div>
+        <div class="wack-update"><a class="btn sm" href="https://github.com/m1yamotomus4shi/ProliferateWACK/releases" target="_blank" rel="noopener">Check for updates</a></div>
         <div class="page-head" style="margin:0"><div><div class="eyebrow">Commander · 4-player · against the AI</div></div></div>
         <h1>Play. Test. <em>Refine.</em></h1>
         <p>Play your decks against three AI opponents, or put a list through hundreds of test games and see exactly how it performs.</p>

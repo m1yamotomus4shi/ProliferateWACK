@@ -157,7 +157,7 @@ final class AppUpdate {
     }
 
     /** Where the Mac build sends you for a new version. */
-    static final String DOWNLOAD_PAGE = "https://proliferatemtg.com/download/";
+    static final String DOWNLOAD_PAGE = "https://github.com/m1yamotomus4shi/ProliferateWACK/releases/latest";
 
     /** Parses latest.json for this app's own flavour (see the two-argument form). */
     static Manifest parseManifest(String text) throws IOException {

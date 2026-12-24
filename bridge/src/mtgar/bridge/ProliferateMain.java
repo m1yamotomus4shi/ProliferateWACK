@@ -185,6 +185,10 @@ public final class ProliferateMain {
         Path java = root.resolve("runtime").resolve("bin").resolve(isWindows() ? "java.exe" : "java");
         if (!Files.exists(java)) java = Path.of(System.getProperty("java.home"), "bin", isWindows() ? "java.exe" : "java");
         String cp = appDir.resolve("bridge.jar") + File.pathSeparator + appDir.resolve("forge.jar");
+        // fork: the WebRTC library ("connect with codes"), when this build has it
+        try (var jars = Files.newDirectoryStream(appDir, "webrtc-java-*.jar")) {
+            for (Path lib : jars) cp += File.pathSeparator + lib;
+        }
         // R14 release: the heap follows the PC (40% of the memory, 1.5 to 2.5 GB; PROLIFERATE_HEAP_MB overrides) instead
         // of a fixed 4 GB that a 4 GB laptop cannot back; an out-of-memory error ends the server (and says so) instead of
         // leaving a half-working game.

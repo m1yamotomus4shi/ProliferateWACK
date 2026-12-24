@@ -8,7 +8,7 @@
 import { dialog, esc, toast } from './ui.js';
 
 export const DISCORD_URL = 'https://discord.gg/Yka6ZMcmhU';
-export const ISSUES_URL = 'https://github.com/cmiles7888/Proliferate/issues/new';
+export const ISSUES_URL = 'https://github.com/m1yamotomus4shi/ProliferateWACK/issues/new';
 
 const get = async url => { try { const r = await fetch(url, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
 
@@ -227,7 +227,7 @@ export async function reportBug(game = null, again = '') {
       const ph = '(write one or two sentences here)', at = t.value.indexOf(ph);
       if (at >= 0) { t.focus(); t.setSelectionRange(at, at + ph.length); t.scrollTop = 0; }
     },
-    buttons: [{ label: 'Cancel', value: '' }, { label: 'Copy and open GitHub', value: 'github' }, { label: 'Copy and open Discord', value: 'discord', kind: 'primary' }] });
+    buttons: [{ label: 'Cancel', value: '' }, { label: 'Copy and open GitHub', value: 'github', kind: 'primary' }] });
   const v = r && r.value;
   if (!v) return false;
   const ok = await copy(edited);

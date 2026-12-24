@@ -7,4 +7,4 @@ export const LEGAL_HTML = `
   <p>Card images are provided by <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a> (or your local Forge image cache).
      Scryfall is not produced by or endorsed by Wizards of the Coast. Proliferate never charges for access to card data or images.</p>
   <p>Rules engine and AI: <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>, licensed under the GNU GPL v3.0.
-     Proliferate is also free software under the GPL-3.0-or-later; its complete source code is at <a href="https://github.com/cmiles7888/Proliferate" target="_blank" rel="noopener">github.com/cmiles7888/Proliferate</a>.</p><!-- R15 lab-verify (release proposal) -->`;
+     Proliferate is also free software under the GPL-3.0-or-later; this is a modified version of <a href="https://github.com/cmiles7888/Proliferate" target="_blank" rel="noopener">cmiles7888/Proliferate</a>, and its complete source code is at <a href="https://github.com/m1yamotomus4shi/ProliferateWACK" target="_blank" rel="noopener">github.com/m1yamotomus4shi/ProliferateWACK</a>.</p><!-- R15 lab-verify (release proposal) -->`;

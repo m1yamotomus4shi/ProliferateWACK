@@ -46,7 +46,7 @@ echo "== 1/6 build the bridge"
 rm -rf "$STAGE" "$APP" "$DMG"
 mkdir -p "$STAGE/classes" "$STAGE/lib" "$C/MacOS" "$C/Resources" "$C/app" "$C/home/forge-run" "$C/home/decks-seed"
 find "$ROOT/bridge/src" -name '*.java' > "$STAGE/sources.txt"
-"$JAVA_HOME/bin/javac" -d "$STAGE/classes" -cp "$FORGE_JAR" -encoding UTF-8 -nowarn @"$STAGE/sources.txt"
+"$JAVA_HOME/bin/javac" -d "$STAGE/classes" -cp "$FORGE_JAR:$(ls "$ROOT"/tools/webrtc/*.jar | tr '\n' ':')" -encoding UTF-8 -nowarn @"$STAGE/sources.txt"
 
 echo "== 2/6 jars (version.txt and release.properties inside bridge.jar, as tools/package-app.ps1 does)"
 cp "$ROOT/version.txt" "$STAGE/classes/mtgar/bridge/version.txt"
@@ -55,6 +55,7 @@ cp "$ROOT/version.txt" "$STAGE/classes/mtgar/bridge/version.txt"
 { grep -vE '^\s*(online|store)\s*=' "$ROOT/release.properties" | tr -d '\r'; echo "online=off"; echo "store=off"; } > "$STAGE/classes/mtgar/bridge/release.properties"
 "$JAVA_HOME/bin/jar" --create --file "$C/app/bridge.jar" -C "$STAGE/classes" .
 cp "$FORGE_JAR" "$C/app/forge.jar"
+cp "$ROOT"/tools/webrtc/webrtc-java-*.jar "$C/app/"   # fork: connect with codes
 
 echo "== 3/6 Java runtimes (jlink)"
 MODULES="java.se,jdk.unsupported,jdk.crypto.ec,jdk.zipfs,jdk.httpserver,jdk.net,jdk.localedata,jdk.management"

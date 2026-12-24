@@ -13,7 +13,7 @@ export default async ({ eq, page, root }) => {
     eq('the panel takes the short list', afterUpdateNotes(md), '- One\n- Two');
     eq('no short list', inShort('## A\n\nNew:\n- x'), '');
     eq('older notes as before', afterUpdateNotes('## A\n\nIntro\n\nNew:\n- x\n\nSomething not working? Tell us'), 'New:\n- x');
-    eq('the link', fullNotesUrl('0.3.3'), 'https://github.com/cmiles7888/Proliferate/releases/tag/v0.3.3');
+    eq('the link', fullNotesUrl('0.3.3'), 'https://github.com/m1yamotomus4shi/ProliferateWACK/releases/tag/v0.3.3');
     const say = o => decide({ version: '0.3.3', seen: '0.3.2', returning: true, notes: md, ...o });
     eq('shown after an update', say({}), 'show');
     eq('coming from before the panel existed', say({ seen: null }), 'show');

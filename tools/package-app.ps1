@@ -57,7 +57,11 @@ try { & "$jdk\bin\java.exe" "$root\bridge\Launcher.java" packed-check; $old = $L
 if ($old) { throw "The packed card files are older than engine\patches (listed above). Run: java bridge/Launcher.java setup, then package again." }
 $sources = Get-ChildItem "$root\bridge\src" -Recurse -Filter "*.java" | ForEach-Object { '"' + ($_.FullName -replace '\\', '/') + '"' }
 Set-Content "$stage\sources.txt" $sources -Encoding ascii
-& "$jdk\bin\javac.exe" -d "$stage\classes" -cp $forgeJar.FullName -encoding UTF-8 -nowarn "@$stage\sources.txt"
+# fork: the WebRTC library (bridge/Launcher.java downloads and checks it)
+$webrtc = @(Get-ChildItem "$root\tools\webrtc\webrtc-java-*.jar" -ErrorAction SilentlyContinue)
+if ($webrtc.Count -ne 2) { throw "Expected the two WebRTC jars in tools\webrtc. Run: java bridge/Launcher.java test p2pTunnel" }
+$cp = (@($forgeJar.FullName) + $webrtc.FullName) -join ';'
+& "$jdk\bin\javac.exe" -d "$stage\classes" -cp $cp -encoding UTF-8 -nowarn "@$stage\sources.txt"
 if ($LASTEXITCODE) { throw "build failed" }
 
 Write-Host "== 2/6 stage jars (with version.txt and release.properties inside bridge.jar: see Release.java)"
@@ -74,6 +78,7 @@ $relLines += "store=" + $(if ($Store) { "on" } else { "off" })   # 2026-12-18: R
 Write-Host ("   build flavour: " + $(if ($Friends) { "friends (online play on)" } elseif ($Store) { "Microsoft Store (public; the Store installs updates)" } else { "public (online play off: Coming soon)" }))
 & "$jdk\bin\jar.exe" --create --file "$stage\lib\bridge.jar" -C "$stage\classes" .
 Copy-Item $forgeJar.FullName "$stage\lib\forge.jar"
+Copy-Item $webrtc.FullName "$stage\lib"
 
 Write-Host "== 3/6 Java runtime (jlink, keeps bin\java.exe for the server process)"
 & "$jdk\bin\jlink.exe" --add-modules "java.se,jdk.unsupported,jdk.crypto.ec,jdk.zipfs,jdk.httpserver,jdk.net,jdk.localedata,jdk.management" `

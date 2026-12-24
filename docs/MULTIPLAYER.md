@@ -90,6 +90,31 @@ Wi-Fi address while the room is open (mobile-data addresses are never offered, `
   Proliferate."; the friends' port, discovery and any router forward end). On Android Quit only closes the window and the
   process lives on, so the room must not stay open behind it.
 
+## Connect with codes (fork addition)
+
+A direct connection for friends in other houses, with no server, port forwarding or extra app (PC and Mac builds).
+
+1. **Host:** open a room with **Home network** ticked.
+2. **Friend:** Join a game > **Make my code**, and send the code to the host in a private message.
+3. **Host:** paste it under **connect with codes**, press **Make reply**, and send the reply back.
+4. **Friend:** paste the reply and press **Connect**. The lobby opens as usual.
+
+How it works (`bridge/src/mtgar/bridge/P2p.java`): a WebRTC data channel carries the friend's ordinary WebSocket to the
+host's friends' port, so room code, seat token, limits and hidden information work exactly as on a home network.
+Traffic is encrypted and goes straight between the two computers. Only STUN servers (Google, Cloudflare) are contacted,
+to learn each side's public address. **The codes contain your IP addresses:** send them privately.
+
+Limits: there is no relay fallback (TURN), so some networks cannot connect (use Tailscale then). If the connection is
+lost, swap new codes. Test: `java bridge/Launcher.java test p2pTunnel`.
+
+## Dropped players (fork change)
+
+A friend who drops keeps their seat for as long as the game runs (upstream: 3 minutes; where this page says 3 minutes,
+this replaces it). The game pauses when it needs their decision, and they get the board and that decision again when
+they return, also after closing or crashing their app (the seat key is saved on their computer; they join the same room
+code). The host can remove a player who isn't coming back. **The host is different:** the game lives only in the host's
+running app, so if that closes, crashes or the PC sleeps, the game is lost.
+
 ## Security
 
 The app's HTTP server can read, write and delete deck files, write settings and quit the app. Friends must never reach

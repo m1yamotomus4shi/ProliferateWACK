@@ -7,8 +7,16 @@ Proliferate is free software: you can redistribute it and/or modify it under the
 License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
 version (see `LICENSE`). It comes with no warranty.
 
+## This is a modified version
+
+This is a personal fork of [Proliferate](https://github.com/cmiles7888/Proliferate), changed from 2026-12-23 on to
+play online with friends (GPL-3.0 section 5a). It is not the original project and not supported by its author.
+It stays under the GPL-3.0-or-later (see `LICENSE`).
+
 ## Credits
 
+- **webrtc-java** (direct connections between friends), Apache-2.0, by Alex Andres; it contains Google's WebRTC
+  (BSD-3-Clause). Downloaded at build time.
 - **Proliferate** (the app, its table, Deck Lab, website, logo, icons and music): Smiles. Sound design by Smiles,
   built from CC0 (public domain) recordings by Kenney, Freesound contributors and VSCO 2 CE: `tools/audio/SOURCES.md`.
 - **The original bridge between Forge and a web table** (`bridge/`, files marked "mtg-ar bridge"): Copyright (C) 2026
