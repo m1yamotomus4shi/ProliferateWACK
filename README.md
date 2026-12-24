@@ -1,121 +1,83 @@
-# Proliferate
+# Proliferate: WACK Version
 
-A free app for **Windows and Mac**: play Magic: The Gathering **Commander** (and other formats) against AI opponents, and
-test your deck over many simulated games. The rules and the AI are [Forge](https://github.com/Card-Forge/forge)
-(GPL-3.0). Proliferate adds its own table, Deck Lab and deck testing, on top of Tyler Domingue's original bridge
-between Forge and a web table. Website: [proliferatemtg.com](https://proliferatemtg.com/)
+Play Magic: The Gathering **Commander** (and other formats) with friends or against AI opponents, on Windows.
 
-**Proliferate is a free, unofficial fan project. It is not approved or endorsed by Wizards of the Coast.
+This is a personal, modified version of [Proliferate](https://github.com/cmiles7888/Proliferate) by Smiles, made for
+playing with friends. It is **not the original project and not supported by its author**, so please report problems
+[here](https://github.com/m1yamotomus4shi/ProliferateWACK/issues), not there. The rules and the AI are
+[Forge](https://github.com/Card-Forge/forge).
+
+**A free, unofficial fan project. It is not approved or endorsed by Wizards of the Coast.
 Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.**
-It is free: no ads, no paid features, no account. Optional tips (Ko-fi) never unlock anything.
 
-![Home screen](docs/edhrec-pitch/1-home.png)
-![The game table](docs/edhrec-pitch/5-game-table.png)
+## What's different here
 
-## Download and run
+- **Play with friends is on.** Join with a game code, with no port forwarding and no server of your own.
+- **Dropped players keep their seat** until they return, and the host's PC stays awake while a room is open.
+- **Imported printings** show on the deck screen when a line names its set, like `1 Sol Ring (CMM) 703`.
+- A **Check for updates** button on the home screen, pointing at this repository.
 
-**Windows 10/11 (64-bit):** get it free from the [Microsoft Store](https://apps.microsoft.com/detail/9PHPQQ023R9X). It
-updates itself.
+## Download and run (Windows 10/11, 64-bit)
 
-**Mac (macOS 11 or later, Apple silicon and Intel):**
+Get the latest version from this repository's [Releases](https://github.com/m1yamotomus4shi/ProliferateWACK/releases) page.
 
-1. Download `Proliferate-<version>-mac.dmg` from the **Releases** page, open it and drag Proliferate into Applications.
-2. Open Proliferate. macOS says it can't check the app, because it isn't notarized by Apple. Close the message.
-3. Open **System Settings > Privacy & Security**, scroll down, press **Open Anyway** and confirm. You only do this once.
-   (On macOS 14 or older, right-click > **Open** works too.)
+- **Installer:** run the `.exe`.
+- **Portable:** extract the `-portable.zip` into a folder of its own (not `C:\Program Files`) and run `Proliferate.exe`.
 
-**Windows without the Store (portable ZIP):**
+The app is not code-signed. If Windows shows "Windows protected your PC", press **More info > Run anyway**. Only download
+it from the Releases page above; each release lists the SHA-256 of its files.
 
-1. Download `Proliferate-<version>-windows.zip` from the **Releases** page (about 110 MB; 210 MB unpacked).
-2. Right-click the zip > **Extract All...** into a plain folder of its own, such as `C:\Proliferate` (not
-   `C:\Program Files`: the app updates itself in place and cannot do that in a read-only folder). Windows cannot start it from
-   a folder whose name has a semicolon (`;`), or letters your Windows language does not use (inside some user folders).
-3. Double-click `Proliferate.exe`. The first start reads the card database (up to a minute); later starts are faster.
+It needs no Java install and uses Microsoft Edge or Google Chrome for its window. 8 GB of RAM is recommended.
+Your decks and results live in `Documents\Proliferate`. Logs are in `home\logs` in the app folder, or
+`%LOCALAPPDATA%\Proliferate\logs`.
 
-Updating by hand? Close every Proliferate window, wait half a minute, then unzip the new version to the same place as
-before and let Windows replace the files. If you had added new cards, install them once more (Settings > Card updates).
+This version is not on the Microsoft Store, and no Mac or Android builds are released here yet.
 
-**"Windows protected your PC" / SmartScreen.** The portable ZIP is not code-signed (signing certificates cost money
-each year), so Windows may show a blue warning for a new download. Click **More info**, check that the file is
-`Proliferate.exe`, then **Run anyway**. Some antivirus programs also scan the bundled Java for a while on the first
-start. Every release zip is listed with its SHA-256 in `latest.json` and signed (see [SECURITY.md](SECURITY.md)); only
-download it from this repository's Releases page.
+## Playing with friends
 
-It needs no Java install (Java is bundled) and uses Microsoft Edge (built into Windows) or Google Chrome for its window;
-without either it opens in your default browser (then music starts after your first click).
-Memory: 8 GB of RAM recommended; it adapts to 4 GB machines (Forge needs about 1-1.5 GB while playing).
+Everyone needs the same version.
 
-Your decks and results live in `Documents\Proliferate` and are never touched by updates. Logs: `home\logs` in the
-app folder (or `%LOCALAPPDATA%\Proliferate\logs` if the app folder is read-only). If the app cannot start, it shows a
-message with the log file's location.
+1. **Host:** open **Play with friends > Host a game**, pick your deck, open the room and copy the game code.
+2. **Friends:** open **Play with friends > Join a game**, paste the code and press **Join**.
+3. Everyone picks a deck and readies up, then the host starts.
 
-## Download and run (Mac, macOS 11 or later)
+The host's PC runs the game. If the host's app closes or crashes, the game is lost. Some networks block direct
+connections; [Tailscale](https://tailscale.com) gets around that. More, including the manual backup:
+[docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
-One app for Apple silicon and Intel Macs.
+## Other features
 
-1. Download `Proliferate-<version>-mac.dmg` from the **Releases** page.
-2. Open it and drag **Proliferate** into **Applications**.
-3. Open Proliferate. The first time, macOS checks apps that come from outside the App Store: if it says it can't
-   check Proliferate, press **Done**, then open **System Settings > Privacy & Security** and press **Open Anyway**
-   next to Proliferate. You only do this once.
-
-Or install it from Terminal in one line (no Open Anyway step; it checks the download's SHA-256 first, and you can
-read [the script](tools/mac/install.sh) before running it):
-
-```
-curl -fsSL https://github.com/cmiles7888/Proliferate/releases/latest/download/install.sh | bash
-```
-
-The window uses Google Chrome or Microsoft Edge if one is installed (Brave works too), otherwise Safari. Your decks
-and results live in `Documents/Proliferate`; app data and logs in `~/Library/Application Support/Proliferate`.
-Settings > App updates tells you when a new version is out (download it the same way; your decks are kept).
-More: [docs/MAC.md](docs/MAC.md).
-
-## Features
-
-- Play Commander with up to three AI opponents, and other formats (Brawl, Oathbreaker, Planechase, Archenemy, Team, constructed)
-  against Forge's AI, with undo, auto-pay, smart stops and a full game log.
-- **Deck Lab**: import a list (Moxfield, Archidekt, MTGO, Arena or plain names), check it, estimate its bracket, see a
-  "real" mana curve, run hundreds of AI games and read the results.
-- **Not in the public download yet:** playing with friends (the code is here, see [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md)).
-  Phone, web and Linux versions are on the list too. No dates.
-- Automatic updates (signed) and new card scripts from Forge.
-- Player guide: [docs/PROLIFERATE-GUIDE.md](docs/PROLIFERATE-GUIDE.md).
+- Play against up to three AI opponents: Commander, Brawl, Oathbreaker, Planechase, Archenemy, Team and constructed.
+- **Deck Lab:** import a list (Moxfield, Archidekt, MTGO, Arena or plain names), check it, estimate its bracket and run
+  hundreds of AI games.
+- Player guide, written for the original app: [docs/PROLIFERATE-GUIDE.md](docs/PROLIFERATE-GUIDE.md).
 
 ## Privacy
 
-No account, no analytics, no tracking. Details: [PRIVACY.md](PRIVACY.md). In short, the app connects to:
-Scryfall (card images and, in the Deck Lab, prices), GitHub (checking for app and card updates), Commander Spellbook
-and Scryfall data (only when you switch on online deck insights), and a relay or your friends' computers (only when you
-host or join an online room). Everything else stays on your computer.
+No account, analytics or tracking. The app connects to Scryfall (card images and prices), GitHub (app and card updates)
+and Commander Spellbook (only with online deck insights on). When you play with friends:
 
-## Reporting bugs
-
-Open an issue on this repository's **Issues** page (there is a bug-report template). Please include what you did,
-what happened, your Proliferate version (Settings) and the log file `home\logs\server.log` (after a crash and a
-restart, also `server.previous.log`; they contain your deck and card names but no personal data; remove anything you
-don't want to share). Security problems: see
-[SECURITY.md](SECURITY.md), please don't post them publicly.
+- **ntfy.sh** passes the connection details between host and friend, encrypted with the game code.
+- **Google and Cloudflare STUN servers** tell each PC its own public address.
+- **The other players' PCs** connect to yours directly, so host and friends can learn each other's IP address.
+  Only share game codes with people you trust.
 
 ## Credits
 
 - **Original Proliferate by Smiles.** Copyright (C) 2026 Smiles; credits and the attribution term in [NOTICE.md](NOTICE.md).
 - [Forge](https://github.com/Card-Forge/forge) and its contributors: the rules engine and AI (GPL-3.0).
-- **RageOfAbyss:** ideas and findings for smarter AI opponents, from their own GPL-3.0 work on Proliferate's AI.
-- **Tyler Domingue:** the original bridge between Forge and a web table, Copyright (C) 2026, GPL-3.0-or-later, used and
-  extended with permission.
-- [Scryfall](https://scryfall.com): card images and data (loaded at runtime, never bundled). Proliferate is not
-  produced by or endorsed by Scryfall.
-- [Commander Spellbook](https://commanderspellbook.com): combo data for the optional deck insights.
-- Sound effects: CC0 recordings by Kenney and Freesound contributors ([tools/audio/SOURCES.md](tools/audio/SOURCES.md));
-  music composed procedurally for this project.
-- Bundled libraries and their licences: [tools/release/THIRD-PARTY-NOTICES.txt](tools/release/THIRD-PARTY-NOTICES.txt).
+- **RageOfAbyss:** ideas and findings for smarter AI opponents.
+- **Tyler Domingue:** the original bridge between Forge and a web table, Copyright (C) 2026, GPL-3.0-or-later.
+- [webrtc-java](https://github.com/devopvoid/webrtc-java) (Apache-2.0) and WebRTC (BSD-3): direct connections.
+- [Scryfall](https://scryfall.com) (card images and data) and [Commander Spellbook](https://commanderspellbook.com).
+- Sound effects: CC0 recordings ([tools/audio/SOURCES.md](tools/audio/SOURCES.md)).
+- Other libraries: [tools/release/THIRD-PARTY-NOTICES.txt](tools/release/THIRD-PARTY-NOTICES.txt).
 
 ## License
-GPL-3.0-or-later (see `LICENSE`). Forge is GPL-3.0 and the bridge links Forge's Java classes directly, so the whole
-app is GPL-3.0; this repository is its complete source (the Forge engine is fetched at the commit in
-`engine/FORGE_COMMIT`). One additional term (GPL section 7(b), in [NOTICE.md](NOTICE.md)): copies and modified
-versions keep the attribution "Original Proliferate by Smiles".
+
+GPL-3.0-or-later (see [LICENSE](LICENSE)). The source for each release is at its tag; the Forge engine is fetched at
+the commit in `engine/FORGE_COMMIT`. One additional term (GPL section 7(b), in [NOTICE.md](NOTICE.md)): copies and
+modified versions keep the attribution "Original Proliferate by Smiles".
 
 ## For developers
 Architecture: **Forge** (open-source rules engine) → thin **bridge server** (`bridge/`) → the app's web pages
