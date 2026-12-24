@@ -132,7 +132,7 @@ val compileBridge = tasks.register<JavaCompile>("compileBridge") {
         include("**/*.java")
         exclude("mtgar/bridge/ProliferateMain.java", "mtgar/bridge/ScriptedGame.java",
             "mtgar/bridge/SnapshotGame.java", "mtgar/bridge/Client.java",
-            "mtgar/bridge/P2p.java")   // fork: WebRTC is desktop only
+            "mtgar/bridge/P2p.java", "mtgar/bridge/Meet.java")   // fork: WebRTC is desktop only
     }
     // the desktop jar only to compile (LiveGame names forge.GuiDesktop, never used on the phone: Platform.setForgeGui)
     classpath = files(forgeDesktopJar)

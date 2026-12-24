@@ -1524,3 +1524,5 @@ html:has(.start-bar #startErr:not(:empty)) .back-hint { display: none; }
 #appNotices .an-update b { font-size: 15px; }
 html.in-game #appNotices { display: none; }
 html.phone #appNotices { padding: 10px 14px 0; }
+.ol-code.game { font-size: 30px; letter-spacing: 2px; white-space: nowrap; }   /* fork: a 12-character game code */
+.ol-more > summary { cursor: pointer; margin: 8px 0; }

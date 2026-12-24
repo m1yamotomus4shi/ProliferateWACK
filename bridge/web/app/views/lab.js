@@ -4,7 +4,7 @@ import { loadDraft, saveDraft, saveLobby, loadLobby, pushRecent, recentEditSaved
 import { h, esc, icon, glyph, debounce, throttle, pips, deckTitle, cardName, timeAgo, toast } from '../common/ui.js';
 import { makeDeckEditor, deckCards, deckCount, markCommanders, textWithCommanders, pickLost } from '../common/deckeditor.js';
 import { lookupMany, primaryType, isLand, typeLine, peekCard } from '../common/cards.js';
-import { cardImage } from '../common/images.js';
+import { cardImage, useListPrintings } from '../common/images.js';
 import { barChart, hBars } from '../common/charts.js';
 import { saveDeckFlow, setDeckMeta, fileHolds, keepPlayBox } from '../common/decksave.js';
 import { renderTest, renderTestChooser, unseenResults } from './labtest.js';   // R14 final: + the deck choice for Test vs AI; R18 lab: + unseenResults
@@ -868,7 +868,7 @@ export async function render(view, params) {
     api.status().then(s => { if (view.isConnected && !tabPicked && tab !== 'test' && s && (/^(running|starting|cancelling)$/.test(s.status) || unseenResults(s))) showTab('test'); }).catch(() => {});
   }
   if (ed.text().trim()) ed.check();
-  return () => { while (cleanups.length) { try { cleanups.pop()(); } catch { /* ignore */ } } cleanupsForever.forEach(f => f()); };
+  return () => { useListPrintings(null); while (cleanups.length) { try { cleanups.pop()(); } catch { /* ignore */ } } cleanupsForever.forEach(f => f()); };
 }
 
 

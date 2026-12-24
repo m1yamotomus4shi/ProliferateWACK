@@ -448,6 +448,11 @@ public final class DeckImport {
                 continue;
             }
             info.addProperty("name", card.getName());
+            if (set != null || dck && rest.indexOf('|') > 0) {   // fork: the line names a printing: the deck screen shows that one
+                info.addProperty("set", card.getEdition());
+                info.addProperty("collectorNumber", card.getCollectorNumber());
+                info.addProperty("art", card.getArtIndex());
+            }
             if (!sawHeader && target == DeckSection.Main) {   // R15 screens-firstrun: sorted into sections below
                 loose.add(new Object[] {block, card, count, info});
                 blockHasCards = true;

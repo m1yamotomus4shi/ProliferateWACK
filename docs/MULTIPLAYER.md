@@ -419,3 +419,11 @@ Check it works: `https://relay.example.org/health` answers `ok`.
   owing a pause for the same action wait once (the longest), never one after another, so friends don't add up delays.
 - **Settings (`views/settings.js`, value worker)**: the relay address lives in Play with friends > Online rooms
   (`localStorage["app.online"].relay`, mirrored by prefsync). A field in Settings could read and write the same key.
+
+## Game codes (fork)
+
+The host's room has a 12-character game code; a friend types it in Join. `Meet.java` carries P2p's offer and reply over
+ntfy.sh (`-Dproliferate.signal=` for another ntfy server). Topic and AES-GCM key come from the code (PBKDF2), so the
+service sees neither codes nor addresses in the clear. ntfy.sh limits how many messages one address may send per day; a
+join uses one from the friend and one from the host. Manual codes work without the service. Desktop only.
+Test: `java bridge/Launcher.java test gameCode` (`MEET_REAL=1` uses ntfy.sh itself).

@@ -124,6 +124,13 @@ async function resolveToken(c, version, t) {
   return null;
 }
 
+// fork: the printings the open deck list names (card name -> {set, collectorNumber, art}), from /api/deck/check's lines
+let listed = new Map();
+export function useListPrintings(lines) {
+  listed = new Map();
+  for (const l of lines || []) if (l && l.ok && l.set && !listed.has(l.name)) listed.set(l.name, { set: l.set, collectorNumber: l.collectorNumber, art: l.art });
+}
+
 function printing(card) {
   if (isScriptToken(card)) {
     return { name: card.name, set: '', collectorNumber: '', art: '', token: true, scriptToken: true, imageKey: card.imageKey || '',
@@ -131,6 +138,8 @@ function printing(card) {
       text: card.text, colors: card.colors || [], basePower: card.basePower, baseToughness: card.baseToughness,
       power: card.power, toughness: card.toughness };
   }
+  const mine = !card.token && listed.get(card.name);
+  if (mine) return { name: card.name, ...mine, token: false };
   const known = !card.set || !card.collectorNumber ? peekCard(card.name) : null;
   return {
     name: card.name,

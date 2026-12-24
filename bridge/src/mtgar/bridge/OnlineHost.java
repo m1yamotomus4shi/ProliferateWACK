@@ -325,9 +325,34 @@ final class OnlineHost {
             case "/api/online/p2p/reply": return post ? p2p("reply", body(ex)) : null;
             case "/api/online/p2p/accept": return post ? p2p("accept", body(ex)) : null;
             case "/api/online/p2p/status": return p2p("status", null);
+            case "/api/online/meet/join": return post ? meetJoin(str(body(ex), "game")) : null;   // fork: game codes (Meet.java)
+            case "/api/online/meet/status": return (JsonObject) meet("guestState");
+            case "/api/online/meet/leave": {
+                if (!post) return null;
+                meet("leave");
+                return (JsonObject) meet("guestState");
+            }
             case "/api/online/discover": return discover();   // R22 p2p: games on this Wi-Fi (LanDiscovery)
             default: return null;
         }
+    }
+
+    /** Fork: Meet by name, as p2p below. */
+    private static Object meet(String method, Object... args) throws IOException {
+        try {
+            for (var m : Class.forName("mtgar.bridge.Meet").getDeclaredMethods())
+                if (m.getName().equals(method)) return m.invoke(null, args);
+            throw new IOException("Unknown request.");
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw e.getCause() instanceof IOException x ? x : new IOException(e.getCause());
+        } catch (ClassNotFoundException | IllegalAccessException | LinkageError e) {
+            throw new IOException("This build can't use game codes.");
+        }
+    }
+
+    private JsonObject meetJoin(String game) throws IOException {
+        meet("join", game);
+        return (JsonObject) meet("guestState");
     }
 
     /** Fork: P2p by name, so a build without it (Android, or the WebRTC jar missing) still runs. */
@@ -477,6 +502,12 @@ final class OnlineHost {
         r.lan = wantLan;
         updateDiscovery(r);   // R22 p2p: answer "Games on your Wi-Fi" while the room is open for the home network
         setInternet(r, wantNet);
+        try {   // fork: game codes: friends anywhere come in through the home-network listener (Meet.java, P2p.java)
+            if (bool(req, "meet", false) && r.listener != null) meet("host", this, r.code);
+            else meet("stopHost");
+        } catch (IOException e) {
+            System.err.println("Online: no game code: " + e.getMessage());
+        }
         // relay
         if (wantOnline && (r.relay == null || !relayUrl.equals(r.relayUrl))) {
             if (r.relay != null) r.relay.close();
@@ -512,6 +543,7 @@ final class OnlineHost {
         }
         room = null;
         Awake.stop();   // fork
+        try { meet("stopHost"); } catch (IOException e) { /* no game codes in this build */ }
         List<Session> all;
         synchronized (r.sessions) { all = new ArrayList<>(r.sessions); }
         for (Session s : all) {
@@ -808,6 +840,7 @@ final class OnlineHost {
         o.addProperty("hosting", r != null);
         if (r == null) return o;
         o.addProperty("code", r.code);
+        try { if (meet("hostState") instanceof JsonObject m) o.add("meet", m); } catch (IOException e) { /* no game codes */ }
         o.addProperty("format", r.commander ? "commander" : "constructed");
         o.addProperty("strict", r.strict);
         o.addProperty("houseRules", r.houseRules);   // 2026-12-17

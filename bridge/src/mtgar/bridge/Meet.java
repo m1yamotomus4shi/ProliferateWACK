@@ -1,0 +1,372 @@
+// Proliferate fork: "game codes" (docs/MULTIPLAYER.md "Game codes"). GPL-3.0-or-later; see NOTICE.md.
+package mtgar.bridge;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import javax.crypto.Cipher;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.*;
+
+/**
+ * Carries P2p's two connection codes for the players, so a friend only types the host's game code. They travel through a
+ * public publish/subscribe service (ntfy.sh), encrypted with a key made from the game code: the service sees a random
+ * looking topic and unreadable text. Only this introduction goes through it; the game goes directly (P2p).
+ *
+ * Messages: friend -> {k:"o", id, c:offer}; host -> {k:"r", id, c:reply} or {k:"e", id, m:why}.
+ *
+ * Loaded by reflection (OnlineHost.meet): the Android app is built without this file.
+ */
+final class Meet {
+    private Meet() {}
+
+    private static String base() {   // -Dproliferate.signal=<address>: another ntfy server (tests, self-hosting)
+        return System.getProperty("proliferate.signal", "https://ntfy.sh").replaceAll("/+$", "");
+    }
+    private static final String ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private static final int MAX_OFFERS = 30;                   // answered in any 5 minutes
+    private static final long QUIET_MS = 120_000;               // the service says "keepalive" more often than this
+
+    private static final ScheduledExecutorService WATCH = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "meet-watch"));
+
+    private static volatile Host host;
+    private static volatile Guest guest;
+
+    private static Thread daemon(Runnable r, String name) {
+        Thread t = new Thread(r, name);
+        t.setDaemon(true);
+        return t;
+    }
+
+    // ------------------------------------------------------------------ the game code
+
+    static String newCode() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            if (i == 4 || i == 8) b.append('-');
+            b.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+        }
+        return b.toString();
+    }
+
+    /** The topic and the key that belong to a game code. */
+    private record Secret(String topic, SecretKeySpec key) {
+        static Secret of(String code) throws IOException {
+            String c = code == null ? "" : code.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+            if (c.length() != 12) throw new IOException("A game code has 12 letters and numbers, like K7QM-4TXP-9RBD.");
+            try {
+                byte[] b = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec(c.toCharArray(),
+                        "proliferate-meet-v1".getBytes(StandardCharsets.UTF_8), 200_000, 384)).getEncoded();
+                StringBuilder topic = new StringBuilder("plf");
+                for (int i = 0; i < 16; i++) topic.append(String.format("%02x", b[i]));
+                return new Secret(topic.toString(), new SecretKeySpec(b, 16, 32, "AES"));
+            } catch (GeneralSecurityException e) {
+                throw new IOException(e);
+            }
+        }
+
+        String seal(JsonObject o) throws IOException {
+            try {
+                byte[] iv = new byte[12];
+                RANDOM.nextBytes(iv);
+                Cipher c = cipher(Cipher.ENCRYPT_MODE, iv);
+                byte[] sealed = c.doFinal(o.toString().getBytes(StandardCharsets.UTF_8));
+                byte[] all = Arrays.copyOf(iv, 12 + sealed.length);
+                System.arraycopy(sealed, 0, all, 12, sealed.length);
+                return Base64.getUrlEncoder().withoutPadding().encodeToString(all);
+            } catch (GeneralSecurityException e) {
+                throw new IOException(e);
+            }
+        }
+
+        /** null = not ours, or damaged. */
+        JsonObject open(String text) {
+            try {
+                byte[] all = Base64.getUrlDecoder().decode(text);
+                Cipher c = cipher(Cipher.DECRYPT_MODE, Arrays.copyOf(all, 12));
+                return JsonParser.parseString(new String(c.doFinal(all, 12, all.length - 12), StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (GeneralSecurityException | RuntimeException e) {
+                return null;
+            }
+        }
+
+        private Cipher cipher(int mode, byte[] iv) throws GeneralSecurityException {
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(mode, key, new GCMParameterSpec(128, iv));
+            c.updateAAD(topic.getBytes(StandardCharsets.UTF_8));
+            return c;
+        }
+    }
+
+    // ------------------------------------------------------------------ one topic of the service
+
+    /** Listens to a topic until closed, reconnecting by itself. */
+    private static final class Topic {
+        final Secret secret;
+        private final java.util.function.Consumer<JsonObject> onMessage;
+        final CountDownLatch listening = new CountDownLatch(1);
+        volatile boolean closed, up;
+        private volatile InputStream stream;
+        private volatile long heard;
+        private String since = "30s";   // a friend who asked just before the host was listening is not lost
+        private final ScheduledFuture<?> watchdog;
+
+        Topic(Secret secret, java.util.function.Consumer<JsonObject> onMessage) {
+            this.secret = secret;
+            this.onMessage = onMessage;
+            daemon(this::listen, "meet-listen").start();
+            watchdog = WATCH.scheduleWithFixedDelay(() -> {
+                if (up && System.currentTimeMillis() - heard > QUIET_MS) drop();   // a dead connection: open a new one
+            }, 30, 30, TimeUnit.SECONDS);
+        }
+
+        private void listen() {
+            int failures = 0;
+            while (!closed) {
+                try {
+                    HttpResponse<InputStream> res = HTTP.send(HttpRequest.newBuilder(URI.create(base() + "/" + secret.topic() + "/json?since=" + since))
+                            .header("User-Agent", "Proliferate").build(), HttpResponse.BodyHandlers.ofInputStream());
+                    stream = res.body();
+                    if (res.statusCode() != 200) throw new IOException("HTTP " + res.statusCode());
+                    heard = System.currentTimeMillis();
+                    up = true;
+                    failures = 0;
+                    listening.countDown();
+                    BufferedReader r = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
+                    String line;
+                    while (!closed && (line = r.readLine()) != null) {
+                        heard = System.currentTimeMillis();
+                        try {
+                            JsonObject e = JsonParser.parseString(line).getAsJsonObject();
+                            if (!"message".equals(e.get("event").getAsString())) continue;
+                            since = e.get("id").getAsString().replaceAll("[^A-Za-z0-9]", "");
+                            JsonObject m = secret.open(e.get("message").getAsString());
+                            if (m != null) onMessage.accept(m);
+                        } catch (RuntimeException bad) {
+                            // not a message of ours
+                        }
+                    }
+                } catch (IOException | InterruptedException e) {
+                    if (!closed) System.err.println("Game code service: " + e.getMessage());
+                }
+                up = false;
+                drop();
+                if (closed) return;
+                try { Thread.sleep(Math.min(60_000, 2000L << Math.min(failures++, 5))); } catch (InterruptedException e) { return; }
+            }
+        }
+
+        void send(JsonObject m) throws IOException {
+            try {
+                HttpResponse<Void> res = HTTP.send(HttpRequest.newBuilder(URI.create(base() + "/" + secret.topic())).timeout(Duration.ofSeconds(15))
+                        .header("User-Agent", "Proliferate").POST(HttpRequest.BodyPublishers.ofString(secret.seal(m))).build(),
+                        HttpResponse.BodyHandlers.discarding());
+                if (res.statusCode() == 429) throw new IOException("The game code service is busy. Wait a few minutes, or use manual codes.");
+                if (res.statusCode() != 200) throw new IOException("The game code service answered " + res.statusCode() + ". Use manual codes.");
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+        }
+
+        private void drop() {
+            InputStream s = stream;
+            if (s != null) try { s.close(); } catch (IOException e) { /* gone */ }
+        }
+
+        void close() {
+            closed = true;
+            watchdog.cancel(false);
+            drop();
+        }
+    }
+
+    private static JsonObject message(String kind, String id, String key, String value) {
+        JsonObject o = new JsonObject();
+        o.addProperty("k", kind);
+        o.addProperty("id", id);
+        o.addProperty(key, value);
+        return o;
+    }
+
+    private static JsonObject body(String code) {
+        JsonObject o = new JsonObject();
+        o.addProperty("code", code);
+        return o;
+    }
+
+    private static String text(JsonObject o, String key) {
+        return o.has(key) ? o.get(key).getAsString() : "";
+    }
+
+    // ------------------------------------------------------------------ host
+
+    private static final class Host {
+        final String room, code = newCode();
+        final OnlineHost on;
+        final Set<String> answered = new HashSet<>();
+        final Deque<Long> recent = new ArrayDeque<>();
+        final ExecutorService work = Executors.newSingleThreadExecutor(r -> daemon(r, "meet-host"));
+        Topic topic;
+
+        Host(OnlineHost on, String room) throws IOException {
+            this.on = on;
+            this.room = room;
+            topic = new Topic(Secret.of(code), m -> work.execute(() -> offer(m)));
+        }
+
+        private void offer(JsonObject m) {
+            String id = text(m, "id");
+            if (!"o".equals(text(m, "k")) || id.isEmpty() || topic.closed || !answered.add(id)) return;
+            long now = System.currentTimeMillis();
+            while (!recent.isEmpty() && now - recent.peekFirst() > 300_000) recent.removeFirst();
+            if (recent.size() >= MAX_OFFERS) return;
+            recent.add(now);
+            try {
+                try {
+                    String reply = P2p.api("reply", body(text(m, "c")), on.hostView()).get("code").getAsString();
+                    topic.send(message("r", id, "c", reply));
+                } catch (Exception e) {
+                    topic.send(message("e", id, "m", String.valueOf(e.getMessage())));
+                }
+            } catch (IOException e) {
+                System.err.println("Game code: could not answer a friend: " + e.getMessage());
+            }
+        }
+    }
+
+    /** The room is open: answer friends who type its game code. The same room keeps its code. */
+    static synchronized void host(OnlineHost on, String room) throws IOException {
+        if (host != null && host.room.equals(room)) return;
+        stopHost();
+        host = new Host(on, room);
+    }
+
+    static synchronized void stopHost() {
+        if (host == null) return;
+        host.topic.close();
+        host.work.shutdown();
+        host = null;
+    }
+
+    /** For the host's screen: the game code, and whether friends can reach it now. null = none. */
+    static JsonObject hostState() {
+        Host h = host;
+        if (h == null) return null;
+        JsonObject o = new JsonObject();
+        o.addProperty("code", h.code);
+        o.addProperty("status", h.topic.up ? "ready" : "connecting");
+        return o;
+    }
+
+    // ------------------------------------------------------------------ friend
+
+    private static final class Guest {
+        final String code;
+        final Secret secret;
+        volatile String state = "connecting", invite = "", error = "";
+        volatile boolean stopped;
+
+        Guest(String code) throws IOException {
+            this.code = code;
+            this.secret = Secret.of(code);
+            daemon(this::run, "meet-guest").start();
+        }
+
+        /** Connects, then stays: a lost direct connection is made again without anybody doing anything. */
+        private void run() {
+            boolean once = false;
+            while (!stopped) {
+                try {
+                    connect();
+                    once = true;
+                    state = "connected";
+                    while (!stopped && !"failed".equals(p2pState())) Thread.sleep(2000);
+                    if (!stopped) state = "reconnecting";
+                } catch (InterruptedException e) {
+                    return;
+                } catch (Exception e) {
+                    error = e.getMessage() == null ? "Couldn't connect." : e.getMessage();
+                    if (!once) {
+                        state = "failed";
+                        return;
+                    }
+                    state = "reconnecting";
+                    try { Thread.sleep(15_000); } catch (InterruptedException x) { return; }
+                }
+            }
+        }
+
+        private void connect() throws Exception {
+            String id = Long.toHexString(RANDOM.nextLong());
+            String offer = P2p.api("invite", null, null).get("code").getAsString();
+            CompletableFuture<JsonObject> answer = new CompletableFuture<>();
+            Topic topic = new Topic(secret, m -> {
+                if (id.equals(text(m, "id")) && !"o".equals(text(m, "k"))) answer.complete(m);
+            });
+            JsonObject m;
+            try {
+                if (!topic.listening.await(15, TimeUnit.SECONDS))
+                    throw new IOException("Can't reach the game code service. Check your internet, or use manual codes.");
+                topic.send(message("o", id, "c", offer));
+                m = answer.get(30, TimeUnit.SECONDS);
+            } catch (TimeoutException e) {
+                throw new IOException("Nobody answered that code. Check it, and that your host's room is still open.");
+            } finally {
+                topic.close();
+            }
+            if (stopped) return;
+            if ("e".equals(text(m, "k"))) throw new IOException(text(m, "m"));
+            invite = P2p.api("accept", body(text(m, "c")), null).get("invite").getAsString();
+            for (int i = 0; i < 60 && !stopped; i++) {
+                String s = p2pState();
+                if ("connected".equals(s)) return;
+                if ("failed".equals(s)) break;
+                Thread.sleep(500);
+            }
+            if (!stopped) throw new IOException("Found your host, but your networks block a direct connection. Use Tailscale.");
+        }
+
+        private static String p2pState() throws Exception {
+            return P2p.api("status", null, null).get("state").getAsString();
+        }
+    }
+
+    static synchronized void join(String code) throws IOException {
+        leave();
+        guest = new Guest(code);
+    }
+
+    static synchronized void leave() {
+        if (guest != null) guest.stopped = true;
+        guest = null;
+    }
+
+    /** state: none | connecting | connected (invite = where to join) | reconnecting | failed (error = why). */
+    static JsonObject guestState() {
+        Guest g = guest;
+        JsonObject o = new JsonObject();
+        o.addProperty("ok", true);
+        o.addProperty("state", g == null ? "none" : g.state);
+        if (g != null && "connected".equals(g.state)) o.addProperty("invite", g.invite);
+        if (g != null && "failed".equals(g.state)) o.addProperty("error", g.error);
+        return o;
+    }
+}

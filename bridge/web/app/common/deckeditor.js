@@ -1,5 +1,6 @@
 // Proliferate: a deck list editor with live checking through /api/check (did-you-mean fixes, commander choice).
 // Used by Play setup (pasted decks) and the Deck Lab. Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
+import { useListPrintings } from './images.js';
 import { api, get } from './api.js';
 import { esc, icon, debounce, capFirst, toast } from './ui.js';
 import { legalInFor, legalInBody } from './legalin.js';   // fb-0024
@@ -76,6 +77,7 @@ export function makeDeckEditor(root, opts = {}) {
     try {
       const r = await api.check(text, format(), ed.commanders, undefined, legalInBody(format()));
       if (my !== seq) return;
+      useListPrintings(r.lines);
       ed.result = r; ed.checkedText = text; ed.checkedFormat = fmt; ed.error = null;
       // keep the server's view of who the commanders are (it may have picked them from the list)
       if (r.commanders && r.commanders.length && !ed.commanders.length) ed.commanders = [];
