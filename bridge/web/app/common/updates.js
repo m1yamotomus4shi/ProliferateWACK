@@ -88,6 +88,35 @@ const JOBS = {
 /** The same for one answer of /api/status or /api/tournament/status: what would end, or "" (also used when the window closes). */
 export const jobEnds = (path, s) => (s && JOBS[path] && JOBS[path][0].includes(s.status) ? JOBS[path][1](s) : '');
 
+/** Fork: the home screen's "Check for updates": looks, downloads and restarts here, without a web page. */
+export async function checkAndUpdate(button) {
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  const label = button.textContent;
+  const busy = text => { button.disabled = true; button.textContent = text; };
+  try {
+    busy('Checking…');
+    let st = await post('/api/update/check', { what: 'app' });
+    if (st.ok === false) throw new Error(st.error);
+    for (let i = 0; i < 40; i++) { await wait(1200); st = await getUpdateStatus(); if (!['checking', 'idle'].includes(st.app.state)) break; }
+    let app = st.app;
+    const v = app.latest && app.latest.version;
+    if (app.state === 'upToDate') { toast(`You have the latest version (${st.version}).`, 'good'); return; }
+    if (!v || !['available', 'error', 'ready', 'downloading', 'verified'].includes(app.state)) { toast(app.message || 'No update found.', 'warn', 8000); return; }
+    if (app.state === 'available' || app.state === 'error') {
+      if (!(await confirmDialog(`Update to ${v}?`, `You have ${st.version}. The download is ${app.latest.sizeText}. Your decks, results and settings are kept.`, 'Download'))) return;
+      if (!(await downloadUpdate())) return;
+    }
+    do {
+      await wait(1000);
+      app = (await getUpdateStatus()).app;
+      busy(app.state === 'downloading' && app.total ? `Downloading ${Math.round(100 * app.done / app.total)}%` : 'Preparing…');
+    } while (app.state === 'downloading');
+    if (app.canApply) await applyUpdate(v);
+    else toast(app.message || 'The update did not download. Try again.', 'bad', 8000);
+  } catch (e) { toast(e.message || 'Could not check for updates.', 'bad'); }
+  finally { button.disabled = false; button.textContent = label; }
+}
+
 export async function applyUpdate(version) {
   const ends = await endsNow();
   const ok = await confirmDialog(`Restart to update to ${version}?`,

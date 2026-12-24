@@ -6,6 +6,7 @@ import { fillDeckMeta, deckMeta, saveDeckFlow, fileHolds, belongsTo, sameList, k
 import { textWithCommanders, pickLost } from '../common/deckeditor.js';   // 2026-12-18 QA F19
 import { deckTile, newDeckTile, keepTiles } from '../common/decktile.js';
 import { likelyFormat } from './formats.js';   // 2026-12-18 final QA (P-1)
+import { checkAndUpdate } from '../common/updates.js';   // fork
 import { startGame, mountGame, lastWs, gameState } from '../common/game.js';
 import * as nudge from '../common/supportnudge.js';   // R10: when (not) to mention tipping
 
@@ -54,7 +55,7 @@ export async function render(view) {
     <section class="hero">
       <div>
         <div class="brand-hero wack-title">PROLIFERATE: WACK Version</div>
-        <div class="wack-update"><a class="btn sm" href="https://github.com/m1yamotomus4shi/ProliferateWACK/releases" target="_blank" rel="noopener">Check for updates</a></div>
+        <div class="wack-update"><button type="button" class="btn sm" data-update>Check for updates</button></div>
         <div class="page-head" style="margin:0"><div><div class="eyebrow">Commander · 4-player · against the AI</div></div></div>
         <h1>Play. Test. <em>Refine.</em></h1>
         <p>Play your decks against three AI opponents, or put a list through hundreds of test games and see exactly how it performs.</p>
@@ -81,6 +82,7 @@ export async function render(view) {
     <div class="dgrid one-row" id="recent">${'<div class="skeleton"></div>'.repeat(6)}</div>
 `;
 
+  view.querySelector('[data-update]').onclick = e => checkAndUpdate(e.currentTarget);   // fork
   // mode tiles: live status lines (deck counts, the Deck Lab's current draft)
   const draft = loadDraft();
   setStatus(view, 'lab', draft && draft.text && draft.text.trim() ? `Continue “${draft.name || 'Untitled deck'}”` : 'Start a new one');

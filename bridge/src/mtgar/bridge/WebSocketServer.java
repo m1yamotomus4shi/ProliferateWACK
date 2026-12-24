@@ -281,6 +281,28 @@ public class WebSocketServer {
         }
     }
 
+    /** Fork: one toss per seat every 3 s; every seat at the table is told. */
+    private void tossCoin(Seat from) {
+        long now = System.currentTimeMillis();
+        if (now - from.lastToss < 3000) return;
+        from.lastToss = now;
+        JsonObject m = new JsonObject();
+        m.addProperty("type", "coinToss");
+        m.addProperty("by", from.name);
+        m.addProperty("result", COIN.nextBoolean() ? "heads" : "tails");
+        for (Seat s : seats.values()) {
+            synchronized (s) {
+                io.netty.channel.Channel c = s.connection;
+                if (c == null) continue;
+                JsonObject own = m.deepCopy();
+                own.addProperty("mine", s == from);
+                c.writeAndFlush(new TextWebSocketFrame(own.toString()));
+            }
+        }
+    }
+
+    private static final java.security.SecureRandom COIN = new java.security.SecureRandom();
+
     private void waitingFor(Seat seat, String kind, boolean disconnected) {
         if (seats.size() < 2) return;
         JsonObject w = new JsonObject();
@@ -385,6 +407,7 @@ public class WebSocketServer {
         final String token;   // secret for (re)joining this seat
         final boolean presetToken;   // R10: chosen by OnlineHost: only a join with this token takes the seat
         volatile boolean absent;      // R10: never joined before the game started (see awaitSeats)
+        volatile long lastToss;       // fork: the coin
         volatile boolean forfeited;   // R15 live-friends: the host removed this seat (see forfeit)
         final BlockingQueue<JsonObject> incoming = new LinkedBlockingQueue<>();
         final CountDownLatch joined = new CountDownLatch(1);
@@ -599,6 +622,10 @@ public class WebSocketServer {
                     answer = CardLookup.answer(msg);
                 }
                 ctx.channel().writeAndFlush(new TextWebSocketFrame(answer.toString()));
+                return;
+            }
+            if ("coin".equals(type(msg))) {   // fork: a coin toss everyone sees; the server picks the side
+                if (mine != null && mine.connection == ctx.channel()) tossCoin(mine);
                 return;
             }
             if ("resend".equals(type(msg))) {

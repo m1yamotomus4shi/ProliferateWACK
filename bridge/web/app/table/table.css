@@ -2227,3 +2227,19 @@ button.tw-stat[data-tip] { cursor: pointer; }
 /* 0.3.3 (J-36): phone: the arrow at the end of a long row glows when a card you can choose lies behind it */
 .tw-table.tw-p2 .tw-row.tw-p2-rscroll.tw-lit-r:has(.tw-choosable, .tw-targetable)::after,
 .tw-table.tw-p2 .tw-row.tw-p2-rscroll.tw-lit-l:has(.tw-choosable, .tw-targetable)::before { opacity: 1; color: var(--t-target); border-color: var(--t-target); box-shadow: 0 0 10px var(--t-target); }
+
+/* fork: the 3D coin (coin.js). Over the table, but clicks go through it. */
+.tw-coin-layer { position: absolute; inset: 0; z-index: 70; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.tw-coin-layer[hidden] { display: none; }
+.tw-coin-stage { perspective: 800px; }
+.tw-coin-lift { transform-style: preserve-3d; filter: drop-shadow(0 18px 18px rgba(0,0,0,.55)); }
+.tw-coin { position: relative; width: 150px; height: 150px; transform-style: preserve-3d; }
+.tw-coin-face, .tw-coin-edge { position: absolute; inset: 0; border-radius: 50%; }
+.tw-coin-edge { background: repeating-conic-gradient(#b9831f 0 3deg, #8a5d12 3deg 6deg); }
+.tw-coin-face { background: radial-gradient(circle at 35% 30%, #fff1b8, #e7b63f 45%, #a97514 100%); border: 5px solid #c8922a; box-sizing: border-box; backface-visibility: hidden; }
+.tw-coin-face svg { width: 100%; height: 100%; }
+.tw-coin-face.heads { transform: translateZ(8px); }
+.tw-coin-face.tails { transform: rotateX(180deg) translateZ(8px); }
+.tw-coin-say { min-height: 1.4em; margin: 0; padding: 6px 16px; border-radius: 999px; background: rgba(8,10,16,.82); color: #fff; font-weight: 700; font-size: 18px; }
+.tw-coin-say:empty { visibility: hidden; }
+.tw-b-coin span { font-size: 11.5px; }

@@ -21,6 +21,7 @@ import { marksHtml, setMarks, dayNightHtml, MARKED_COUNTERS } from './marks.js';
 import { createCaptions } from './captions.js';   // fb-0177
 import { picNamed, picHtml } from '../common/rivalpics.js';   // fb-0153
 import { parseGameLog, mergeGameLog, claimWatch } from './gamelog.js';   // 0.3.3
+import { createCoin } from './coin.js';   // fork: the 3D coin
 import { createRecap } from './recap.js';   // R10: life chart + damage recap at game over
 import { createSandbox } from './sandbox.js';   // R10 goldfish: Practice tools + summary (only when state.practice)
 import { supportNote, bindSupportNote } from './supportnote.js';   // R10: occasional support line after a win
@@ -55,6 +56,7 @@ const TEMPLATE = `
       <button class="tw-ibtn tw-b-log" title="Log: what happened, turn by turn (L) · what happened to you (W)" aria-label="Game log">${icon('log')}<span>Log</span><b class="tw-feed-n" hidden title="New events that matter to you"></b></button>
       <button class="tw-ibtn tw-b-metrics" title="Click counter (M)">#</button>
       <button class="tw-ibtn tw-b-settings" title="Stops and settings (S)">${icon('gear')}</button>
+      <button class="tw-ibtn tw-b-coin" title="Toss a coin: everyone at the table sees it">${icon('coin')}<span>Coin</span></button>
       <button class="tw-ibtn tw-b-concede" title="Concede this game">${icon('flag')}<span>Concede</span></button>
       <button class="tw-ibtn tw-b-exit" title="Leave the table" aria-label="Leave the table">${icon('exit')}</button>
     </div>
@@ -1022,6 +1024,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       case 'ended': showEnded(m); break;                 // R2-12: the server stopped the game
       case 'waitingFor': withFriends = true; showWaiting(m); break;          // R10 online: another human is deciding (or reconnecting)
       case 'chat': if (m.text) { addLog([{ text: `${m.from || 'Friend'}: ${m.text}`, hidden: true }], ctx.state); toast(`${m.from || 'Friend'}: ${m.text}`); } break;
+      case 'coinToss': coin.toss(m); break;                  // fork: somebody tossed, or a card flipped
       case 'notice': showNotice(m); break;               // a targeted spell you could not answer (server, Dec 10)
       // R19 rules (#11): a calm note only you get ("Timely Ward is on top of your library: you'll draw it next turn")
       case 'info': if (m.text) ctx.tell(m.text); break;
@@ -4591,6 +4594,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     closeLog();
   }, { capture: true, signal });
   $('.tw-b-concede').onclick = () => askConcede();
+  const coin = createCoin($('.tw-stage'), { still: () => reducedMotion() });   // fork
+  $('.tw-b-coin').onclick = () => send({ type: 'coin' });
   $('.tw-b-concede').disabled = true;
   $('.tw-log header .tw-x:not(.tw-logdl)').onclick = () => closeLog();   // 2026-12-18 (QA F10): the first .tw-x is now Save log
   $('.tw-b-settings').onclick = () => { const p = $('.tw-settings'); if (p.hidden) renderSettings(); p.hidden = !p.hidden; };

@@ -1200,6 +1200,20 @@ public class Decider {
         say(type, text);
     }
 
+    /** Fork: a card's coin flip, for this seat's table to animate. */
+    void showCoin(CoinFlips.Flip f) {
+        JsonObject msg = new JsonObject();
+        msg.addProperty("type", "coinToss");
+        msg.addProperty("by", f.who());
+        msg.addProperty("card", f.card());
+        msg.addProperty("call", f.call());
+        msg.addProperty("result", f.good() ? "heads" : "tails");
+        synchronized (out) {
+            if (pending.isEmpty()) push(msg);
+            else pending.add(msg);
+        }
+    }
+
     /** 0.3.3 (D44): the coin flip whose result Forge is telling right now (BridgeController.notifyOfValue), or null. */
     volatile CoinFlips.Flip flipping = null;
     final CoinFlips flips = new CoinFlips();

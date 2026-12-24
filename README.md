@@ -15,7 +15,8 @@ Portions of the materials used are property of Wizards of the Coast. ©Wizards o
 - **Play with friends is on.** Join with a game code, with no port forwarding and no server of your own.
 - **Dropped players keep their seat** until they return, and the host's PC stays awake while a room is open.
 - **Imported printings** show on the deck screen when a line names its set, like `1 Sol Ring (CMM) 703`.
-- A **Check for updates** button on the home screen, pointing at this repository.
+- A **3D coin** at the table: everyone sees the same toss, and cards that flip coins use it.
+- A **Check for updates** button that downloads and installs new versions of this app.
 
 ## Download and run (Windows 10/11, 64-bit)
 

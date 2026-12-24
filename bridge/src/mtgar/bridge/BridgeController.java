@@ -3579,6 +3579,7 @@ public class BridgeController extends PlayerControllerHuman {
             boolean call = !sa.hasParam("NoCall"), good = String.valueOf(value).equals(words.getMessage(call ? "lblWin" : "lblHeads"));
             if (good || String.valueOf(value).equals(words.getMessage(call ? "lblLose" : "lblTails"))) {
                 decider.flipping = new CoinFlips.Flip(sa.getHostCard().getName(), who == player ? "you" : who.getName(), good, call);
+                decider.showCoin(decider.flipping);   // fork: the 3D coin
                 try {
                     super.notifyOfValue(sa, target, value);
                     UndoSupport.barrier(getGame(), UndoSupport.RANDOM_RESULT);

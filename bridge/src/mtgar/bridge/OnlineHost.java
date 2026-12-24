@@ -1180,6 +1180,7 @@ final class OnlineHost {
                     up.send(j.toString());
                 }
                 case "lookup" -> { if (lookups.take()) up.send(msg.toString()); }
+                case "coin" -> up.send("{\"type\":\"coin\"}");   // fork: the game server rate-limits it
                 case "chat" -> { if (chats.take()) synchronized (OnlineHost.this) { addChat(r, guest.name, str(msg, "text")); } }
                 default -> { /* "newGame" and anything else: the host decides; dropped */ }
             }
