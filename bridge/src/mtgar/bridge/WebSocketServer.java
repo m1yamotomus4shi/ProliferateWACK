@@ -281,27 +281,54 @@ public class WebSocketServer {
         }
     }
 
-    /** Fork: one toss per seat every 3 s; every seat at the table is told. */
-    private void tossCoin(Seat from) {
+    /**
+     * fork: somebody points at a card: {"type":"ping","card":12,"by":"Gus","mine":false}. Only for the players whose own board
+     * shows that card (its newest state), so nobody learns of a card they can't see. At most two a second for each player.
+     */
+    private void pingCard(Seat from, JsonObject msg) {
+        com.google.gson.JsonElement id = msg.get("card");
+        if (id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isNumber()) return;
         long now = System.currentTimeMillis();
-        if (now - from.lastToss < 3000) return;
-        from.lastToss = now;
-        JsonObject m = new JsonObject();
-        m.addProperty("type", "coinToss");
-        m.addProperty("by", from.name);
-        m.addProperty("result", COIN.nextBoolean() ? "heads" : "tails");
+        if (now - from.lastPing < 500) return;
+        int card = id.getAsInt();
+        if (!shows(from.lastState, card)) return;
+        from.lastPing = now;
         for (Seat s : seats.values()) {
             synchronized (s) {
                 io.netty.channel.Channel c = s.connection;
-                if (c == null) continue;
-                JsonObject own = m.deepCopy();
-                own.addProperty("mine", s == from);
-                c.writeAndFlush(new TextWebSocketFrame(own.toString()));
+                if (c == null || !shows(s.lastState, card)) continue;
+                JsonObject m = new JsonObject();
+                m.addProperty("type", "ping");
+                m.addProperty("card", card);
+                m.addProperty("by", from.name);
+                m.addProperty("mine", s == from);
+                c.writeAndFlush(new TextWebSocketFrame(m.toString()));
             }
         }
     }
 
-    private static final java.security.SecureRandom COIN = new java.security.SecureRandom();
+    private static final String[] SEEN_ZONES = {"battlefield", "command", "graveyard", "exile", "hand", "phasedOut"};
+
+    /** This state shows a card with that id: in a player's zone, or as the source of something on the stack. */
+    static boolean shows(JsonObject state, int card) {
+        if (state == null) return false;
+        if (state.has("players") && state.get("players").isJsonArray()) for (com.google.gson.JsonElement p : state.getAsJsonArray("players")) {
+            for (String zone : SEEN_ZONES) {
+                com.google.gson.JsonElement cards = p.getAsJsonObject().get(zone);
+                if (cards != null && cards.isJsonArray()) for (com.google.gson.JsonElement c : cards.getAsJsonArray()) if (isCard(c, card)) return true;
+            }
+        }
+        if (state.has("stack") && state.get("stack").isJsonArray()) for (com.google.gson.JsonElement e : state.getAsJsonArray("stack")) {
+            if (e.isJsonObject() && isCard(e.getAsJsonObject().get("source"), card)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isCard(com.google.gson.JsonElement c, int id) {
+        if (c == null || !c.isJsonObject()) return false;
+        com.google.gson.JsonElement i = c.getAsJsonObject().get("id");
+        return i != null && i.isJsonPrimitive() && i.getAsInt() == id;
+    }
 
     private void waitingFor(Seat seat, String kind, boolean disconnected) {
         if (seats.size() < 2) return;
@@ -379,7 +406,10 @@ public class WebSocketServer {
      * quitting): each connected client first gets {"type":"ended","reason":"..."} and the connection is closed with
      * code 4001 "ended", so the client can show "This game has ended" instead of reconnecting (QA R2-12).
      */
-    public void stop(String reason) {
+    public void stop(String reason) { stop(reason, false); }
+
+    /** room (fork): a friends' game: the table offers the way back to its room, where the next game starts. */
+    void stop(String reason, boolean room) {
         stopping = true;
         for (Seat s : seats.values()) {
             io.netty.channel.Channel c = s.connection;
@@ -388,6 +418,7 @@ public class WebSocketServer {
                 JsonObject ended = new JsonObject();
                 ended.addProperty("type", "ended");
                 ended.addProperty("reason", reason);
+                if (room) ended.addProperty("room", true);
                 c.writeAndFlush(new TextWebSocketFrame(ended.toString()));
                 c.writeAndFlush(new CloseWebSocketFrame(4001, "ended")).addListener(ChannelFutureListener.CLOSE);
             } else {
@@ -407,7 +438,7 @@ public class WebSocketServer {
         final String token;   // secret for (re)joining this seat
         final boolean presetToken;   // R10: chosen by OnlineHost: only a join with this token takes the seat
         volatile boolean absent;      // R10: never joined before the game started (see awaitSeats)
-        volatile long lastToss;       // fork: the coin
+        volatile long lastPing;       // fork: pointing at a card
         volatile boolean forfeited;   // R15 live-friends: the host removed this seat (see forfeit)
         final BlockingQueue<JsonObject> incoming = new LinkedBlockingQueue<>();
         final CountDownLatch joined = new CountDownLatch(1);
@@ -624,8 +655,8 @@ public class WebSocketServer {
                 ctx.channel().writeAndFlush(new TextWebSocketFrame(answer.toString()));
                 return;
             }
-            if ("coin".equals(type(msg))) {   // fork: a coin toss everyone sees; the server picks the side
-                if (mine != null && mine.connection == ctx.channel()) tossCoin(mine);
+            if ("ping".equals(type(msg))) {   // fork: point at a card
+                if (mine != null && mine.connection == ctx.channel()) pingCard(mine, msg);
                 return;
             }
             if ("resend".equals(type(msg))) {

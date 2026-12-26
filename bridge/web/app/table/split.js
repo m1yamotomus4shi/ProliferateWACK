@@ -52,3 +52,15 @@ export function splitEven(atk, members, options, defs, must = new Set()) {
   const left = members.filter(id => !atk.has(id));
   for (const id of left) { const o = options.find(x => x.card.id === id && defs.includes(x.defender) && (!x.mustAttack || x.mustBest !== false)); if (o) atk.set(id, o.id); }
 }
+
+/** fork: whom each attacker goes to so that every player is hit about as hard: [[id, player], ...], the strongest first. */
+export function spread(creatures) {
+  const sum = new Map(), out = [];
+  for (const c of [...creatures].sort((a, b) => a.to.length - b.to.length || b.power - a.power)) {
+    if (!c.to.length) continue;
+    const x = [...c.to].sort((a, b) => (sum.get(a)?.[0] || 0) - (sum.get(b)?.[0] || 0) || (sum.get(a)?.[1] || 0) - (sum.get(b)?.[1] || 0))[0], s = sum.get(x) || [0, 0];
+    sum.set(x, [s[0] + Math.max(0, c.power), s[1] + 1]);
+    out.push([c.id, x]);
+  }
+  return out;
+}

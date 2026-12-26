@@ -44,6 +44,11 @@ export function afterUpdateNotes(md) {
   if (short) return short;
   const lines = String(md || '').replace(/\r/g, '').split('\n');
   if (lines.length && /^#{1,3}\s/.test(lines[0])) lines.shift();
+  // fork: a list of changes between an introduction and how to install: only the list
+  if (!lines.some(l => /^(New|Fixed|Changed|Improved)\b[^\n]*:\s*$/.test(l))) {
+    const list = lines.filter(l => /^[-*]\s+\S/.test(l));
+    if (list.length) return list.join('\n');
+  }
   const paras = lines.join('\n').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
   const first = paras.findIndex(p => /^(New|Fixed|Changed|Improved)\b[^\n]*:\s*(\n|$)/.test(p));
   const kept = (first >= 0 ? paras.slice(first) : paras)

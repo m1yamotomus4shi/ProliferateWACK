@@ -103,7 +103,7 @@ export async function render(view, params = {}) {
   view.classList.add('wide');
   view.innerHTML = `
     <div class="page-head">
-      <div><div class="eyebrow">New game</div><h1>Set up your table</h1><p>Pick your deck and your opponents. Forge (the rules engine inside Proliferate) plays every other seat and enforces every rule.</p></div>
+      <div><div class="eyebrow">New game</div><h1>Set up your table</h1><p>Pick your deck and your opponents.</p></div>
       <div class="actions"><div class="seg" role="group" aria-label="Format">
         ${FORMATS.map(f => `<button type="button" data-format="${f.id}" title="${f.long || f.label}">${f.label}</button>`).join('')}</div></div>
     </div>
@@ -387,6 +387,7 @@ export async function render(view, params = {}) {
     });
   }
   let varUi = { redraw() {} };   // R10 formats: the variant options (mounted below)
+  const openRivals = new Set();   // fork: the rivals whose choices are open
   function drawOpps() {
     const box = $('#opps');
     box.innerHTML = '';
@@ -395,6 +396,7 @@ export async function render(view, params = {}) {
       const o = st.opps[i];
       const el = h(`<div class="opp">
           <div class="opp-head"><button type="button" class="avatar" data-pic style="background:${AVATAR[i]}" title="Change the picture" aria-label="Change ${esc(AI_NAMES[i])}'s picture">${picHtml(rivalPic(i)) || esc([...AI_NAMES[i]][0].toUpperCase())}</button><b class="nowrap">${esc(AI_NAMES[i])} <button type="button" class="opp-rename" data-rename title="Rename" aria-label="Rename ${esc(AI_NAMES[i])}">${glyph('pencil', 'sm')}</button> <span class="dim small">· AI</span></b>
+            <span class="opp-now small dim"></span><button type="button" class="btn sm opp-open" data-open aria-expanded="false">Change</button>
             <div class="seg" role="group" aria-label="${esc(AI_NAMES[i])}'s deck">
               <button type="button" data-m="random" title="A random precon">Random</button><button type="button" data-m="precon" title="Pick a precon">Precon</button><button type="button" data-m="mine" title="Pick one of your saved decks">My decks</button><button type="button" data-m="paste" title="Paste a list">Paste</button></div></div>
           <div class="opp-sub"><select data-style class="opp-style-sel" aria-label="${esc(AI_NAMES[i])}'s personality">${styles.map(x => `<option value="${esc(x.id)}" ${x.id === st.styles[i] ? 'selected' : ''} title="${esc(x.about || '')}">${esc(x.name || x.id)}</option>`).join('')}</select>
@@ -406,6 +408,16 @@ export async function render(view, params = {}) {
           <div data-o="paste" hidden></div>
         </div>`);
       box.appendChild(el);
+      // fork: one line for each rival (what it plays); "Change" opens its choices
+      const fold = open => {
+        open ? openRivals.add(i) : openRivals.delete(i);
+        el.classList.toggle('opp-min', !open);
+        const b = el.querySelector('[data-open]');
+        b.textContent = open ? 'Done' : 'Change'; b.setAttribute('aria-expanded', String(open));
+        const style = st.styles[i] && (styles.find(x => x.id === st.styles[i]) || {}).name;
+        el.querySelector('.opp-now').textContent = open ? '' : ({ random: 'Random precon', precon: o.precon || 'Precon: not picked yet', mine: o.file ? deckTitle(o.file) : 'My decks: not picked yet', paste: 'A pasted list' }[o.mode] || '') + (style && !/^default$/i.test(style) ? ` · ${style}` : '');
+      };
+      el.querySelector('[data-open]').onclick = () => fold(!openRivals.has(i));
       // 0.2.4 import audit: one line under the picked precon naming the cards Forge's AI never plays (AI:RemoveDeck:All)
       el.querySelector('[data-rename]').onclick = () => renameOpp(i);
       el.querySelector('[data-pic]').onclick = () => pickPic(i);
@@ -471,6 +483,7 @@ export async function render(view, params = {}) {
       };
       el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { o.lost = null; setMode(b.dataset.m, true); });
       setMode(o.mode);
+      fold(openRivals.has(i) || !!o.lost || o.mode === 'precon' && !o.precon || o.mode === 'mine' && !o.file);
     }
     drawMatchNote();
   }

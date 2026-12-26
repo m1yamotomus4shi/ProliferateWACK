@@ -382,6 +382,7 @@ Options that are buttons carry `"button":"ok"` or `"button":"cancel"`.
 - **`ended`:** when a game is ended from outside (the app's `/api/game/stop`, a new game replacing it, quitting the
   app), each connected client gets `{"type":"ended","reason":"The game was ended from the app."}` and the socket is
   closed with code 4001 (reason `ended`). Do not reconnect after it; show "This game has ended".
+  Fork: `"room":true` in it = a game with friends that is over: its room is open again, the next game starts there.
   R22 gamestart: a game that stopped because of an error ends the same way, its `reason` saying why in words
   (GET /api/game/status then has `"status":"failed"`, `"error"` and `"errorText"`, the same words). Close code
   **4002** (reason = the words) means the bridge cannot send this game to this client at all (a message could not be

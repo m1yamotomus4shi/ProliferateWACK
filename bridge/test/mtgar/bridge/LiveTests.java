@@ -307,7 +307,18 @@ public class LiveTests {
         run("onlineRelayLimits", only, OnlineTests::relayLimits);   // R15 live-friends: relay traffic budget, addresses
         run("p2pTunnel", only, P2pTests::tunnel);
         run("gameCode", only, MeetTests::gameCode);
+        run("musicQueue", only, MusicTests::queue);        // fork: music together (MusicTests)
+        run("musicRoom", only, MusicTests::room);
+        run("turnSettings", only, MusicTests::turnSettings);
+        run("looksPictures", only, LooksTests::pictures);   // fork
+        run("looksRoom", only, LooksTests::room);
+        run("foilMarks", only, LooksTests::marks);
+        run("roomBracket", only, LooksTests::bracket);
+        run("savedGame", only, SavedGameTests::roundTrip);   // fork: continue a game
+        run("savedRoom", only, SavedGameTests::room);
+        run("roomAgain", only, SavedGameTests::again);
         run("coinToss", only, CoinTossTests::everyoneSees);
+        run("coinOkaun", only, CoinTossTests::okaun);
         run("coinCard", only, CoinTossTests::cardFlip);   // fork: connect with codes (P2pTests.java)
         run("lanDiscovery", only, DiscoveryTests::lanDiscovery);    // R22 p2p: "Games on your Wi-Fi" answers only while hosting (DiscoveryTests.java)
         run("upnpRouter", only, UpnpTests::router);                   // R16 upnp: router client against a mock router (UpnpTests.java)

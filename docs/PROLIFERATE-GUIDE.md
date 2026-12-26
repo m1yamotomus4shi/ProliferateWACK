@@ -35,9 +35,9 @@ Proliferate is a free desktop table for playing your decks against Forge's AI, p
 - **Test vs AI:** run many games against AI decks (your buddy's tester, built in). It shows win rate with an honest range, how games ended, mana per turn, and per-card stats (correlation, not proof). It can be cancelled.
 
 ## Updates
-- **New cards:** once a day Proliferate asks Forge's GitHub whether new or fixed card scripts exist. If they do, a
-  small notice says so, for example "42 new cards available (from Forge)". Pick **Install** or **Later**. Restart
-  the app to use them. To skip the question, turn on **Settings → Card updates → Install new cards automatically**.
+- **New cards:** once a day Proliferate asks Forge's GitHub whether new or fixed card scripts exist. If they do,
+  they install in the background and are ready the next time you open the app; nothing to press. To be asked instead,
+  turn off **Settings → Card updates → Install new cards automatically**.
   Offline? It tries again at the next start.
 - **New versions:** once a day (or with **Settings → App updates → Check now**) it looks for a new Proliferate.
   "Proliferate 0.3.0 is available" offers **What's new** and **Download**. The download is checked (SHA-256 and the

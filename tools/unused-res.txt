@@ -1,0 +1,10 @@
+# Folders of Forge's res/ that Proliferate never reads: Forge's quest and conquest campaigns and its puzzle mode, which have
+# no screen here. They were two thirds of the files in the download. One folder per line; read by tools/package-app.ps1,
+# tools/package-mac.sh and android/app/build.gradle.kts. Not in this list on purpose: quest/precons, quest/commanderprecons,
+# quest/themes, geneticaidecks (random opponents and the AI's decks come from them).
+quest/world
+quest/duels
+quest/challenges
+quest/bazaar
+conquest
+puzzle

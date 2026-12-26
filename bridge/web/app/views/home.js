@@ -1,12 +1,14 @@
 // Proliferate: Home screen. Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 import { api, decks, decksSnapshot } from '../common/api.js';
-import { loadAppSettings, sessionCount, bannerDismissed, dismissBanner, recentDecks, pushRecent, pruneRecent, linkIsSet, KOFI_PLACEHOLDER, saveDraft, loadDraft, loadLobby, saveLobby, recentEditSaved, looseName, WALKTHROUGH_URL, YOUTUBE_CHANNEL_URL, rivalNames } from '../common/store.js';
+import { loadAppSettings, sessionCount, bannerDismissed, dismissBanner, recentDecks, pushRecent, pruneRecent, linkIsSet, KOFI_PLACEHOLDER, saveDraft, loadDraft, loadLobby, saveLobby, recentEditSaved, looseName, WALKTHROUGH_URL, rivalNames } from '../common/store.js';
 import { h, esc, icon, toast, timeAgo, deckTitle, isDeckFile, dialog } from '../common/ui.js';   // 2026-12-18 QA F19: + dialog
 import { fillDeckMeta, deckMeta, saveDeckFlow, fileHolds, belongsTo, sameList, keepPlayBox } from '../common/decksave.js';   // 2026-12-18 QA F19: + saveDeckFlow
 import { textWithCommanders, pickLost } from '../common/deckeditor.js';   // 2026-12-18 QA F19
 import { deckTile, newDeckTile, keepTiles } from '../common/decktile.js';
 import { likelyFormat } from './formats.js';   // 2026-12-18 final QA (P-1)
 import { checkAndUpdate } from '../common/updates.js';   // fork
+import { onlineEnabled } from '../common/features.js';   // fork
+import { savedNames } from '../common/lobby.js';   // fork
 import { startGame, mountGame, lastWs, gameState } from '../common/game.js';
 import * as nudge from '../common/supportnudge.js';   // R10: when (not) to mention tipping
 
@@ -51,22 +53,26 @@ export async function render(view) {
 
   view.classList.add('wide', 'home');
   view.classList.toggle('has-support', !!showBanner);
+  const friends = onlineEnabled();   // fork: this version is for playing with friends: that comes first
+  // the side menu has the Deck Library and the Deck Lab already (a phone's bar has no room for them)
+  const modes = document.documentElement.classList.contains('phone') ? MODES : MODES.filter(m => m.key !== 'library' && m.key !== 'lab');
   view.innerHTML = `
     <section class="hero">
       <div>
         <div class="brand-hero wack-title">PROLIFERATE: WACK Version</div>
-        <div class="wack-update"><button type="button" class="btn sm" data-update>Check for updates</button></div>
-        <div class="page-head" style="margin:0"><div><div class="eyebrow">Commander · 4-player · against the AI</div></div></div>
+        <div class="page-head" style="margin:0"><div><div class="eyebrow">${friends ? 'Commander · with friends or against the AI' : 'Commander · 4-player · against the AI'}</div></div></div>
         <h1>Play. Test. <em>Refine.</em></h1>
-        <p>Play your decks against three AI opponents, or put a list through hundreds of test games and see exactly how it performs.</p>
+        <p>${friends ? 'Open a room and send your friends the code. The AI takes any seat that stays empty.' : 'Play your decks against three AI opponents, or put a list through hundreds of test games and see exactly how it performs.'}</p>
         <div class="cta">
-          <a class="btn xl primary" href="#/play">${icon('play')} Play</a>
-          <span id="resumeSlot"></span>
+          ${friends ? `<a class="btn xl primary" href="#/online?tab=host">${icon('users')} Host a game</a>
+          <a class="btn xl" href="#/online?tab=join">${icon('users')} Join a game</a>
+          <a class="btn xl" href="#/play">${icon('play')} Play the AI</a>` : `<a class="btn xl primary" href="#/play">${icon('play')} Play</a>`}
+          <span id="resumeSlot"></span><span id="savedSlot"></span>
           <button class="btn lg alive" data-quick ${last ? '' : 'disabled hidden'}>${icon('bolt')} ${quickLabel(last)}</button>
         </div>
         <div class="quick">${last ? `Last deck: <b>${esc(last.name)}</b> · ${timeAgo(last.at)}` : 'Play or test a deck once and it shows up here for one-click games.'}</div>
         <!-- 2026-12-20 owner: the way to the walkthrough video and the channel (plain links: open only when clicked) -->
-        <div class="hero-videos"><a class="btn alive" href="${WALKTHROUGH_URL}" target="_blank" rel="noopener" data-walkthrough aria-label="Watch the walkthrough">${icon('play', 'sm')} <span class="hv-long" aria-hidden="true">Watch the walkthrough</span><span class="hv-short" aria-hidden="true">Walkthrough</span></a><a class="btn alive" href="${YOUTUBE_CHANNEL_URL}" target="_blank" rel="noopener" aria-label="Proliferate on YouTube"><span class="hv-long" aria-hidden="true">Proliferate on YouTube</span><span class="hv-short" aria-hidden="true">YouTube</span> ${icon('external', 'sm')}</a></div>
+        <div class="hero-videos hero-links"><button type="button" class="linklike" data-update>Check for updates</button> · <a href="${WALKTHROUGH_URL}" target="_blank" rel="noopener" data-walkthrough>Watch the walkthrough</a></div><!-- fork: quiet links; the channel is in About -->
       </div>
       <div class="hero-art hero-emblem" aria-hidden="true">
         <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
@@ -75,8 +81,8 @@ export async function render(view) {
       </div>
     </section>
 
-    <div class="section-title"><h2>Choose your game</h2><span class="dim small home-forge">Rules and AI by <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>, the free open-source engine</span></div>
-    <div class="modes" id="modes">${MODES.map(modeTile).join('')}</div>
+    <div class="section-title"><h2>${friends ? 'Against the AI' : 'Choose your game'}</h2><span class="dim small home-forge">Rules and AI by <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>, the free open-source engine</span></div>
+    <div class="modes${modes.length === 4 ? ' four' : ''}" id="modes">${modes.map(modeTile).join('')}</div>
 
     <div class="section-title"><h2 id="recentTitle">${recent.length ? 'Recent decks' : 'Your decks'}</h2>${showBanner ? `<span class="support-banner support-line" role="note" aria-label="Support Proliferate"><span class="heart" aria-hidden="true">♥</span><span class="txt">Enjoying Proliferate? It's free; tips keep it growing.</span><button class="btn sm ghost" data-donate>Support it ›</button><button class="btn sm ghost already" data-already title="Tell Proliferate you've tipped: this line won't come back">I already do</button><button class="btn icon sm ghost" data-dismiss aria-label="${nudge.dismissLabel()}" title="${nudge.dismissLabel()}">${icon('close', 'sm')}</button></span>` : ''}<button type="button" class="btn sm ghost" id="recentAll" style="margin:0 12px 0 auto" aria-controls="recent" hidden></button><a href="#/decks" class="small">Open library ›</a></div>
     <div class="dgrid one-row" id="recent">${'<div class="skeleton"></div>'.repeat(6)}</div>
@@ -87,7 +93,7 @@ export async function render(view) {
   const draft = loadDraft();
   setStatus(view, 'lab', draft && draft.text && draft.text.trim() ? `Continue “${draft.name || 'Untitled deck'}”` : 'Start a new one');
   // R31 screens (m16): on a phone the Deck Lab tile never cuts the deck's name: "Continue editing", then the full name
-  if (document.documentElement.classList.contains('phone') && draft && draft.text && draft.text.trim()) {
+  if (view.querySelector('[data-status="lab"]') && document.documentElement.classList.contains('phone') && draft && draft.text && draft.text.trim()) {
     setStatus(view, 'lab', 'Continue editing');
     view.querySelector('[data-status="lab"]').insertAdjacentHTML('afterend', `<span class="mode-deck">${esc(draft.name || 'Untitled deck')}</span>`);
   }
@@ -120,6 +126,13 @@ export async function render(view) {
     banner.querySelector('[data-donate]').onclick = () => { nudge.clicked(); openDonate(settings.donateUrl); banner.remove(); };
     banner.querySelector('[data-already]').onclick = () => { nudge.markSupporter(true); banner.remove(); toast('Thank you so much! ♥ You won’t see this again.'); };
   }
+
+  // fork: a friends' game that stopped half-way
+  if (friends) api.savedGame().then(r => {
+    const slot = view.querySelector('#savedSlot'), s = r && r.saved;
+    if (!slot || !s) return;
+    slot.innerHTML = `<a class="btn xl" href="#/online?resume=1" title="Turn ${+s.turn} with ${esc(savedNames(s))}">${icon('play')} Continue turn ${+s.turn} <small>with ${esc(savedNames(s))}</small></a>`;
+  }, () => {});
 
   // quick start
   const quick = view.querySelector('[data-quick]');

@@ -1885,7 +1885,7 @@ button.tw-stat:hover { border-color: var(--t-dim); }
 .tw-table.tw-m .tw-dock .tw-reveal-box footer, .tw-table.tw-m .tw-dock .tw-away.tw-chipped header::after { font-size: 12px; }
 .tw-table.tw-m-land .tw-dock { width: clamp(200px, 30vw, 300px); }
 /* a phone has no step-rail markers to click (they are hidden); the phone on its side has no room for "No floating mana" */
-.tw-table.tw-m .tw-settings h4 + p.tw-dim:has(+ .tw-stopgrid) { display: none; }
+.tw-table.tw-m .tw-settings summary + p.tw-dim:has(+ .tw-stopgrid) { display: none; }
 .tw-table.tw-m-land .tw-pool .tw-dim { display: none; }
 .tw-table.tw-m-land .tw-ptext, .tw-table.tw-m-land .tw-why { font-size: 12px; }
 /* ------------------------------------------------------------------ the More menu: an action sheet from the bottom */
@@ -2242,4 +2242,89 @@ button.tw-stat[data-tip] { cursor: pointer; }
 .tw-coin-face.tails { transform: rotateX(180deg) translateZ(8px); }
 .tw-coin-say { min-height: 1.4em; margin: 0; padding: 6px 16px; border-radius: 999px; background: rgba(8,10,16,.82); color: #fff; font-weight: 700; font-size: 18px; }
 .tw-coin-say:empty { visibility: hidden; }
-.tw-b-coin span { font-size: 11.5px; }
+
+/* fork: a pinged card (ping.js): rings around it and who pointed, above the board, never in the way of a click */
+.tw-ping-layer { position: absolute; inset: 0; z-index: 95; pointer-events: none; overflow: clip; }
+.tw-ping-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tw-ping { position: absolute; left: 0; top: 0; width: 0; height: 0; --ps: 90px; animation: tw-ping-out .3s ease-in 2.3s forwards; }
+.tw-ping[hidden] { display: none; }
+.tw-ping > i { position: absolute; width: var(--ps); height: var(--ps); left: calc(var(--ps) / -2); top: calc(var(--ps) / -2); border-radius: 50%; border: 4px solid var(--pc); box-shadow: 0 0 18px var(--pc), inset 0 0 12px var(--pc); animation: tw-ping-ring 1.15s cubic-bezier(.2, .6, .35, 1) 2 both; }
+.tw-ping > i:nth-child(2) { animation-delay: .18s; } .tw-ping > i:nth-child(3) { animation-delay: .36s; }
+.tw-ping > span { position: absolute; bottom: calc(var(--ps) / 2 + 12px); left: 0; translate: -50% 0; padding: 5px 11px; border-radius: 9px; background: #0b101c; border: 1.5px solid var(--pc); color: #fff; font-size: 13px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .6); }
+.tw-ping > span b { color: var(--pc); }
+.tw-ping-low > span { bottom: auto; top: calc(var(--ps) / 2 + 12px); }
+.tw-ping-still > i { animation: none; } .tw-ping-still > i:nth-child(n+2) { display: none; }
+@keyframes tw-ping-ring { from { transform: scale(.35); opacity: 0; } 25% { opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes tw-ping-out { to { opacity: 0; } }
+.tw-pinging, .tw-pinging .tw-card { cursor: crosshair !important; }
+.tw-b-ping span { font-size: 11.5px; }
+
+/* fork: a player's own sleeve and playmat (tablelooks.js) */
+.tw-card.tw-facedown > .tw-face { background-image: var(--sleeve, url("../assets/card-back.svg")); background-size: cover; }
+.tw-table { --mat-dim: 58%; }
+.tw-table[data-mat="soft"] { --mat-dim: 74%; } .tw-table[data-mat="bright"] { --mat-dim: 36%; }
+.tw-opp.tw-hasmat { background: linear-gradient(color-mix(in srgb, var(--t-bg0) var(--mat-dim), transparent) 0 100%), var(--mat) center / cover no-repeat; }
+.tw-opp.tw-hasmat > .tw-opp-head { background: linear-gradient(color-mix(in srgb, var(--t-bg0) 72%, transparent), transparent); border-radius: inherit; }
+.tw-stage.tw-hasmat::before { content: ""; position: absolute; left: 0; right: 0; top: var(--mat-top, 38%); bottom: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--t-bg0) var(--mat-dim), transparent) 0 100%), var(--mat) center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); }
+.tw-sleeves { position: absolute; left: 12px; bottom: 10px; z-index: -1; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; --sw: clamp(34px, 3.6vw, 56px); }
+.tw-sleeves i { display: block; width: var(--sw); aspect-ratio: 366 / 512; border-radius: 5%; background: var(--sleeve) center / cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, .7), 0 3px 8px rgba(0, 0, 0, .5); }
+.tw-sl-pile { position: relative; width: var(--sw); aspect-ratio: 366 / 512; }
+.tw-sl-pile i { position: absolute; inset: 0; } .tw-sl-pile i:nth-child(2) { translate: 2px -2px; } .tw-sl-pile i:nth-child(3) { translate: 4px -4px; }
+.tw-sl-hand { display: flex; padding-left: calc(var(--sw) * .3); }
+.tw-sl-hand i { width: calc(var(--sw) * .8); margin-left: calc(var(--sw) * -.42); rotate: var(--r); transform-origin: 50% 120%; }
+.tw-table.tw-m .tw-sleeves { display: none; }
+.tw-prev-img:has(> .tw-foil) { position: relative; transition: transform .1s ease-out; }
+
+/* fork: the settings drawer, one line for each group */
+.tw-setgroup { border-bottom: 1px solid var(--t-line); }
+.tw-setgroup > summary { display: flex; align-items: center; justify-content: space-between; padding: 11px 2px; cursor: pointer; list-style: none; }
+.tw-setgroup > summary::-webkit-details-marker { display: none; }
+.tw-setgroup > summary::after { content: ""; width: 7px; height: 7px; margin-right: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .6; transition: transform .15s; }
+.tw-setgroup[open] > summary::after { transform: rotate(-135deg); }
+.tw-setgroup > summary h4 { margin: 0; }
+.tw-setgroup[open] { padding-bottom: 12px; }
+.tw-setgroup > summary:focus-visible { outline: 2px solid var(--t-accent, #f2b85b); outline-offset: -2px; border-radius: 6px; }
+
+/* fork: whom each creature attacks. With two or more opponents each has a colour: attackers, arrows, tab, board and row wear it */
+.tw-foe1 { --t-attack: #ff5d4f; }
+.tw-foe2 { --t-attack: #a274ff; }
+.tw-foe3 { --t-attack: #14a89b; }
+.tw-foe4 { --t-attack: #d98200; }
+.tw-foe5 { --t-attack: #e0529c; }
+.tw-table:not(.tw-p2) :is(.tw-otab, .tw-opp).tw-targetable:is(.tw-foe1, .tw-foe2, .tw-foe3, .tw-foe4, .tw-foe5) { border-color: color-mix(in srgb, var(--t-attack) 70%, var(--t-line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--t-attack) 45%, transparent); }
+:is(.tw-foe1, .tw-foe2, .tw-foe3, .tw-foe4, .tw-foe5) > .tw-aim-b:not(.tw-aim-on) { border-color: color-mix(in srgb, var(--t-attack) 75%, var(--t-line)); }
+.tw-actions .tw-dyn.tw-dyn:has(> .tw-tgts) { display: block; max-height: none; min-height: 0; overflow: visible; flex: 0 1 auto; }
+.tw-tgts { display: grid; gap: 3px; min-width: 0; }
+.tw-tgt { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 3px 8px 3px 5px; border-radius: 8px; border: 1px solid var(--t-line); border-left: 4px solid var(--t-attack); background: var(--t-bg2); color: var(--t-ink); text-align: left; cursor: pointer; }
+.tw-tgt:hover { border-color: var(--t-attack); }
+.tw-tgt.tw-on { border-color: var(--t-attack); background: color-mix(in srgb, var(--t-attack) 24%, var(--t-bg2)); }
+.tw-tgt > kbd { flex: none; min-width: 15px; text-align: center; font: 700 11px/1.5 inherit; color: var(--t-dim); }
+.tw-tgt-who { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.tw-tgt-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-tgt b { font-size: 13px; }
+.tw-tgt small { font-size: 11px; color: var(--t-dim); }
+.tw-tgt-in { flex: none; display: grid; justify-items: end; line-height: 1.25; }
+.tw-tgt-in b { display: inline-flex; align-items: center; gap: 3px; }
+.tw-tgt-in .tw-ic { width: 12px; height: 12px; color: var(--t-attack); }
+.tw-tgt.tw-lethal .tw-tgt-in small { color: var(--t-ink); font-weight: 700; }
+.tw-tgt-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 2px; }
+.tw-tgt-quick > .tw-btn { height: 25px; min-height: 0; padding: 0 6px; font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 23px; }
+@media (max-height: 820px) {
+  .tw-tgt { padding-block: 1px; }
+  .tw-tgt-who, .tw-tgt-in { display: flex; align-items: baseline; gap: 6px; }
+  .tw-tgt-who > small { flex: 1; }
+  .tw-tgt-quick { grid-template-columns: 1.3fr 1.1fr 1fr .6fr; }
+  .tw-tgt-quick > .tw-btn { font-size: 11px; padding: 0 3px; }
+  .tw-tgt-quick > .tw-btn > span { display: none; }
+  .tw-atk-to { left: 2px; font-size: 10px; padding: 0 5px; }
+}
+.tw-table.tw-touch .tw-tgt { min-height: 40px; }
+.tw-atk-to { position: absolute; z-index: 7; left: 4px; top: 6px; max-width: calc(100% - 26px); height: 20px; padding: 0 6px; border: 0; border-radius: 10px; background: var(--t-attack); color: #fff; font: 700 11px/20px inherit; cursor: pointer; box-shadow: 0 1px 5px rgba(0, 0, 0, .55); transform: translateY(-10px) rotate(-4deg); }
+.tw-atk-to > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-atk-to:hover:not(:disabled) { filter: brightness(1.15); }
+.tw-atk-to:disabled { cursor: default; }
+.tw-table:not(.tw-p2) .tw-dragghost { box-shadow: 0 14px 30px -6px rgba(0, 0, 0, .85); border-radius: 8px; opacity: .92; transition: none !important; animation: none !important; }
+.tw-dragatk .tw-card.tw-dragplay { opacity: .4; }
+.tw-dragatk :is(.tw-opp, .tw-otab, .tw-tgt, .tw-card).tw-dropover { outline: 3px solid var(--t-attack); outline-offset: 1px; }

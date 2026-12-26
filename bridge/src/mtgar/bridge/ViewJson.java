@@ -426,7 +426,7 @@ public final class ViewJson {
      */
     static void faceDownLooks(JsonObject j, Card c, PlayerView viewer) {
         j.addProperty("faceDown", true);
-        for (String k : new String[] {"set", "collectorNumber", "art", "tokenSet", "tokenNumber", "imageKey", "tokenText", "tokenPT"}) j.remove(k);
+        for (String k : new String[] {"set", "collectorNumber", "art", "tokenSet", "tokenNumber", "imageKey", "tokenText", "tokenPT", "foil"}) j.remove(k);
         try {
             if (!CardView.get(c).canFaceDownBeShownTo(viewer)) return;
             forge.game.card.CardState face = c.getState(forge.card.CardStateName.Original);
@@ -486,6 +486,7 @@ public final class ViewJson {
             j.addProperty("set", paper.getEdition());
             j.addProperty("collectorNumber", paper.getCollectorNumber());
             j.addProperty("art", paper.getArtIndex());
+            if (paper.isFoil()) j.addProperty("foil", true);   // fork: marked foil in the deck list (*F*)
         } else if (c.isImmutable() && !c.isToken() && c.getImageKey() != null && !c.getImageKey().isEmpty()) {
             // 0.3.3 (F-31: the Monarch and emblems had no picture as an option): rules objects have no printing, only Forge's
             // image key ("t:monarch|CN2|24") and what they are

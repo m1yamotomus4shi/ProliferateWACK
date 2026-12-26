@@ -74,7 +74,9 @@ done
 echo "== 4/6 app content (web pages, Forge resources, starter decks, licences)"
 # the same leave-outs as the Windows build (see tools/package-app.ps1 for why each one)
 rsync -a --exclude 'app/table/fixtures/' --exclude 'standalone.html' --exclude 'preview.html' "$ROOT/bridge/web/" "$C/home/web/"
-rsync -a --exclude 'cardnames-*.txt' --exclude 'cardsync-check.json' --exclude '_cardsync/' \
+# fork: Forge modes with no screen here (tools/unused-res.txt)
+UNUSED=(); while IFS= read -r d; do case "$d" in ''|'#'*) ;; *) UNUSED+=(--exclude "/$d/");; esac; done < <(tr -d '\r' < "$ROOT/tools/unused-res.txt")
+rsync -a "${UNUSED[@]}" --exclude 'cardnames-*.txt' --exclude 'cardsync-check.json' --exclude '_cardsync/' \
       --exclude '/music/' --exclude '/skins/' "$RES/" "$C/home/forge-run/res/"
 cp "$ROOT/my-decks/example-mutant-menace.txt" "$C/home/decks-seed/"
 cp "$ROOT/bridge/LICENSE" "$C/Resources/LICENSE-GPL3.txt"

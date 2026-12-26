@@ -1,0 +1,78 @@
+/* Proliferate fork: foil cards, and the window to choose foils, sleeve and playmat (common/looksui.js). GPL-3.0-or-later.
+   --fx / --fy (0..1) say where the light is: the pointer, or a fixed spot of each card's own. Only the card under the pointer
+   and its large preview move; everything else stands still, so a full board of foils costs nothing while you play. */
+.tw-foil {
+  --fx: .35; --fy: .3; --fo: .8;
+  /* where the shine is strong: full on the picture, much less on the rules text, which stays easy to read */
+  --fm: linear-gradient(#000 0 55%, rgba(0, 0, 0, .3) 62% 90%, rgba(0, 0, 0, .8) 97%);
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden;
+}
+.lk-card > .tw-foil, .tw-shine > .tw-foil, .tw-card.tw-shine > .tw-face > .tw-foil { --fx: inherit; --fy: inherit; --fo: 1; }
+.tw-foil::before, .tw-foil::after { content: ""; position: absolute; inset: 0; -webkit-mask-image: var(--fm); mask-image: var(--fm); }
+/* before: colour that lights up the bright parts of the picture; after: the sheen lying on top, seen on dark cards too */
+.tw-foil::before { mix-blend-mode: color-dodge; opacity: calc(var(--fo) * .62); }
+.tw-foil::after { mix-blend-mode: screen; opacity: calc(var(--fo) * .62); }
+.tw-foil-rainbow {
+  --bands: repeating-linear-gradient(115deg, #ff5f7a 0%, #ffc34d 6%, #6cf08a 12%, #4fd8ff 18%, #7c86ff 24%, #f07cff 30%, #ff5f7a 36%);
+}
+.tw-foil-rainbow::before { background: var(--bands); background-size: 240% 240%; background-position: calc(var(--fx) * 100%) calc(var(--fy) * 100%); filter: brightness(.62); }
+.tw-foil-rainbow::after {
+  background:
+    linear-gradient(115deg, transparent calc(var(--fx) * 100% - 34%), rgba(255, 90, 140, .5) calc(var(--fx) * 100% - 22%), rgba(255, 214, 90, .55) calc(var(--fx) * 100% - 9%), rgba(255, 255, 255, .6) calc(var(--fx) * 100%),
+      rgba(90, 235, 255, .55) calc(var(--fx) * 100% + 9%), rgba(150, 110, 255, .5) calc(var(--fx) * 100% + 22%), transparent calc(var(--fx) * 100% + 34%));
+}
+.tw-foil-galaxy::before {
+  background: conic-gradient(from calc(var(--fx) * 300deg) at calc(25% + var(--fx) * 50%) calc(20% + var(--fy) * 35%), #6a3fd0, #2f8fd0, #35c79f, #a93fd0, #d03f8f, #6a3fd0); filter: brightness(.7);
+}
+.tw-foil-galaxy::after { opacity: calc(var(--fo) * .95);   /* two sheets of stars, moving at their own speed, over a soft nebula */
+  background:
+    radial-gradient(circle, #fff 0 .8px, rgba(190, 215, 255, .55) 1.3px, transparent 2.3px) calc(var(--fx) * 26px) calc(var(--fy) * 26px) / 31px 37px,
+    radial-gradient(circle, #ffe3fa 0 1.1px, rgba(255, 170, 235, .5) 1.8px, transparent 3.2px) calc(var(--fx) * -44px + 11px) calc(var(--fy) * -44px + 17px) / 53px 47px,
+    radial-gradient(ellipse 60% 45% at calc(var(--fx) * 100%) calc(var(--fy) * 100%), rgba(130, 110, 255, .6), rgba(60, 190, 230, .28) 45%, transparent 75%);
+}
+.tw-foil-etched::before { background: linear-gradient(120deg, #6b521f, #e0b04e 38%, #6b521f 58%, #c49a42); background-size: 240% 240%; background-position: calc(var(--fx) * 100%) calc(var(--fy) * 100%); filter: brightness(.75); }
+.tw-foil-etched::after {
+  background:
+    repeating-linear-gradient(32deg, rgba(255, 222, 150, .34) 0 1px, transparent 1px 4px), repeating-linear-gradient(-32deg, rgba(255, 222, 150, .2) 0 1px, transparent 1px 5px),
+    linear-gradient(115deg, transparent calc(var(--fx) * 100% - 26%), rgba(255, 214, 120, .6) calc(var(--fx) * 100%), transparent calc(var(--fx) * 100% + 26%));
+}
+/* a small card on a phone or a crowded board: the fine lines would only flicker */
+.tw-table.tw-m .tw-foil-etched::after { background: linear-gradient(115deg, transparent 20%, rgba(255, 214, 120, .5) 45%, transparent 70%); }
+.tw-foil[hidden] { display: none; }
+.tw-face:has(> .tw-foil), .tw-prev-img:has(> .tw-foil), .lk-card { isolation: isolate; }
+
+dialog.lk { width: min(680px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid rgba(226, 195, 138, .35); border-radius: 16px; background: #10172a; color: #e9edf7; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; overflow: auto; }
+dialog.lk::backdrop { background: rgba(3, 5, 12, .66); }
+.lk header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 8px; }
+.lk h2 { margin: 0; font-size: 20px; }
+.lk button { font: inherit; color: inherit; cursor: pointer; }
+.lk button:focus-visible, .lk canvas:focus-visible, .lk-drop:focus-within { outline: 2px solid #f4b860; outline-offset: 2px; }
+.lk-x { width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; font-size: 22px; line-height: 1; }
+.lk-tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.lk-tabs button { padding: 9px 14px; border: 0; border-bottom: 2px solid transparent; background: none; font-weight: 650; color: #a5b0c6; }
+.lk-tabs [aria-selected="true"] { color: #fff; border-color: #f4b860; }
+.lk-body { padding: 18px 20px 6px; }
+.lk-two { display: grid; grid-template-columns: 200px 1fr; gap: 22px; align-items: start; }
+.lk-two > div:last-child { display: grid; gap: 14px; }
+.lk-show { display: grid; place-items: center; min-height: 250px; color: #8f9bb3; text-align: center; }
+.lk-show img { width: 172px; aspect-ratio: 366 / 512; object-fit: cover; border-radius: 9px; }
+.lk-show.lk-mat { min-height: 120px; } .lk-show.lk-mat img { width: 200px; aspect-ratio: 16 / 9; }
+.lk-card { position: relative; width: 172px; aspect-ratio: 366 / 512; border-radius: 9px; transition: transform .12s ease-out; --fx: .35; --fy: .3; }
+.lk-card-in { position: absolute; inset: 0; border-radius: inherit; padding: 9px; display: flex; flex-direction: column; gap: 5px; background: linear-gradient(160deg, #6b5530, #2b2417); border: 6px solid #0c0a08; font-size: 11px; }
+.lk-art { flex: 1; border-radius: 3px; background: radial-gradient(circle at 50% 42%, #f0c98a 0 9%, transparent 10%), linear-gradient(#35557a, #7a5a7e 55%, #2d3a2c 56%, #1c251c); }
+.lk-card-in p { margin: 0; padding: 6px; height: 34%; background: #d9cfb8; color: #1d1a14; border-radius: 3px; }
+.lk-row { display: grid; gap: 6px; } .lk-row > span { font-weight: 650; }
+.lk-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.lk-seg button, .lk-btn { padding: 7px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .16); background: #18213a; }
+.lk-seg [aria-pressed="true"] { border-color: #f4b860; background: rgba(244, 184, 96, .16); color: #ffd998; }
+.lk-btn { justify-self: start; } .lk-main { background: #f4b860; border-color: #f4b860; color: #1b1408; font-weight: 700; }
+.lk-drop { display: grid; gap: 2px; padding: 16px; border: 1.5px dashed rgba(255, 255, 255, .28); border-radius: 10px; cursor: pointer; text-align: center; }
+.lk-drop:hover { border-color: #f4b860; } .lk-drop small, .lk-note { color: #a5b0c6; font-size: 12.5px; } .lk-note { margin: 0; }
+.lk-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.lk-check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.lk-msg { min-height: 1.4em; margin: 0; padding: 0 20px 14px; color: #9fe0b5; } .lk-msg.bad { color: #ff9aa5; }
+.lk-crop { display: grid; gap: 12px; justify-items: center; }
+.lk-crop canvas { height: auto; cursor: grab; touch-action: none; border-radius: 9px; } .lk-crop canvas:active { cursor: grabbing; }
+.lk-crop canvas.lk-sleeve { width: 190px; } .lk-crop canvas.lk-mat { width: min(100%, 520px); }
+.lk-crop .lk-row { grid-auto-flow: column; align-items: center; } .lk-crop input[type=range] { width: 240px; accent-color: #f4b860; }
+@media (max-width: 560px) { .lk-two { grid-template-columns: 1fr; } .lk-show { min-height: 0; } }

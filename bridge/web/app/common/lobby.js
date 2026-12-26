@@ -2,6 +2,8 @@
 // network (ws://<host>:7780/r/<CODE>) or the relay (wss://<relay>/g/<CODE>). Used by views/online.js and join.html
 // (a plain browser on the home network). No app server calls here, so a plain browser can use it too. Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 
+import { lobbyLook, leaveLobby, takeLook } from './looks.js';   // fork: sleeves, playmats, foils
+
 export const QUICK_CHAT = ['Good game', 'One sec', 'Your turn', 'Good luck, have fun', 'Nice play!', 'Be right back'];
 export const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 export const DEFAULT_PORT = 7780;
@@ -59,6 +61,7 @@ export function cleanRelay(url) {
 
 /**
  * Open the lobby: {send(obj), deck(obj), ready(bool), chat(text), leave(), close(), get state()}.
+ * Fork: music(op) and onMusic(state) / onMusicError(text): music together (common/musicbox.js).
  * handlers: onLobby(m), onStart(m), onDeckOk(m), onDeckError(text), onChat(m), onNotice(text), onStatus('connecting'|
  * 'open'|'reconnecting'|'closed', text), onGone(text) (refused / kicked / room closed: no more reconnects).
  * Reconnects by itself (1, 2, 4 ... 10 s) with the lobby key, so a dropped Wi-Fi or a relay blip keeps the seat.
@@ -81,12 +84,15 @@ export function connectLobby(url, { room, name, key = '', app = '', ...on }) {
           const problem = versionProblem(m.protocol, m.app);
           if (problem) { closed = true; clearTimeout(timer); try { my.close(); } catch { /* gone */ } call('onGone', problem, 'version'); break; }
           if (app && m.app && m.app !== app && !warned) { warned = true; call('onNotice', `Your host has Proliferate ${m.app}, you have ${app}. You can play together; if anything looks odd, both update.`); }
-          opened = true; lastOk = Date.now(); retry = 0; if (m.key) lobbyKey = m.key; call('onStatus', 'open'); call('onLobby', m); break;
+          opened = true; lastOk = Date.now(); retry = 0; if (m.key) lobbyKey = m.key; call('onStatus', 'open'); call('onLobby', m); if (m.music) call('onMusic', m.music); lobbyLook(m.looks, send); break;
         }
         case 'start': call('onStart', m); break;
         case 'deckOk': call('onDeckOk', m); break;
         case 'deckError': call('onDeckError', m.text || m.error || 'The host refused that deck.'); break;
         case 'chat': call('onChat', m); break;
+        case 'music': call('onMusic', m); break;
+        case 'look': takeLook(m); break;   // fork: how another player's cards look
+        case 'musicError': call('onMusicError', m.text || ''); break;
         case 'notice': call('onNotice', m.text || ''); break;
         case 'refused': case 'kicked': case 'closed': closed = true; call('onGone', m.text || m.error || 'The room closed.', m.type); break;
         case 'error': call('onNotice', m.error || m.text || 'Error'); break;
@@ -116,8 +122,9 @@ export function connectLobby(url, { room, name, key = '', app = '', ...on }) {
     deck: obj => send({ type: 'deck', ...obj }),
     ready: on2 => send({ type: 'ready', ready: !!on2 }),
     chat: text => send({ type: 'chat', text: String(text || '').slice(0, 200) }),
-    leave() { send({ type: 'leave' }); closed = true; clearTimeout(timer); setTimeout(() => { try { ws && ws.close(); } catch { /* gone */ } }, 150); },
-    close() { closed = true; clearTimeout(timer); try { ws && ws.close(); } catch { /* gone */ } },
+    music: op => send({ ...op, type: 'music' }),
+    leave() { leaveLobby(send); send({ type: 'leave' }); closed = true; clearTimeout(timer); setTimeout(() => { try { ws && ws.close(); } catch { /* gone */ } }, 150); },
+    close() { leaveLobby(send); closed = true; clearTimeout(timer); try { ws && ws.close(); } catch { /* gone */ } },
     get key() { return lobbyKey; },
     get open() { return !!ws && ws.readyState === 1 && Date.now() - lastOk >= 0; },
   };
@@ -129,6 +136,25 @@ export function rememberSeat(url, token) {
 }
 
 /** One seat row's text: "Gus · Elves (Lathril)". */
+/**
+ * fork: a deck's estimated bracket next to its player. b = {bracket, name, gc, banned} (ValuePack.briefOf), table = the
+ * bracket the host picked (0 = any): a deck above it is marked. Only numbers and our own names come from the host.
+ */
+/** fork: who a saved game is with: "Gus, Ida and 1 AI" (the server's "saved"). */
+export function savedNames(s) {
+  const friends = s.players.filter(p => p.kind === 'friend').map(p => p.name), ai = s.players.filter(p => p.kind === 'ai').length;
+  const all = [...friends, ...(ai ? [`${ai} AI`] : [])];
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] || 'nobody';
+}
+
+export function bracketBadge(b, table) {
+  const n = Number(b && b.bracket);
+  if (!(n >= 1 && n <= 5) || b.banned) return '';
+  const over = table > 0 && n > table, gc = Number(b.gc) || 0;
+  return `<span class="dbadge br b${n}" title="Bracket ${n} (estimated)${gc ? ` · ${gc} Game Changer${gc === 1 ? '' : 's'}` : ''}">B${n}</span>`
+    + (over ? `<span class="ol-over small" title="The table is Bracket ${Number(table)}; this deck looks stronger">above</span>` : '');
+}
+
 export function seatLine(s) {
   const who = s.kind === 'open' ? 'Open seat' : s.name || '';
   const deck = s.deck ? `${s.deck}${s.commander ? ` (${s.commander})` : ''}` : '';

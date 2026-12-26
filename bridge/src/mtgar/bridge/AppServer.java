@@ -1471,6 +1471,26 @@ public final class AppServer {
     /** 2026-12-17: houseRules = the host's "Allow banned cards" (OnlineHost checked every human deck already). */
     synchronized JsonObject startOnline(List<String> names, List<Deck> decks, List<String> tokens, boolean commander,
                                         boolean strongAi, int aiThink, boolean houseRules) {
+        return startOnline(names, decks, tokens, commander, strongAi, aiThink, houseRules, null);
+    }
+
+    /** fork: what a friends' game does with its saved turns (SavedRoom). */
+    interface Saves {
+        /** The turn to begin from, null = a new game. */
+        JsonObject from();
+        void turn(JsonObject state);
+        /** Played to its end. */
+        void over();
+    }
+
+    synchronized JsonObject startOnline(List<String> names, List<Deck> decks, List<String> tokens, boolean commander,
+                                        boolean strongAi, int aiThink, boolean houseRules, Saves saves) {
+        return startOnline(names, decks, tokens, commander, strongAi, aiThink, houseRules, saves, null);
+    }
+
+    /** ended = called once when this game is gone (played to its end, stopped or failed), on a thread of its own. */
+    synchronized JsonObject startOnline(List<String> names, List<Deck> decks, List<String> tokens, boolean commander,
+                                        boolean strongAi, int aiThink, boolean houseRules, Saves saves, Runnable ended) {
         try {
             LiveGame.initForge();
             long seed = new Random().nextLong();
@@ -1478,6 +1498,8 @@ public final class AppServer {
             GameSession s = new GameSession(names, decks, commander ? GameType.Commander : GameType.Constructed, seed, strongAi, aiThink, tokens);
             if (houseRules) s.setup = AiStyles.Setup.NONE.withHouseRules(true);   // log line, chip, records tagged
             s.houseRules = houseRules;
+            s.saves = saves;   // fork
+            s.ended = ended;
             s.open();
             game = s;
             JsonObject out = new JsonObject();
@@ -1541,6 +1563,8 @@ public final class AppServer {
         volatile String error;
         volatile int gamesPlayed = 0;
         volatile boolean stopped = false;
+        Saves saves;   // fork: a friends' game, saved every turn
+        Runnable ended;
         WebSocketServer ws;
         StoppableChannel human;
         Thread runner;
@@ -1666,7 +1690,10 @@ public final class AppServer {
                     seats.add(new LiveGame.Seat(names.get(0), decks.get(0).getName(), human, decks.get(0)));
                     for (int i = 1; i < names.size(); i++) seats.add(new LiveGame.Seat(names.get(i), decks.get(i).getName(), i < remotes.size() ? remotes.get(i) : null, decks.get(i)));
                     JsonObject result = LiveGame.play(myDecks.getPath(), seats, seed + n - 1, null, format, 0, 0,
-                            new Shortcuts.Options(false, false, aiThink, strongAi), setup, fspec);   // R10 formats: fspec
+                            new Shortcuts.Options(false, false, aiThink, strongAi), setup, fspec,   // R10 formats: fspec
+                            // fork: a stopped game plays on without its people for a moment: those turns are not saved
+                            saves == null ? null : new SavedGame.Keep(n == 1 ? saves.from() : null, t -> { if (!stopped) saves.turn(t); }));
+                    if (saves != null && !stopped) saves.over();
                     gamesPlayed = n;
                     JsonObject shown = result.deepCopy();
                     shown.remove("stats");
@@ -1680,6 +1707,9 @@ public final class AppServer {
                     if (stopped) break;
                     if (practice && result.has("practiceReset")) continue;   // R10 goldfish: Reset = the same deck reshuffled, now
                     status = "over";
+                    // fork: a friends' game ends here. The room starts the next one with whoever is ready: a rematch from the
+                    // result screen took everybody along, also those who had left, and nobody could start or join until then
+                    if (tokens != null) break;
                     if (!waitForNewGame()) break;
                 }
             } catch (InterruptedException e) {
@@ -1696,7 +1726,13 @@ public final class AppServer {
                     stopped = true;
                     // R22 gamestart: the table says why in words ({"type":"ended","reason"} + close 4001), not just
                     // "The game was stopped." after its reconnect attempts
-                    ws.stop("failed".equals(status) ? failText(error) : null);
+                    if (tokens != null && !"failed".equals(status)) ws.stop("The game is over.", true);   // fork
+                    else ws.stop("failed".equals(status) ? failText(error) : null);
+                }
+                if (ended != null) {   // fork (its own thread: the room may be waiting for this one to finish)
+                    Thread t = new Thread(ended, "room-again");
+                    t.setDaemon(true);
+                    t.start();
                 }
             }
         }

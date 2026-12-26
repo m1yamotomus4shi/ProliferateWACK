@@ -1,6 +1,7 @@
 // Proliferate: start a live game and mount the game table (table/table.js, built separately). Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 import { api } from './api.js';
 import { h, icon, esc, toast, confirmDialog } from './ui.js';
+import { onlineKnownOff } from './features.js';
 
 const WS_KEY = 'stackwise.lastWs';
 let mounted = null;
@@ -70,6 +71,8 @@ export async function startGame(body, { confirm = true } = {}) {
 
 export const lastWs = () => sessionStorage.getItem(WS_KEY) || 'ws://127.0.0.1:7779/';
 export const gameMounted = () => !!mounted;
+/** fork: the table on the screen shows a game that is over. */
+export const gameDone = () => !!(mounted && mounted.handle && mounted.handle.over);
 
 /** Show the table layer for a game socket. Falls back to a friendly panel if table/table.js is missing. */
 export async function mountGame(ws) {
@@ -89,14 +92,16 @@ export async function mountGame(ws) {
   layer.appendChild(container);
   // QA3 N10: leaving the table always shows a freshly rendered Home (it used to keep the Home drawn before the game,
   // e.g. "A game is in progress · Rejoin" for a game that had ended meanwhile).
-  const onExit = () => {
+  const onExit = to => {
     unmountGame();
+    if (to) { location.hash = to; return; }   // fork: a friends' game goes back to its room
     if (location.hash !== '#/home') location.hash = '#/home';
     else window.dispatchEvent(new HashChangeEvent('hashchange'));
   };
   try {
     const m = await import('../table/table.js');
     if (typeof m.mountTable !== 'function') throw new Error('table.js has no mountTable()');
+    if (!onlineKnownOff()) import('./musicbox.js').then(b => b.hostMusic()).catch(() => {});   // fork: a host who reloaded gets the room's music back
     const handle = m.mountTable(container, { ws, onExit });
     mounted = { handle };
     // QA #38: the address says where you are (#/game) while the table is open. Going to any other screen (browser

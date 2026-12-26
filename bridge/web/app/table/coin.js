@@ -1,4 +1,5 @@
-// Proliferate fork: the 3D coin. The server decides heads or tails ({"type":"coinToss"}); this only shows it.
+// Proliferate fork: the 3D coin. It appears only when a card flips one ({"type":"coinToss"} from the rules engine), never
+// on a player's wish; the side and who won are the engine's.
 // GPL-3.0-or-later; see NOTICE.md.
 const SPIN_MS = 1800, HOLD_MS = 1500, EDGE = 14;
 
@@ -19,11 +20,11 @@ export function createCoin(root, { still = () => false, sound = () => {} } = {})
   root.appendChild(box);
   const coin = box.querySelector('.tw-coin'), lift = box.querySelector('.tw-coin-lift'), say = box.querySelector('.tw-coin-say');
   const waiting = [];
-  let busy = false, timer = 0, gone = false;
+  let last = {}, busy = false, timer = 0, gone = false;
 
   function words(m) {
     const who = m.mine || m.by === 'you' ? 'You' : m.by || 'Someone';
-    const got = m.call ? `${who} ${m.result === 'heads' ? 'won' : 'lost'} the flip` : `${who} flipped ${m.result}`;
+    const got = m.call ? `${who} ${m.won ? 'won' : 'lost'} the flip (${m.result})${m.streak > 1 ? ` · ${m.streak} in a row` : ''}` : `${who} flipped ${m.result}`;
     return m.card ? `${m.card}: ${got}` : got;
   }
   function next() {
@@ -32,23 +33,27 @@ export function createCoin(root, { still = () => false, sound = () => {} } = {})
     busy = true;
     box.hidden = false;
     const end = m.result === 'tails' ? 180 : 0, quiet = still() || !coin.animate;
+    const spin = m.streak > 1 || waiting.length ? SPIN_MS * .6 : SPIN_MS;   // "flip until you lose": the later ones are quicker
     say.textContent = '';
     coin.style.transform = `rotateX(${end}deg)`;
     if (!quiet) {   // six turns and the last half one, up and back down
       coin.animate([{ transform: 'rotateX(0deg) rotateZ(0deg)' }, { transform: `rotateX(${2160 + end}deg) rotateZ(360deg)` }],
-        { duration: SPIN_MS, easing: 'cubic-bezier(.2,.55,.3,1)' });
+        { duration: spin, easing: 'cubic-bezier(.2,.55,.3,1)' });
       lift.animate([{ transform: 'translateY(0) scale(.8)' }, { transform: 'translateY(-150px) scale(1.25)', offset: .45 }, { transform: 'translateY(0) scale(1)', offset: .9 },
-        { transform: 'translateY(-14px) scale(1)', offset: .95 }, { transform: 'translateY(0) scale(1)' }], { duration: SPIN_MS, easing: 'ease-in-out' });
+        { transform: 'translateY(-14px) scale(1)', offset: .95 }, { transform: 'translateY(0) scale(1)' }], { duration: spin, easing: 'ease-in-out' });
     }
     sound();
     timer = setTimeout(() => {
       say.textContent = words(m);
       timer = setTimeout(next, waiting.length ? 700 : HOLD_MS);
-    }, quiet ? 100 : SPIN_MS);
+    }, quiet ? 100 : spin);
   }
   return {
     toss(m) {
       if (gone || !m || (m.result !== 'heads' && m.result !== 'tails')) return;
+      const same = m.card === last.card && m.by === last.by;
+      m.streak = m.call && m.won ? (same ? last.streak : 0) + 1 : 0;   // Okaun, Zndrsplt: how many wins so far
+      last = m;
       if (waiting.length >= 4) waiting.shift();   // a card that flips twenty coins shows the last few
       waiting.push(m);
       if (!busy) next();

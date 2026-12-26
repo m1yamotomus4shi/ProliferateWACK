@@ -16,7 +16,8 @@ import java.util.stream.Stream;
  *   youtubeLinksOpen   the channel and walkthrough links in common/store.js are links the PC app opens in the browser
  *                      (TesterServer.outsideUrl: without youtube.com on its list every button silently did nothing on
  *                      the PC), while look-alike hosts and plain http stay refused
- *   youtubeNoTracking  the promise "no ads, no analytics": no embedded player or iframe anywhere in the app, every
+ *   youtubeNoTracking  the promise "no ads, no analytics": no embedded player or iframe anywhere in the app except the
+ *                      fork's music box of an online room (common/musicbox.js, opt-in per player, PRIVACY.md), every
  *                      YouTube link is an ordinary rel="noopener" link, and the prompt keeps the tour's rules (never on
  *                      a --quiet test server or an automated browser, one prompt per launch)
  */
@@ -50,8 +51,9 @@ final class YouTubeLinkTests {
         int links = 0;
         for (Path p : files) {
             String t = Files.readString(p, StandardCharsets.UTF_8), low = t.toLowerCase();
-            LiveTests.check(!low.contains("youtube.com/embed") && !low.contains("youtube-nocookie") && !low.contains("youtube.com/iframe_api"),
-                    "no embedded YouTube player: " + p.getFileName());
+            LiveTests.check(!low.contains("youtube.com/iframe_api"), "YouTube's code never runs in the app's page: " + p.getFileName());
+            if (!p.getFileName().toString().equals("musicbox.js"))
+                LiveTests.check(!low.contains("youtube.com/embed") && !low.contains("youtube-nocookie"), "no embedded YouTube player: " + p.getFileName());
             Matcher m = link.matcher(t);
             while (m.find()) {
                 links++;

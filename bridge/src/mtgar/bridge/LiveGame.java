@@ -141,9 +141,16 @@ public class LiveGame {
     public static JsonObject play(String deckDir, List<Seat> seats, long seed, List<String> scenario, GameType format,
                                   int maxTurns, int maxSeconds, Shortcuts.Options options, AiStyles.Setup setup,
                                   Formats.Spec spec) throws Exception {
+        return play(deckDir, seats, seed, scenario, format, maxTurns, maxSeconds, options, setup, spec, null);
+    }
+
+    /** fork: same, saved every turn and/or begun from a saved turn (SavedGame; null = neither). */
+    static JsonObject play(String deckDir, List<Seat> seats, long seed, List<String> scenario, GameType format,
+                           int maxTurns, int maxSeconds, Shortcuts.Options options, AiStyles.Setup setup,
+                           Formats.Spec spec, SavedGame.Keep keep) throws Exception {
         Game[] made = { null };
         try {
-            return playGame(deckDir, seats, seed, scenario, format, maxTurns, maxSeconds, options, setup, spec, made);
+            return playGame(deckDir, seats, seed, scenario, format, maxTurns, maxSeconds, options, setup, spec, made, keep);
         } finally {
             // 0.3.3 (channel review: a memory leak): maps keyed by this game whose values hold it. They were cleared only after a
             // normal end, so each timed-out, cancelled or failed game (~110 MB in a pod) stayed until the app closed.
@@ -156,7 +163,7 @@ public class LiveGame {
     /** made: gets the game as soon as it exists (play() cleans up after it, however this ends). */
     private static JsonObject playGame(String deckDir, List<Seat> seats, long seed, List<String> scenario, GameType format,
                                        int maxTurns, int maxSeconds, Shortcuts.Options options, AiStyles.Setup setup,
-                                       Formats.Spec spec, Game[] made) throws Exception {
+                                       Formats.Spec spec, Game[] made, SavedGame.Keep keep) throws Exception {
         if (spec != null && !spec.isNew()) spec = null;   // R10 formats: the old path for plain Commander/Constructed
         if (spec != null) format = spec.baseType();
         if (setup == null) setup = AiStyles.Setup.NONE;
@@ -262,6 +269,13 @@ public class LiveGame {
             state.parse(scenario.stream().filter(l -> !l.trim().startsWith("#")).toList());
         }
         final GameState fixedStart = state;
+        if (keep != null && keep.onTurn() != null) game.subscribeToEvents(new SavedGame.TurnSaver(game, keep.onTurn()));   // fork
+        final JsonObject from = keep == null ? null : keep.from();
+        final Runnable begin;
+        if (from != null) {
+            Runnable giveBack = SavedGame.quietStart(game);
+            begin = () -> { giveBack.run(); SavedGame.restore(game, from); };
+        } else begin = fixedStart == null ? null : () -> fixedStart.applyToGame(game);
 
         long startedMs = System.currentTimeMillis();
         // Run on a Forge "Game" thread, as the real app does (Forge expects that).
@@ -272,7 +286,7 @@ public class LiveGame {
         // only used as deep as the game really goes. -Dmtgar.gameStackMb changes it (0 = Forge's pool thread, as before).
         Runnable gameBody = () -> {
             try {
-                GoneSeat.run(game, () -> match.startGame(game, fixedStart == null ? null : () -> fixedStart.applyToGame(game)));   // 0.3.3 (E-1)
+                GoneSeat.run(game, () -> match.startGame(game, begin));   // 0.3.3 (E-1)
                 done.complete(null);
             } catch (Throwable t) {
                 done.completeExceptionally(t);

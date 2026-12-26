@@ -216,12 +216,19 @@ final class OnlineHost {
     }
 
     final class Guest {
-        final String id = randomId(6), key = randomId(18), token = randomId(24);
+        final String id, key, token;
+        Guest() { id = randomId(6); key = randomId(18); token = randomId(24); }
+        /** fork: a friend of a saved game: the same secrets, so their app gets the same seat back. */
+        Guest(JsonObject o) { id = str(o, "id"); key = str(o, "key"); token = str(o, "token"); name = str(o, "name"); }
         String name, deckName, commander, legality, via;
         /** 2026-12-17: "Contains 2 banned cards (allowed by house rules): X, Y" (null = none). */
         String bannedNote;
+        /** fork: their deck's estimated bracket (ValuePack.briefOf), null = none. */
+        JsonObject bracket;
         Deck deck;
         boolean ready, inGame;
+        /** fork: pressed Leave during the game: the seat is free once it ends. */
+        boolean left;
         int seat;   // seat number in the game (2...), 0 = not in a game
         Session lobby;
         final long joinedAt = System.currentTimeMillis();
@@ -233,15 +240,25 @@ final class OnlineHost {
 
     final class Room {
         String code, key = randomId(18);
+        /** fork: a saved game this room continues (SavedRoom's file), null = none; the game code friends already have. */
+        JsonObject resume;
+        String meetCode;
+        /** What the running game's save says about the room (replaced, never changed: the save is written on another thread). */
+        volatile JsonObject saving;
         boolean commander = true, strict = false, strongAi = false, lan = true, online = false;
         /** 2026-12-17: the host's "Allow banned cards" house rule (only the host sets it; every friend sees it in the lobby). */
         boolean houseRules = false;
+        /** fork: the bracket the host picked for the table (2-5, 0 = any). Decks above it are marked, not refused: it is an estimate. */
+        int bracket;
+        JsonObject hostBracket;
         String hostName = "Host", hostDeckName, hostCommander, relayUrl, hostBannedNote;
         Deck hostDeck;
         List<SeatPlan> plan = new ArrayList<>();
         final Map<String, Guest> guests = new LinkedHashMap<>();
         final Deque<JsonObject> chat = new ArrayDeque<>();
         boolean started;
+        /** fork: which game of this room is running: the end of an older one changes nothing. */
+        int games;
         long createdAt = System.currentTimeMillis();
         LanListener listener;
         String lanError;
@@ -257,6 +274,8 @@ final class OnlineHost {
         volatile Upnp.Mapping netMapping;
         int netGen;
         final List<Session> sessions = Collections.synchronizedList(new ArrayList<>());
+        final Looks looks = new Looks();   // fork: sleeves, playmats, foils
+        final Music music = new Music(System::currentTimeMillis, () -> broadcastMusic(this));   // fork: music together
 
         int friendSlots() { int n = 0; for (SeatPlan p : plan) if (p.kind.equals("friend")) n++; return n; }
     }
@@ -280,7 +299,7 @@ final class OnlineHost {
         return n.isEmpty() || n.equalsIgnoreCase("You") ? fallback : n;
     }
 
-    private static String str(JsonObject o, String k) {
+    static String str(JsonObject o, String k) {
         return o != null && o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : "";
     }
 
@@ -321,6 +340,13 @@ final class OnlineHost {
             case "/api/online/kick": return post ? kick(str(body(ex), "id")) : null;
             case "/api/online/chat": return post ? hostChat(str(body(ex), "text")) : null;
             case "/api/online/internet": return post ? internet(bool(body(ex), "on", false)) : null;   // R16 upnp
+            case "/api/online/saved": return post ? forgetSaved() : savedInfo();   // fork: continue a game (SavedRoom.java)
+            case "/api/online/resume": return post ? resume(body(ex)) : null;
+            case "/api/online/bracket": return post ? hostBracket(body(ex)) : null;   // fork: the table's bracket
+            case "/api/online/music": return post ? hostMusic(body(ex)) : musicView(null);   // fork: music together (Music.java)
+            case "/api/online/looks": return post ? hostLook(body(ex)) : hostLooks();   // fork: sleeves, playmats, foils (Looks.java)
+            case "/api/online/p2p/turn": return post ? p2p("turn", body(ex)) : null;   // fork: the fallback for blocked direct connections
+            case "/api/online/p2p/turntest": return post ? p2p("turntest", null) : null;
             case "/api/online/p2p/invite": return post ? p2p("invite", null) : null;   // fork: connect with codes (P2p.java)
             case "/api/online/p2p/reply": return post ? p2p("reply", body(ex)) : null;
             case "/api/online/p2p/accept": return post ? p2p("accept", body(ex)) : null;
@@ -434,8 +460,8 @@ final class OnlineHost {
         }
         if (!hostBanned.isEmpty() && !houseRules) return error(HouseRules.refusal("Your deck", hostBanned));
         Room r = room;
-        boolean fresh = r == null || r.started;
-        if (r != null && r.started) stopHosting("The host opened a new room.");
+        boolean fresh = r == null || r.started || r.resume != null;   // fork: a room that continues a game is not changed
+        if (r != null && fresh) stopHosting("The host opened a new room.");
         if (fresh) {
             r = new Room();
             r.code = newCode();
@@ -447,7 +473,7 @@ final class OnlineHost {
             for (Guest g : r.guests.values()) {
                 g.ready = false;
                 if (!houseRules && g.deck != null && !HouseRules.banned(commander ? "commander" : "constructed", g.deck).isEmpty()) {
-                    g.deck = null; g.deckName = null; g.commander = null; g.legality = null; g.bannedNote = null;
+                    g.deck = null; g.deckName = null; g.commander = null; g.legality = null; g.bannedNote = null; g.bracket = null;
                     if (g.lobby != null) g.lobby.sendJson(simple("deckError", "The host turned house rules off: your deck has banned cards, so pick a deck again."));
                 } else if (g.lobby != null) {
                     g.lobby.sendJson(simple("notice", houseRules ? "The host turned on house rules: banned cards are allowed in this game. Ready up again if that is fine with you."
@@ -463,21 +489,29 @@ final class OnlineHost {
         r.hostDeck = hostDeck;
         r.hostDeckName = hostDeck.getName();
         r.hostCommander = commanderNames(hostDeck);
+        r.hostBracket = commander ? app.value.briefOf(hostDeck) : null;
         r.plan = plan;
+        setBracket(r, !commander ? 0 : req.has("bracket") ? tableBracket(req) : r.bracket);
         // friends beyond the new number of friend seats lose their place (latest first)
         List<Guest> gs = new ArrayList<>(r.guests.values());
         for (int i = gs.size() - 1; i >= 0 && r.guests.size() > friends; i--) {
             Guest g = gs.get(i);
             r.guests.remove(g.id);
+            r.looks.remove(g.id);
             if (g.lobby != null) { g.lobby.sendJson(simple("closed", "The host changed the table: there is no seat for you any more.")); g.lobby.conn.close(1000, "no seat"); }
         }
         // a format change makes every friend's deck check stale
         for (Guest g : r.guests.values()) {
             if (g.deck != null && (commander != (g.deck.getCommanders() != null && !g.deck.getCommanders().isEmpty()))) {
-                g.deck = null; g.deckName = null; g.commander = null; g.ready = false;
+                g.deck = null; g.deckName = null; g.commander = null; g.bracket = null; g.ready = false;
                 if (g.lobby != null) g.lobby.sendJson(simple("deckError", "The host changed the format: pick your deck again."));
             }
         }
+        return open(r, req, fresh);
+    }
+
+    /** The ways in: home network, game code, router, relay. */
+    private JsonObject open(Room r, JsonObject req, boolean fresh) {
         boolean wantLan = bool(req, "lan", true);
         boolean wantNet = bool(req, "internet", false);   // R16 upnp: internet friends come in through the same listener
         String relayUrl = cleanRelay(req.has("relay") && !str(req, "relay").isBlank() ? str(req, "relay") : defaultRelay());
@@ -503,7 +537,7 @@ final class OnlineHost {
         updateDiscovery(r);   // R22 p2p: answer "Games on your Wi-Fi" while the room is open for the home network
         setInternet(r, wantNet);
         try {   // fork: game codes: friends anywhere come in through the home-network listener (Meet.java, P2p.java)
-            if (bool(req, "meet", false) && r.listener != null) meet("host", this, r.code);
+            if (bool(req, "meet", false) && r.listener != null) meet("host", this, r.code, r.meetCode == null ? "" : r.meetCode);
             else meet("stopHost");
         } catch (IOException e) {
             System.err.println("Online: no game code: " + e.getMessage());
@@ -551,6 +585,7 @@ final class OnlineHost {
             s.conn.close(4001, "ended");
             s.onClose();
         }
+        r.music.close();   // fork
         stopInternet(r);   // R16 upnp: the router stops forwarding the friends' port
         updateDiscovery(r);   // R22 p2p: (room is null now) no more answers to "Games on your Wi-Fi"
         if (r.listener != null) r.listener.stop();
@@ -576,7 +611,17 @@ final class OnlineHost {
         // 3-minute concede covers dropped connections only). The host may now remove a player mid-game: their seat
         // concedes, their table is told why, and their seat token never joins again.
         if (playing && !app.forfeitSeat(g.token, "The host removed you from the game.")) return error("Could not remove that player from the game; try again.");
+        if (r.resume != null) {   // fork: the AI takes over that seat of the saved game
+            int friend = new ArrayList<>(r.guests.keySet()).indexOf(id);
+            for (int i = 0; i < r.plan.size(); i++) if (r.plan.get(i).kind.equals("friend") && friend-- == 0) r.plan.set(i, aiSeat(g.deckName));
+            r.resume = withoutFriend(r.resume, "room", id);
+        } else if (r.saving != null) {
+            JsonObject o = new JsonObject();
+            o.add("room", r.saving);
+            r.saving = withoutFriend(o, "room", id).getAsJsonObject("room");
+        }
         r.guests.remove(id);
+        r.looks.remove(id);
         g.inGame = false;
         g.decisionSince = 0;
         if (g.lobby != null) {
@@ -739,6 +784,41 @@ final class OnlineHost {
         return hostView();
     }
 
+    // ------------------------------------------------------------------ fork: the table's bracket
+
+    private static int tableBracket(JsonObject req) {
+        try { int b = req.get("bracket").getAsInt(); return b >= 2 && b <= 5 ? b : 0; } catch (RuntimeException e) { return 0; }
+    }
+
+    /** POST /api/online/bracket {"bracket":3} (0 = any). */
+    synchronized JsonObject hostBracket(JsonObject req) {
+        Room r = room;
+        if (r == null) return error("You are not hosting a room.");
+        if (r.commander) setBracket(r, tableBracket(req));
+        broadcastLobby();
+        return hostView();
+    }
+
+    /** A friend whose deck is above the new bracket has to say "ready" again; the others only see it change. */
+    private void setBracket(Room r, int b) {
+        if (r.bracket == b) return;
+        r.bracket = b;
+        for (Guest g : r.guests.values()) {
+            boolean over = b > 0 && g.bracket != null && g.bracket.get("bracket").getAsInt() > b;
+            if (over && !g.inGame) g.ready = false;
+            if (g.lobby != null) g.lobby.sendJson(simple("notice", b == 0 ? "The host allows any bracket now."
+                    : "The host set the table to Bracket " + b + (over ? ". Your deck looks stronger: pick another, or ready up again." : ".")));
+        }
+        if (b > 0) try { app.value.preconBrackets(false); } catch (IOException e) { /* asked again when the game starts */ }
+    }
+
+    /** The AI's random precon comes from the brackets closest to the table's. */
+    private static JsonElement aiDeck(Room r, JsonElement spec) {
+        JsonObject d = spec != null && spec.isJsonObject() ? spec.getAsJsonObject().deepCopy() : JsonParser.parseString("{\"random\":true}").getAsJsonObject();
+        if (r.commander && r.bracket > 0 && d.has("random")) d.addProperty("bracket", r.bracket);
+        return d;
+    }
+
     /** POST /api/online/start {"force":false}: start the game. Friends not ready (or seats nobody took) get an AI. */
     synchronized JsonObject start(JsonObject req) {
         Room r = room;
@@ -749,6 +829,7 @@ final class OnlineHost {
             for (Guest g : r.guests.values()) { g.inGame = false; g.seat = 0; }
         }
         boolean force = bool(req, "force", false);
+        if (r.resume != null) return resumeStart(r, force);   // fork
         List<Guest> ready = new ArrayList<>(), waiting = new ArrayList<>();
         for (Guest g : r.guests.values()) (g.ready && g.deck != null && g.lobby != null ? ready : waiting).add(g);
         if (!waiting.isEmpty() && !force) {
@@ -766,6 +847,7 @@ final class OnlineHost {
         int fi = 0, ai = 0;
         Random random = new Random();
         List<Guest> playing = new ArrayList<>();
+        java.util.Set<String> taken = new java.util.HashSet<>();   // fork: two AIs never bring the same precon
         try {
             for (SeatPlan p : r.plan) {
                 if (p.kind.equals("friend") && fi < ready.size()) {
@@ -778,7 +860,7 @@ final class OnlineHost {
                 } else {
                     String n = unique(AI_NAMES[ai++ % AI_NAMES.length], names);
                     names.add(n);
-                    decks.add(app.resolveDeck(p.deck == null ? JsonParser.parseString("{\"random\":true}") : p.deck, r.commander, random, n));
+                    decks.add(app.resolveDeck(aiDeck(r, p.deck), r.commander, random, n, taken));
                     tokens.add(null);
                 }
             }
@@ -796,7 +878,9 @@ final class OnlineHost {
             }
         }
         int aiThink = r.strongAi ? 3 : 2;
-        JsonObject out = app.startOnline(names, decks, tokens, r.commander, r.strongAi, aiThink, r.houseRules);
+        r.saving = roomJson(r, names, decks, tokens);   // fork: saved every turn
+        JsonObject out = app.startOnline(names, decks, tokens, r.commander, r.strongAi, aiThink, r.houseRules,
+                saved().saves(() -> r.saving, null), whenOver(r));
         if (!out.has("ok") || !out.get("ok").getAsBoolean()) return out;
         r.started = true;
         for (Guest g : playing) {
@@ -806,12 +890,193 @@ final class OnlineHost {
         for (Guest g : waiting) {
             if (g.lobby != null) g.lobby.sendJson(simple("notice", "The game started without you (you were not ready). You can stay for the next one."));
         }
-        System.err.println("Online: room " + r.code + " started a game: " + names);
+        return running(r, out, "started a game: " + names);
+    }
+
+    /** fork: the game is gone: the room is open again. Nobody is taken along: everyone says once more that they are ready. */
+    private Runnable whenOver(Room r) {
+        int n = ++r.games;
+        return () -> {
+            synchronized (this) {
+                if (room != r || r.games != n || r.resume != null) return;
+                r.started = false;
+                for (Guest g : new ArrayList<>(r.guests.values())) {
+                    g.inGame = g.ready = false;
+                    g.seat = 0;
+                    g.decisionSince = 0;
+                    if (g.left) { r.guests.remove(g.id); r.looks.remove(g.id); }
+                }
+                broadcastLobby();
+            }
+        };
+    }
+
+    private JsonObject running(Room r, JsonObject out, String what) {
+        System.err.println("Online: room " + r.code + " " + what);
         broadcastLobby();
         JsonObject view = hostView();
         view.addProperty("ws", out.get("ws").getAsString());
         view.add("players", out.get("players"));
         return view;
+    }
+
+    // ------------------------------------------------------------------ fork: continue a game after the app closed (SavedRoom)
+
+    private SavedRoom saved;
+    private synchronized SavedRoom saved() {
+        if (saved == null) saved = new SavedRoom(app.value.dataFile("friends-game.json"));
+        return saved;
+    }
+
+    /** Everything a room needs to open again with the same friends in the same seats. */
+    private JsonObject roomJson(Room r, List<String> names, List<Deck> decks, List<String> tokens) {
+        JsonObject o = new JsonObject();
+        o.addProperty("code", r.code);
+        try { if (meet("hostState") instanceof JsonObject m) o.addProperty("meet", str(m, "code")); } catch (IOException e) { /* no game codes */ }
+        o.addProperty("commander", r.commander);
+        o.addProperty("strict", r.strict);
+        o.addProperty("strongAi", r.strongAi);
+        o.addProperty("houseRules", r.houseRules);
+        o.addProperty("bracket", r.bracket);
+        JsonArray seats = new JsonArray();
+        for (int i = 0; i < names.size(); i++) {
+            JsonObject s = new JsonObject();
+            s.addProperty("name", names.get(i));
+            s.add("deck", SavedRoom.deck(decks.get(i)));
+            for (Guest g : r.guests.values()) {
+                if (!g.token.equals(tokens.get(i))) continue;
+                JsonObject f = new JsonObject();
+                f.addProperty("id", g.id);
+                f.addProperty("key", g.key);
+                f.addProperty("token", g.token);
+                f.addProperty("name", g.name);
+                s.add("friend", f);
+            }
+            seats.add(s);
+        }
+        o.add("seats", seats);
+        return o;
+    }
+
+    private static JsonObject withoutFriend(JsonObject o, String key, String id) {
+        JsonObject c = o.deepCopy();
+        for (JsonElement s : c.getAsJsonObject(key).getAsJsonArray("seats"))
+            if (s.getAsJsonObject().has("friend") && id.equals(str(s.getAsJsonObject().getAsJsonObject("friend"), "id"))) s.getAsJsonObject().remove("friend");
+        return c;
+    }
+
+    /** GET /api/online/saved: {"ok":true,"saved":null | {"turn","savedAt","players":[{"name","kind":"you|friend|ai","out"}]}}. */
+    synchronized JsonObject savedInfo() {
+        JsonObject o = new JsonObject(), file = room == null ? saved().load() : null;   // hosting: nothing to offer
+        o.addProperty("ok", true);
+        if (file == null) { o.add("saved", com.google.gson.JsonNull.INSTANCE); return o; }
+        o.add("saved", resumeJson(file));
+        return o;
+    }
+
+    private static JsonObject resumeJson(JsonObject file) {
+        JsonObject s = new JsonObject(), game = file.getAsJsonObject("game");
+        s.addProperty("turn", game.get("turn").getAsInt());
+        s.addProperty("savedAt", file.get("savedAt").getAsLong());
+        JsonArray players = new JsonArray(), seats = file.getAsJsonObject("room").getAsJsonArray("seats");
+        for (int i = 0; i < seats.size(); i++) {
+            JsonObject p = new JsonObject();
+            p.addProperty("name", str(seats.get(i).getAsJsonObject(), "name"));
+            p.addProperty("kind", i == 0 ? "you" : seats.get(i).getAsJsonObject().has("friend") ? "friend" : "ai");
+            if (game.getAsJsonArray("players").get(i).getAsJsonObject().has("out")) p.addProperty("out", true);
+            players.add(p);
+        }
+        s.add("players", players);
+        return s;
+    }
+
+    /** POST /api/online/saved: forget it. */
+    private synchronized JsonObject forgetSaved() {
+        if (room != null) return error("Close your room first.");
+        saved().forget();
+        return savedInfo();
+    }
+
+    /** POST /api/online/resume {"lan","meet","internet","online","relay"}: open the room of the saved game again. */
+    synchronized JsonObject resume(JsonObject req) {
+        if (!LiveGame.forgeReady()) return error("The card database is still loading; try again in a few seconds.");
+        if (room != null) return error("Close your room first.");
+        JsonObject file = saved().load();
+        if (file == null) return error("There is no game to continue.");
+        Room r = new Room();
+        try {
+            JsonObject s = file.getAsJsonObject("room");
+            r.code = str(s, "code");
+            r.meetCode = str(s, "meet");
+            r.commander = bool(s, "commander", true);
+            r.strict = bool(s, "strict", false);
+            r.strongAi = bool(s, "strongAi", false);
+            r.houseRules = bool(s, "houseRules", false);
+            r.bracket = s.get("bracket").getAsInt();
+            JsonArray seats = s.getAsJsonArray("seats");
+            for (int i = 0; i < seats.size(); i++) {
+                JsonObject seat = seats.get(i).getAsJsonObject();
+                Deck d = SavedRoom.deck(seat.getAsJsonObject("deck"));
+                if (i == 0) {
+                    r.hostName = str(seat, "name");
+                    r.hostDeck = d;
+                    r.hostDeckName = d.getName();
+                    r.hostCommander = commanderNames(d);
+                    r.hostBracket = r.commander ? app.value.briefOf(d) : null;
+                } else if (seat.has("friend")) {
+                    Guest g = new Guest(seat.getAsJsonObject("friend"));
+                    g.deck = d;
+                    g.deckName = d.getName();
+                    g.commander = commanderNames(d);
+                    g.bracket = r.commander ? app.value.briefOf(d) : null;
+                    r.guests.put(g.id, g);
+                    r.plan.add(new SeatPlan("friend", null));
+                } else r.plan.add(aiSeat(d.getName()));
+            }
+        } catch (RuntimeException e) {
+            System.err.println("[save] the saved room can't be opened: " + e);
+            return error("This saved game can't be opened any more.");
+        }
+        r.resume = file;
+        return open(r, req, true);
+    }
+
+    private static SeatPlan aiSeat(String deckName) {
+        JsonObject d = new JsonObject();
+        d.addProperty("precon", deckName);
+        return new SeatPlan("ai", d);
+    }
+
+    /** The seats are the saved ones; a friend who is not back is played by the AI (force). */
+    private JsonObject resumeStart(Room r, boolean force) {
+        JsonArray seats = r.resume.getAsJsonObject("room").getAsJsonArray("seats");
+        JsonArray players = r.resume.getAsJsonObject("game").getAsJsonArray("players");
+        List<String> names = new ArrayList<>(), tokens = new ArrayList<>(), away = new ArrayList<>();
+        List<Deck> decks = new ArrayList<>();
+        List<Guest> playing = new ArrayList<>();
+        for (int i = 0; i < seats.size(); i++) {
+            JsonObject seat = seats.get(i).getAsJsonObject();
+            Guest g = seat.has("friend") ? r.guests.get(str(seat.getAsJsonObject("friend"), "id")) : null;
+            names.add(str(seat, "name"));
+            decks.add(SavedRoom.deck(seat.getAsJsonObject("deck")));
+            boolean here = g != null && g.lobby != null;
+            tokens.add(here ? g.token : null);
+            if (here) { g.seat = i + 1; playing.add(g); }
+            else if (g != null && !players.get(i).getAsJsonObject().has("out")) away.add(g.name);
+        }
+        if (!away.isEmpty() && !force) {
+            JsonObject o = error(String.join(", ", away) + (away.size() == 1 ? " is" : " are") + " not back yet.");
+            o.addProperty("notReady", true);
+            return o;
+        }
+        r.saving = r.resume.getAsJsonObject("room");   // the friends keep their seats, also one the AI plays for now
+        JsonObject out = app.startOnline(names, decks, tokens, r.commander, r.strongAi, r.strongAi ? 3 : 2, r.houseRules,
+                saved().saves(() -> r.saving, r.resume.getAsJsonObject("game")), whenOver(r));
+        if (!bool(out, "ok", false)) return out;
+        r.resume = null;
+        r.started = true;
+        for (Guest g : playing) { g.inGame = true; sendStart(g); }
+        return running(r, out, "continues a game: " + names);
     }
 
     private void sendStart(Guest g) {
@@ -844,6 +1109,8 @@ final class OnlineHost {
         o.addProperty("format", r.commander ? "commander" : "constructed");
         o.addProperty("strict", r.strict);
         o.addProperty("houseRules", r.houseRules);   // 2026-12-17
+        o.addProperty("bracket", r.bracket);   // fork
+        if (r.resume != null) o.add("resume", resumeJson(r.resume));   // fork
         o.addProperty("started", r.started && anyInGame(r));
         JsonObject lan = new JsonObject();
         lan.addProperty("enabled", r.lan);
@@ -900,6 +1167,7 @@ final class OnlineHost {
         h.addProperty("deck", r.hostDeckName);
         if (r.hostCommander != null) h.addProperty("commander", r.hostCommander);
         if (r.hostBannedNote != null) h.addProperty("banned", r.hostBannedNote);   // 2026-12-17
+        if (r.hostBracket != null) h.add("bracket", r.hostBracket);   // fork
         h.addProperty("ready", true);
         a.add(h);
         List<Guest> gs = new ArrayList<>(r.guests.values());
@@ -919,6 +1187,7 @@ final class OnlineHost {
                     s.addProperty("via", g.via);
                     if (g.legality != null) s.addProperty("legality", g.legality);
                     if (g.bannedNote != null) s.addProperty("banned", g.bannedNote);   // 2026-12-17
+                    if (g.bracket != null) s.add("bracket", g.bracket);   // fork
                     if (viewer == g) s.addProperty("you", true);
                     if (forHost) s.addProperty("id", g.id);
                     if (g.inGame) s.addProperty("inGame", true);
@@ -934,7 +1203,7 @@ final class OnlineHost {
                 s.addProperty("name", AI_NAMES[ai++ % AI_NAMES.length]);
                 JsonElement d = p.deck;
                 s.addProperty("deck", d != null && d.isJsonObject() && d.getAsJsonObject().has("precon")
-                        ? d.getAsJsonObject().get("precon").getAsString() : "Random precon");
+                        ? d.getAsJsonObject().get("precon").getAsString() : r.bracket > 0 ? "Random precon near Bracket " + r.bracket : "Random precon");
             }
             a.add(s);
         }
@@ -954,6 +1223,8 @@ final class OnlineHost {
         o.addProperty("format", r.commander ? "commander" : "constructed");
         o.addProperty("strict", r.strict);
         o.addProperty("houseRules", r.houseRules);   // 2026-12-17: every friend sees it before they ready up
+        o.addProperty("bracket", r.bracket);         // fork: the table's bracket (0 = any)
+        if (r.resume != null) o.addProperty("resumeTurn", r.resume.getAsJsonObject("game").get("turn").getAsInt());   // fork
         o.addProperty("host", r.hostName);
         o.addProperty("you", g.id);
         o.addProperty("name", g.name);
@@ -963,6 +1234,70 @@ final class OnlineHost {
         o.addProperty("app", Release.current());
         o.add("seats", seatsJson(r, g, false));
         o.add("chat", chatJson(r));
+        o.add("music", r.music.view(listener(g)));   // fork: older friends ignore it
+        o.addProperty("looks", r.looks.tag(g.id));   // fork: which of this friend's looks the host has ("" = none yet)
+        return o;
+    }
+
+    // ------------------------------------------------------------------ fork: music together (Music.java)
+
+    private static Music.Who listener(Guest g) { return new Music.Who(g.id, g.name, false); }
+
+    private void broadcastMusic(Room r) {
+        synchronized (this) {
+            if (room != r) return;
+            for (Guest g : r.guests.values()) if (g.lobby != null) g.lobby.sendJson(r.music.view(listener(g)));
+        }
+    }
+
+    /** The host's own page asks for this every 2 seconds. */
+    private JsonObject musicView(String problem) {
+        Room r = room;
+        JsonObject o = new JsonObject();
+        o.addProperty("ok", problem == null);
+        if (problem != null) o.addProperty("error", problem);
+        o.addProperty("hosting", r != null);
+        if (r != null) {
+            o.add("music", r.music.view(new Music.Who("host", r.hostName, true)));
+            o.addProperty("looks", r.looks.rev());
+            o.addProperty("look", r.looks.tag("host"));
+        }
+        return o;
+    }
+
+    private JsonObject hostMusic(JsonObject req) {
+        Room r = room;
+        if (r == null) return error("You are not hosting a room.");
+        return musicView(r.music.apply(new Music.Who("host", r.hostName, true), req));
+    }
+
+    // ------------------------------------------------------------------ fork: sleeves, playmats and foils (Looks.java)
+
+    /** Part of a player's look came in: when it is complete, everybody else gets it. */
+    private String look(Room r, String id, String name, JsonObject msg) {
+        String kind;
+        try { kind = r.looks.apply(id, name, msg); } catch (IllegalArgumentException e) { return e.getMessage(); }
+        if (kind == null) return null;
+        List<JsonObject> out = r.looks.messages(id, kind);
+        synchronized (this) {
+            for (Guest g : r.guests.values()) if (g.lobby != null && !g.id.equals(id)) for (JsonObject o : out) g.lobby.sendJson(o);
+        }
+        return null;
+    }
+
+    /** Everybody's look, for the host's own page. */
+    JsonObject hostLooks() {
+        Room r = room;
+        return r == null ? error("You are not hosting a room.") : r.looks.view("host");
+    }
+
+    private JsonObject hostLook(JsonObject msg) {
+        Room r = room;
+        if (r == null) return error("You are not hosting a room.");
+        String problem = look(r, "host", r.hostName, msg);
+        if (problem != null) return error(problem);
+        JsonObject o = new JsonObject();
+        o.addProperty("ok", true);
         return o;
     }
 
@@ -1031,7 +1366,8 @@ final class OnlineHost {
         volatile String kind;
         Guest guest;
         Upstream up;
-        final Bucket messages = new Bucket(20, 60), lookups = new Bucket(3, 10), chats = new Bucket(0.5, 4), decks = new Bucket(0.2, 3);
+        final Bucket messages = new Bucket(20, 60), lookups = new Bucket(3, 10), chats = new Bucket(0.5, 4), decks = new Bucket(0.2, 3),
+                songs = new Bucket(2, 15), looks = new Bucket(2, 60);
         /**
          * R15 live-friends: a seat's answers come as fast as the game asks (a mana payment or a long chain of quick
          * questions: 70+ in two seconds in the online test). Over the lobby's 20 a second the answer was DROPPED silently
@@ -1093,7 +1429,16 @@ final class OnlineHost {
                 synchronized (OnlineHost.this) {
                     for (Guest x : r.guests.values()) if (java.security.MessageDigest.isEqual(x.token.getBytes(), tok.getBytes())) g = x;
                 }
-                if (g == null || !g.inGame || !app.gameHasToken(tok)) {
+                // fork: the game ended while they were away, or this seat is from before the host restarted: back to the room, no endless reconnecting
+                if (!tok.isEmpty() && (g == null || !app.gameHasToken(tok))) {
+                    JsonObject over = simple("ended", "");
+                    over.addProperty("reason", g == null ? "You have no seat in this game any more." : "That game is over.");
+                    over.addProperty("room", true);
+                    sendJson(over);
+                    conn.close(4001, "ended");
+                    return;
+                }
+                if (g == null || !g.inGame) {
                     // the table asks again with a plain join after this; that is refused the same way
                     sendJson(simple("error", "This seat is not in a running game. Join the room again from Play with friends."));
                     return;
@@ -1112,6 +1457,15 @@ final class OnlineHost {
                 String key = str(msg, "key");
                 Guest g = null;
                 if (!key.isEmpty()) for (Guest x : r.guests.values()) if (java.security.MessageDigest.isEqual(x.key.getBytes(), key.getBytes())) g = x;
+                String said = cleanName(str(msg, "name"), "");
+                // fork: a saved game's friend on another device or in another browser: their name gives the seat back
+                if (g == null && r.resume != null) for (Guest x : r.guests.values()) if (x.lobby == null && x.name.equalsIgnoreCase(said)) g = x;
+                if (g == null && r.resume != null) {
+                    List<String> free = new ArrayList<>();
+                    for (Guest x : r.guests.values()) if (x.lobby == null) free.add(x.name);
+                    refuse(free.isEmpty() ? "The room is full." : "This room continues a saved game. Join with the name you had: " + String.join(", ", free) + ".");
+                    return;
+                }
                 if (g == null) {
                     if (r.started && anyInGame(r)) { refuse("The game has already started. Ask the host for the next one."); return; }
                     if (r.guests.size() >= r.friendSlots()) { refuse("The room is full."); return; }
@@ -1128,11 +1482,14 @@ final class OnlineHost {
                     g.lobby.conn.close(4000, "replaced");
                 }
                 g.lobby = this;
+                g.left = false;
                 g.via = conn.via();
                 g.app = cleanVersion(str(msg, "app"));
+                if (r.resume != null) g.ready = true;   // fork: the deck is the saved game's, there is nothing to choose
                 guest = g;
                 kind = "lobby";
                 sendJson(lobbyFor(r, g));
+                for (JsonObject o : r.looks.others(g.id)) sendJson(o);   // fork: the others' sleeves and playmats
                 if (g.inGame && app.gameHasToken(g.token)) sendStart(g);   // a reloaded page goes back to its table
                 broadcastLobby();
             }
@@ -1140,6 +1497,7 @@ final class OnlineHost {
 
         private void lobbyMessage(String type, JsonObject msg) {
             Guest g = guest;
+            if (r.resume != null && (type.equals("deck") || type.equals("ready"))) return;   // fork: as it was saved
             switch (type) {
                 case "deck" -> {
                     if (!decks.take()) { sendJson(simple("deckError", "One deck at a time, please; try again in a few seconds.")); return; }
@@ -1154,9 +1512,18 @@ final class OnlineHost {
                     }
                 }
                 case "chat" -> { if (chats.take()) synchronized (OnlineHost.this) { addChat(r, g.name, str(msg, "text")); } }
+                case "music" -> {   // fork
+                    String problem = songs.take() ? r.music.apply(listener(g), msg) : "One moment, please.";
+                    if (problem != null) sendJson(simple("musicError", problem));
+                }
+                case "look" -> {   // fork
+                    String problem = looks.take() ? look(r, g.id, g.name, msg) : "One moment, please: too many pictures at once.";
+                    if (problem != null) sendJson(simple("notice", problem));
+                }
                 case "leave" -> {
                     synchronized (OnlineHost.this) {
-                        if (!g.inGame) r.guests.remove(g.id);
+                        if (!g.inGame && r.resume == null) { r.guests.remove(g.id); r.looks.remove(g.id); }
+                        g.left = true;
                         g.lobby = null;
                         broadcastLobby();
                     }
@@ -1180,7 +1547,13 @@ final class OnlineHost {
                     up.send(j.toString());
                 }
                 case "lookup" -> { if (lookups.take()) up.send(msg.toString()); }
-                case "coin" -> up.send("{\"type\":\"coin\"}");   // fork: the game server rate-limits it
+                case "ping" -> {   // fork: point at a card; the game server checks it and rate-limits it
+                    if (!(msg.get("card") instanceof com.google.gson.JsonPrimitive id) || !id.isNumber()) return;
+                    JsonObject j = new JsonObject();
+                    j.addProperty("type", "ping");
+                    j.addProperty("card", id.getAsInt());
+                    up.send(j.toString());
+                }
                 case "chat" -> { if (chats.take()) synchronized (OnlineHost.this) { addChat(r, guest.name, str(msg, "text")); } }
                 default -> { /* "newGame" and anything else: the host decides; dropped */ }
             }
@@ -1244,9 +1617,9 @@ final class OnlineHost {
                 // now on the Commander banned list (Dockside Extortionist, Trade Secrets); without house rules those are
                 // drawn again (the suite's online tests failed now and then on exactly that)
                 Random rnd = new Random();
-                d = app.resolveDeck(JsonParser.parseString("{\"random\":true}"), r.commander, rnd, g.name);
+                d = app.resolveDeck(aiDeck(r, null), r.commander, rnd, g.name);
                 for (int tries = 0; tries < 12 && !r.houseRules && !HouseRules.banned(r.commander ? "commander" : "constructed", d).isEmpty(); tries++)
-                    d = app.resolveDeck(JsonParser.parseString("{\"random\":true}"), r.commander, rnd, g.name);
+                    d = app.resolveDeck(aiDeck(r, null), r.commander, rnd, g.name);
             } else {
                 throw new IllegalArgumentException("Send a deck list, a precon name or random.");
             }
@@ -1261,8 +1634,10 @@ final class OnlineHost {
             g.lobby.sendJson(simple("deckError", e.getMessage() == null ? e.toString() : e.getMessage()));
             return;
         }
+        JsonObject bracket = r.commander ? app.value.briefOf(d) : null;   // fork
         synchronized (this) {
             g.deck = d;
+            g.bracket = bracket;
             g.deckName = d.getName();
             g.commander = commanderNames(d);
             g.legality = legality;
@@ -1275,6 +1650,7 @@ final class OnlineHost {
             ok.addProperty("cards", d.getAllCardsInASinglePool().countAll());
             if (legality != null) ok.addProperty("legality", legality);
             if (g.bannedNote != null) ok.addProperty("banned", g.bannedNote);   // 2026-12-17
+            if (g.bracket != null) ok.add("bracket", g.bracket);   // fork
             g.lobby.sendJson(ok);
             broadcastLobby();
         }

@@ -85,11 +85,14 @@ function applyVolumes() {
   const t = ctx.currentTime;
   const set = (node, v) => node.gain.setTargetAtTime(v, t, 0.05);
   set(buses.master, settings.muted || hiddenMute() ? 0 : curve(settings.master));
-  set(buses.music, curve(settings.music));
+  set(buses.music, held ? 0 : curve(settings.music));
   set(buses.effects, Math.min(1, curve(settings.effects)));      // up to 100%: into the compressor, as before
   set(buses.effectsBoost, Math.max(1, curve(settings.effects))); // above 100%: after it, so the boost is heard
   set(buses.ui, curve(settings.ui));
 }
+/** Fork: the app's own music is silent while the YouTube player is open (common/musicbox.js); the settings stay as they are. */
+let held = false;
+export function holdMusic(on) { held = !!on; applyVolumes(); }
 /** R8: silent while the window is hidden or minimised (setting "muteInBackground", on by default). */
 let serverQuiet = false;   // a test server started with --quiet true: never any sound
 const statusP = fetch(new URL('../../api/status', import.meta.url)).then(r => r.ok ? r.json() : {}).then(j => { if (j && j.quiet) { serverQuiet = true; applyVolumes(); } }).catch(() => {});

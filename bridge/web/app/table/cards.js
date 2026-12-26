@@ -164,6 +164,21 @@ export function createCards(ctx) {
       e.setAttribute('aria-label', c.name || 'Face-down card');
       setImage(e, c);
     }
+    const foil = ctx.foilFor ? ctx.foilFor(c) : '';   // fork: tablelooks.js, foil.css
+    if ((e._foil || '') !== foil) {
+      e._foil = foil;
+      let f = e.querySelector(':scope > .tw-face > .tw-foil');
+      if (!foil) f?.remove();
+      else {
+        if (!f) {
+          f = document.createElement('i');
+          const n = Math.abs(Number(c.id) || 0);   // each card catches the light somewhere else
+          f.style.setProperty('--fx', (.15 + n * 37 % 71 / 100).toFixed(2)); f.style.setProperty('--fy', (.1 + n * 53 % 47 / 100).toFixed(2));
+          e.querySelector(':scope > .tw-face > .tw-ring').before(f);
+        }
+        f.className = 'tw-foil tw-foil-' + foil;
+      }
+    }
     const creature = isCreature(c);
     const sig = [c.tapped, c.power, c.toughness, c.basePower, c.baseToughness, c.damage, c.loyalty, JSON.stringify(c.counters || {}),
       c.summoningSick && creature, (c.attachments || []).length, c.commander, c.text ? 1 : 0,

@@ -68,6 +68,9 @@ final class ValuePack {
         CurveStats.setDir(dataDir);   // R10 real curve: real-curve.json next to records.json (null = memory only)
     }
 
+    /** fork: a file next to records.json, null = this server keeps none. */
+    Path dataFile(String name) { return dataDir == null ? null : dataDir.resolve(name); }
+
     /** The routes; null = not one of ours. */
     JsonObject api(HttpCall ex, String path, String method) throws Exception {
         switch (path) {
@@ -184,6 +187,17 @@ final class ValuePack {
             // only an extra
         }
         return a;
+    }
+
+    /** fork: a deck in a friends' room: {"bracket","name","gc",...} as on the deck tiles, or null (no commander, or not known). */
+    JsonObject briefOf(Deck deck) {
+        try {
+            JsonObject a = withBanned(BracketAnalyzer.analyze(BracketAnalyzer.cardsOf(deck), data()), deck);
+            return a.get("applies").getAsBoolean() ? BracketAnalyzer.brief(a) : null;
+        } catch (Exception e) {
+            System.err.println("Brackets: " + e);
+            return null;   // only an extra
+        }
     }
 
     private static JsonObject loading() {

@@ -486,7 +486,8 @@ final class OnlineTests {
             JsonObject err = probe.nextOfType("error", 5000);
             check(err != null, "a plain join (no token) is refused");
             probe.send("{\"type\":\"join\",\"token\":\"guessed-token\"}");
-            check(probe.nextOfType("error", 5000) != null, "a made-up token is refused");
+            check(probe.nextOfType("ended", 5000) != null && probe.waitClosed(5000), "a made-up token is refused and closed");
+            probe = Ws.open(lanBase + "/r/" + code);
             probe.send("{\"type\":\"hello\",\"room\":\"QQQQQQ\",\"name\":\"x\"}");
             check(probe.nextOfType("refused", 5000) != null && probe.waitClosed(5000), "a hello with the wrong room code is refused and closed");
             // R15 live-friends (M3): another protocol version gets a clear "update" message, both ways
@@ -626,7 +627,7 @@ final class OnlineTests {
                     check(kicked != null && ScriptPolicy.str(kicked, "text").contains("conceded"), "Gil's lobby page is told his seat conceded: " + kicked);
                     Ws back = Ws.open(gilUrl);
                     back.send("{\"type\":\"join\",\"token\":\"" + s2.get("token").getAsString() + "\"}");
-                    check(back.nextOfType("error", 5000) != null && back.nextOfType("welcome", 1000) == null, "Gil's token can't rejoin the game");
+                    check(back.nextOfType("ended", 5000) != null && back.nextOfType("welcome", 1000) == null, "Gil's token can't rejoin the game");
                     waitFor(() -> tGus.decisions > gusBefore || tGus.gameOver, 120000, "the game goes on without Gil (his seat conceded)");
                     System.out.println("  Gil was removed mid-game; Gus played on (" + gusBefore + " -> " + tGus.decisions + " decisions)");
                 }

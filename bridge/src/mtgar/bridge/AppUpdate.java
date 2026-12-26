@@ -99,9 +99,10 @@ final class AppUpdate {
         }
     }
 
+    /** On unless the player turned it off (fork, 2026-12-25: nobody should have to look for new cards by hand). */
     static boolean autoInstallCards() {
         JsonObject s = readJson(settingsFile());
-        return s.has("autoInstallCards") && s.get("autoInstallCards").getAsBoolean();
+        return !s.has("autoInstallCards") || s.get("autoInstallCards").getAsBoolean();
     }
 
     // ------------------------------------------------------------------ manifest
@@ -1043,9 +1044,11 @@ final class AppUpdate {
         long wait = delay;
         Thread t = new Thread(() -> {
             try {
-                Thread.sleep(wait * 1000);
-                checkCards(false);
-                if (Release.config().configured() && dueForCheck() && !Release.storeBuild()) check(true);
+                for (long pause = wait * 1000; ; pause = 6 * 3600_000L) {   // fork: an app left open for days keeps looking (once a day each)
+                    Thread.sleep(pause);
+                    if (!CardSync.shared().status().get("pendingRestart").getAsBoolean()) checkCards(false);   // cards that wait for the next start: nothing new on top
+                    if (Release.config().configured() && dueForCheck() && !Release.storeBuild()) check(true);
+                }
             } catch (Throwable e) {
                 System.out.println("[update] background check stopped: " + e);
             }

@@ -39,7 +39,8 @@ export function updateResult(app = {}) {
 
 /** Very small Markdown for release notes: headings, bullets, **bold**, `code`, paragraphs. Escaped first. */
 export function notesHtml(md) {
-  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s()]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');   // fork: links showed as "[text](address)"
   const out = [];
   let list = false;
   for (const raw of String(md || '').split(/\r?\n/)) {
@@ -364,13 +365,13 @@ function render(st) {
   } else if (cards.pendingRestart && cards.pendingCommit) {
     const k = 'cards-restart:' + cards.pendingCommit;
     const n = cards.pendingNewCards || cards.pendingCards || 0;
-    if (!done.includes(k)) items.push({ key: k, kind: 'good', line: 'Card updates: restart to use', tip: `Installed ${plural(n, cards.pendingNewCards ? 'new card' : 'card')}. Restart Proliferate to use them; the cards go in as it starts.`, actions: [{ label: 'Restart now', run: restartApp }, ok(k)] });
+    if (!done.includes(k)) items.push({ key: k, kind: 'good', line: 'New cards ready at the next start', tip: `Installed ${plural(n, cards.pendingNewCards ? 'new card' : 'card')}. Restart Proliferate to use them; the cards go in as it starts.`, actions: [{ label: 'Restart now', run: restartApp }, ok(k)] });
   } else if (failedCardsKey(cards.job) && !done.includes(failedCardsKey(cards.job))) {
     // 0.3.3: the offer simply came back, and nothing said why. "Later" hides this failure only; the offer is there again then
     const k = failedCardsKey(cards.job), why = cardFailText(cards.job.error);
     items.push({ key: k, kind: 'bad', line: 'Card updates: not installed', text: why, tip: why, result: true,
       actions: [{ label: 'Try again', run: async el => { if (await installCards()) el.remove(); } }, later(k)] });
-  } else if (cards.available && cards.upstreamCommit && !firstRunQuiet()) {
+  } else if (cards.available && !cards.autoInstall && cards.upstreamCommit && !firstRunQuiet()) {   // fork: automatic: nothing to press, so nothing to say
     const k = 'cards:' + cards.upstreamCommit;
     if (!done.includes(k)) {
       // R15 shell-polish: plain words for a stranger ("1 card fix available (from Forge)" meant nothing). The count is the
@@ -506,7 +507,7 @@ export async function mountAutoCards(input) {
     try {
       const r = await post('/api/update/settings', { autoInstallCards: input.checked });
       if (r.ok === false) throw new Error(r.error);
-      toast(input.checked ? 'New cards will install by themselves (you still restart to use them).' : 'You will be asked before new cards install.', 'good');
+      toast(input.checked ? 'New cards install by themselves. They are ready the next time you open Proliferate.' : 'You will be asked before new cards install.', 'good');
     } catch (e) { toast(e.message, 'bad'); input.checked = !input.checked; }
   };
 }

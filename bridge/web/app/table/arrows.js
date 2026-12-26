@@ -336,7 +336,7 @@ export function createArrows(root, svg, signal) {
       }
       const o = (F.find(g => /\btw-alead\b/.test(g.o.cls || '')) || F[0]).o;
       const lead = F.some(g => /\btw-alead\b/.test(g.o.cls || '')), sec = F.every(g => /\btw-asec\b/.test(g.o.cls || ''));
-      const cls = ['tw-amerge', lead ? 'tw-alead' : sec ? 'tw-asec' : '', fk.endsWith('~p') ? 'tw-pending' : ''].filter(Boolean).join(' ');
+      const cls = ['tw-amerge', lead ? 'tw-alead' : sec ? 'tw-asec' : '', fk.endsWith('~p') ? 'tw-pending' : '', /\btw-foe\d\b/.exec(o.cls || '')?.[0]].filter(Boolean).join(' ');   // fork: tw-foeN, the attacked opponent's colour
       trunks.push({ fk, F, M, E, o, cls, short: hShort, size: hSize });
     });
     return trunks;

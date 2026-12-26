@@ -515,7 +515,7 @@ start, at most once per 24 h each. `PROLIFERATE_NO_AUTO_UPDATE=1` turns the back
 
 - **Cards:** CardSync's check (2 GitHub API calls). The time is saved in `forge-run/cardsync-auto.json` only when the
   check worked (offline = try again next start). Scripts the last update left out are not counted. With
-  "Install new cards automatically" (`%LOCALAPPDATA%\Proliferate\update-settings.json`, default off) CardSync's
+  "Install new cards automatically" (`%LOCALAPPDATA%\Proliferate\update-settings.json`, default on in this fork) CardSync's
   update job starts by itself.
 - **App:** `release.properties` (copied into bridge.jar by the packager) names the GitHub repo and holds the Ed25519
   public key. `https://github.com/<repo>/releases/latest/download/latest.json` is tried first, then the GitHub API's
@@ -763,6 +763,13 @@ User-Agent for Scryfall and Commander Spellbook: `Proliferate/<version> (free de
 The Play with friends routes are documented in `docs/MULTIPLAYER.md` ("Host API"). Changes:
 - `POST /api/online/host`: new optional `"internet": true|false` (default false). When true the friends' listener opens
   even with `"lan": false`, and the router is asked (in the background) to forward it.
+- `GET /api/online/saved` (fork): `{"saved": {"turn","savedAt","players":[{"name","kind":"you|friend|ai","out"}]}}`; no `saved` =
+  nothing to continue, or a room is open. `POST` forgets it.
+- `POST /api/online/resume {"lan","meet","internet","online","relay"}` (fork): opens that game's room; `POST /api/online/start` continues
+  it. While it waits, the lobby has `resume` (host) or `resumeTurn` (friends).
+- `POST /api/online/bracket {"bracket": 3}` (fork): the table's bracket, 2-5 or 0 = any; also `bracket` in `POST /api/online/host`. The lobby (host and
+  friends) carries `bracket`, and each seat its deck's estimate `bracket: {bracket, name, gc, applies, rules, banned?}`. Stronger decks are marked, not
+  refused; a friend above a new bracket has to ready up again. AI seats draw their random precon near it.
 - `POST /api/online/internet {"on": true|false}`: switch it in an open room; `on:true` when it is not `ready` or
   `opening` asks the router again (the screen's Try again). Answers the host view. `{ok:false,error}` without a room.
 - `GET /api/online/lobby`: new `internet: {enabled, status: "off|opening|ready|refused|noRouter|shared|error", port,

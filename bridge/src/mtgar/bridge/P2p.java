@@ -4,6 +4,8 @@ package mtgar.bridge;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.onvoid.webrtc.*;
+import dev.onvoid.webrtc.media.audio.AudioDeviceModule;
+import dev.onvoid.webrtc.media.audio.AudioLayer;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioEventLoopGroup;
@@ -78,7 +80,58 @@ final class P2p {
                 return o;
             }
             case "stop": closeHostPeers(); return ok("state", "stopped");
+            case "turn": return ok("state", turn(body) ? "on" : "off");
+            case "turntest": testTurn(); return ok("state", "works");
             default: throw new IOException("Unknown request.");
+        }
+    }
+
+    // ------------------------------------------------------------------ TURN: for networks that block a direct connection
+
+    /**
+     * A TURN server passes the (encrypted) packets on when the two computers can't reach each other. ICE tries it last, so
+     * direct connections stay direct. One side having it is enough: the host sets it, friends need nothing.
+     */
+    private record Turn(List<String> urls, String user, String password) {}
+    private static Turn turn;
+
+    static List<String> turnUrls(String text) throws IOException {
+        List<String> out = new ArrayList<>();
+        for (String u : (text == null ? "" : text).trim().split("[\\s,]+")) {
+            if (u.isEmpty()) continue;
+            if (!u.matches("(?i)turns?:.*")) u = "turn:" + u;   // providers often show only host:port
+            if (u.length() > 200 || !u.matches("(?i)turns?:[A-Za-z0-9.-]+(:\\d{1,5})?(\\?transport=(udp|tcp))?"))
+                throw new IOException("A TURN address looks like turn:turn.example.org:3478.");
+            out.add(u);
+        }
+        if (out.size() > 4) throw new IOException("Use at most 4 TURN addresses.");
+        return out;
+    }
+
+    /** {url, user, password}; no url = off. For connections made from now on. */
+    private static boolean turn(JsonObject o) throws IOException {
+        List<String> urls = turnUrls(field(o, "url"));
+        if (urls.isEmpty()) { turn = null; return false; }
+        if (field(o, "user").isEmpty() || field(o, "password").isEmpty())
+            throw new IOException("A TURN server needs its user name and password too.");
+        turn = new Turn(urls, field(o, "user"), field(o, "password"));
+        return true;
+    }
+
+    private static String field(JsonObject o, String key) {
+        return o != null && o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString().trim() : "";
+    }
+
+    /** Asks the TURN server for an address, as a real connection would. */
+    private static void testTurn() throws Exception {
+        if (turn == null) throw new IOException("No TURN server is set.");
+        Peer p = new Peer(false, true);
+        try {
+            p.pc.createDataChannel("test", new RTCDataChannelInit());
+            if (!p.describe(true).contains(" typ relay"))
+                throw new IOException("The TURN server didn't accept this. Check the address, user name and password.");
+        } finally {
+            p.close();
         }
     }
 
@@ -190,8 +243,12 @@ final class P2p {
         URI target;
 
         Peer(boolean host) {
+            this(host, "relay".equals(System.getProperty("proliferate.ice." + (host ? "host" : "friend"))));   // tests: only TURN
+        }
+
+        Peer(boolean host, boolean onlyTurn) {
             this.host = host;
-            if (factory == null) factory = new PeerConnectionFactory();
+            if (factory == null) factory = new PeerConnectionFactory(new AudioDeviceModule(AudioLayer.kDummyAudio));   // only data: a PC without a sound device can connect too
             RTCConfiguration c = new RTCConfiguration();
             for (String url : STUN.split(",")) {
                 if (url.isBlank()) continue;
@@ -199,6 +256,14 @@ final class P2p {
                 s.urls.add(url.trim());
                 c.iceServers.add(s);
             }
+            if (turn != null) {
+                RTCIceServer s = new RTCIceServer();
+                s.urls.addAll(turn.urls());
+                s.username = turn.user();
+                s.password = turn.password();
+                c.iceServers.add(s);
+            }
+            if (onlyTurn) c.iceTransportPolicy = RTCIceTransportPolicy.RELAY;
             pc = factory.createPeerConnection(c, this);
         }
 

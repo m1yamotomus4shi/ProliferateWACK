@@ -205,6 +205,7 @@ abstract class PackContent : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val forgeRes: DirectoryProperty
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val web: DirectoryProperty
     @get:InputFile @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val seedDeck: RegularFileProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val unusedRes: RegularFileProperty
     @get:Input abstract val appVersion: Property<String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
@@ -219,11 +220,14 @@ abstract class PackContent : DefaultTask() {
         // as tools/package-app.ps1: no desktop music / Swing skins / card-name translations / this PC's card-update state;
         // also no Forge sounds (the web app has its own)
         val resZip = File(out, "forge-res.zip")
+        // fork: Forge modes with no screen here (the same list as the desktop packages)
+        val unused = unusedRes.get().asFile.readLines()
+            .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { "$it/" }
         zip(res, resZip) { rel ->
             val top = rel.substringBefore('/')
             val name = rel.substringAfterLast('/')
             !(top == "music" || top == "skins" || top == "sound" || rel.contains("/_cardsync/") || rel.startsWith("_cardsync/")
-                || name == "cardsync-check.json" || (top == "languages" && name.startsWith("cardnames-")))
+                || unused.any { rel.startsWith(it) } || name == "cardsync-check.json" || (top == "languages" && name.startsWith("cardnames-")))
         }
         val webZip = File(out, "web.zip")
         zip(web.get().asFile, webZip) { rel ->
@@ -273,6 +277,7 @@ val packContent = tasks.register<PackContent>("packContent") {
     forgeRes.set(File(forgeDir, "forge-run/res"))
     web.set(File(repo, "bridge/web"))
     seedDeck.set(File(repo, "my-decks/example-mutant-menace.txt"))
+    unusedRes.set(File(repo, "tools/unused-res.txt"))
     appVersion.set(appVersionText)
     outputDir.set(layout.buildDirectory.dir("generated/proliferate-assets"))
 }

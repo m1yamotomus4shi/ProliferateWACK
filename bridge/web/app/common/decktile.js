@@ -348,6 +348,7 @@ export function ensureExtras(force = false) {
     if (r.status === 'fulfilled' && r.value && r.value.ok) extras.records = r.value.decks || {};
     if (p.status === 'fulfilled' && p.value && p.value.ok) { if (p.value.ready) extras.precons = p.value.precons || {}; else waiting = true; }
     for (const el of document.querySelectorAll('.dtile[data-key]')) paintBadges(el);
+    window.dispatchEvent(new Event('brackets-ready'));   // fork: the deck lists of Play with friends
     // 0.3.3: an answer missed in the middle of that wait ended it, and the brackets never came
     if (retries && [b, r, p].some(x => x.status === 'rejected' && x.reason && x.reason.kind !== 'missing')) waiting = true;
     // the card database (or the one-time precon analysis) is still loading: look again in a few seconds

@@ -27,7 +27,7 @@ import forge.model.FModel;
  *   1 The Wise Mothman (PIP) 4      <- count, name, optional (SET) and collector number
  *   Deck
  *   1x Sol Ring [Ramp]              <- "1x", Archidekt [categories] ("[Commander]" marks the commander)
- *   1 Arcane Signet *CMDR*          <- "*CMDR*" also marks a commander (Moxfield); *F* (foil) is ignored
+ *   1 Arcane Signet *CMDR*          <- "*CMDR*" also marks a commander (Moxfield); *F* (foil) and *E* (etched) give the foil card
  *
  * Without headers, a blank line starts the sideboard (MTGO/MTGGoldfish style); in a Commander deck with no
  * commander marked, a 1-2 card sideboard is taken as the commander(s) (that's how MTGO exports put it).
@@ -386,6 +386,7 @@ public final class DeckImport {
                     rest = cols[0].trim() + (cols.length > 2 && cols[2].trim().matches("[A-Za-z0-9]{2,6}") ? " (" + cols[2].trim() + ")" : "");
                 } else rest = cols[0].trim() + (cols.length > 1 && cols[1].trim().matches("[A-Za-z0-9]{2,6}") ? " (" + cols[1].trim() + ")" : "");
             }
+            boolean foil = FOIL.matcher(rest).find();   // fork: only looks: the card is the same one to every rule
             // markers: *CMDR* / [Commander...] / Deckstats "# !Commander" mark a commander; other *F*, *F-Etch*,
             // [categories], ^tags^, <variants>, # comments go
             if (rest.contains("*CMDR*") || ARCHIDEKT_CMD.matcher(rest).matches()   // 0.2.4 import audit (A2)
@@ -447,6 +448,7 @@ public final class DeckImport {
                 problems.add("unknown card: \"" + rest + "\"" + (sug.isEmpty() ? " - " + note : " - did you mean " + String.join(", ", sug) + "?"));
                 continue;
             }
+            if (foil) { card = card.getFoiled(); info.addProperty("foil", true); }
             info.addProperty("name", card.getName());
             if (set != null || dck && rest.indexOf('|') > 0) {   // fork: the line names a printing: the deck screen shows that one
                 info.addProperty("set", card.getEdition());
@@ -776,6 +778,8 @@ public final class DeckImport {
     }
 
     /** Forge's card by name (and set if it has that printing); also "Front // Back" and punctuation/accent slips. */
+    private static final Pattern FOIL = Pattern.compile("\\*(F|E|F-?Etch|Foil|Etched)\\*", Pattern.CASE_INSENSITIVE);
+
     static PaperCard find(String name, String set) { return find(name, set, true); }
 
     /** fuzzy = false: exact names only (R14 shell: a pasted wall of non-card text stays fast). */

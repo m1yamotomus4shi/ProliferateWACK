@@ -1200,14 +1200,18 @@ public class Decider {
         say(type, text);
     }
 
-    /** Fork: a card's coin flip, for this seat's table to animate. */
+    /** Fork: the side the last coin of a card landed on (Forge tells it just before it says who won). */
+    private volatile boolean landedHeads = true;
+
+    /** Fork: a card's coin flip, for this seat's table to animate: the only thing that ever shows the coin. */
     void showCoin(CoinFlips.Flip f) {
         JsonObject msg = new JsonObject();
         msg.addProperty("type", "coinToss");
         msg.addProperty("by", f.who());
         msg.addProperty("card", f.card());
         msg.addProperty("call", f.call());
-        msg.addProperty("result", f.good() ? "heads" : "tails");
+        msg.addProperty("result", (f.call() ? landedHeads : f.good()) ? "heads" : "tails");
+        if (f.call()) msg.addProperty("won", f.good());
         synchronized (out) {
             if (pending.isEmpty()) push(msg);
             else pending.add(msg);
@@ -1264,6 +1268,7 @@ public class Decider {
     @Subscribe
     public void onGameEvent(GameEvent event) {
         if (player == null || finished) return;
+        if (event instanceof forge.game.event.GameEventFlipCoin f && !f.startingToss()) landedHeads = f.heads();   // fork
         if (event instanceof GameEventSpellResolved || event instanceof GameEventTurnPhase || event instanceof GameEventGameOutcome) tellFlips();   // 0.3.3 (D44)
         try {
             loop.onEvent(event, game, player);   // R26 loops: resolutions counted; a running loop stops on an opponent's spell / game end

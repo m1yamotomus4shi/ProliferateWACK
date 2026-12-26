@@ -248,7 +248,9 @@ final class BoardsQaTests {
     record S(String name, Bot bot) {}
 
     /** Play a scenario; bridge seats get the bots. Returns the result (gameOver). maxSeconds caps the test. */
-    static JsonObject play(List<String> scenario, int maxSeconds, S... seats) throws Exception {
+    static JsonObject play(List<String> scenario, int maxSeconds, S... seats) throws Exception { return play(42, scenario, maxSeconds, seats); }
+
+    static JsonObject play(long seed, List<String> scenario, int maxSeconds, S... seats) throws Exception {
         List<LiveGame.Seat> list = new ArrayList<>();
         int i = 0;
         for (S s : seats) {
@@ -262,7 +264,7 @@ final class BoardsQaTests {
             list.add(new LiveGame.Seat(s.name(), i++ % 2 == 0 ? "mono-green.dck" : "mono-red.dck", ch));
         }
         long t0 = System.currentTimeMillis();
-        JsonObject r = LiveGame.play(LiveTests.decksDir(), list, 42, scenario, forge.game.GameType.Constructed, 0, maxSeconds);
+        JsonObject r = LiveGame.play(LiveTests.decksDir(), list, seed, scenario, forge.game.GameType.Constructed, 0, maxSeconds);
         Thread.sleep(300);
         System.out.println("  result: winner=" + r.get("winner") + " draw=" + r.get("draw") + " turns=" + r.get("turns")
                 + " stoppedBy=" + r.get("stoppedBy") + " timedOut=" + r.get("timedOut") + " eliminated=" + r.get("eliminated")

@@ -222,7 +222,7 @@ const ICONS = {
   warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
   link: '<path d="M10 14l4-4M8 12l-2 2a3 3 0 0 0 4 4l2-2M16 12l2-2a3 3 0 0 0-4-4l-2 2"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
-  coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/>',   // fork
+  ping: '<circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/>',   // fork
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',   // R10
 };
 export const icon = (name, cls = '') => `<svg class="tw-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;

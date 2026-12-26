@@ -55,7 +55,9 @@ export const TABLE_KEYS_HTML = `
   <span>Click</span><span>Play a glowing card, pick a target, choose an attacker or blocker</span>
   <span>Drag</span><span>Drag a card from your hand onto the battlefield to play it</span>
   <span>Hover</span><span>Shows the card large above your hand; hold <kbd>Space</kbd> over a card for its details</span>
+  <span>Middle click</span><span>With friends: ping a card, so everyone sees which one you mean (also <kbd>G</kbd> over it, or the Ping button)</span>
   <span>Right-click</span><span>Card details (rules text, counters, what is attached); click elsewhere to close</span>
   <span>Portraits</span><span>Click a player's round portrait to target them or aim your attackers at them</span>
+  <span>1, 2, 3…</span><span>While you attack: aim at that player. You can also drag a creature, or a whole stack, onto a player</span>
   <span>Top bar</span><span>Click a step name to make the game stop there (upper mark: your turn, lower: opponents')</span>
 </div>`;

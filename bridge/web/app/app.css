@@ -1069,6 +1069,15 @@ body:has(#tableLayer:not([hidden])) #updateNotices { display: none !important; }
 .modes .mode-status { grid-column: 1 / -1; margin-top: 0; }
 .modes .mode .go { top: 26px; right: 12px; }
 @media (max-width: 1600px) { .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* fork: the four games against the AI in one row; quiet links under the big buttons */
+.modes.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .modes.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .modes.four { grid-template-columns: 1fr; } }
+.home #savedSlot small { font-size: .72em; font-weight: 500; opacity: .8; }
+.home :is(#resumeSlot, #savedSlot):empty { display: none; }
+.home .hero-links { display: block; font-size: 13.5px; color: var(--ink-dim); }
+.home .hero-links :is(a, .linklike) { color: inherit; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 4px 0; font: inherit; cursor: pointer; }
+.home .hero-links :is(a, .linklike):hover { color: var(--ink); }
 /* R15 screens-settings (LO-17): at 115% / 130% text the six-across mode cards were too narrow: "Commander" ran under the
    card's arrow (1920 and 2000 wide) and "Deck Library" / "Team battle" broke over two lines. Bigger text keeps three
    across up to a wider window, and a title never reaches the arrow. */
@@ -1526,3 +1535,38 @@ html.in-game #appNotices { display: none; }
 html.phone #appNotices { padding: 10px 14px 0; }
 .ol-code.game { font-size: 30px; letter-spacing: 2px; white-space: nowrap; }   /* fork: a 12-character game code */
 .ol-more > summary { cursor: pointer; margin: 8px 0; }
+
+/* ------------------------------------------------------------------ fork: less at once (common/compact.js) */
+.cp-more { padding: 0 2px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.cp-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.cp-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 18px; border-bottom: 1px solid var(--line); }
+.cp-tabs button { padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-dim); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cp-tabs button:hover { color: var(--ink); }
+.cp-tabs [aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
+.about-cols > section[hidden] { display: none !important; }
+/* Settings: the groups on the left, one section on the right */
+.settings nav b { margin: 14px 12px 4px; color: var(--ink-dim); font-size: 12px; font-weight: 600; opacity: .8; }
+.settings nav b:first-child { margin-top: 0; }
+.settings nav a[aria-current] { background: rgba(255, 255, 255, .07); color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); }
+html:not(.phone) .settings > .stack { max-width: 780px; }
+html:not(.phone) .settings > .stack > .panel:not(.on) { display: none; }
+html:not(.phone) .settings > .stack > .panel { margin: 0; }
+html:not(.phone) #s-stops:not(.m-adv-open) .m-adv { display: none; }
+.settings .m-adv-btn { margin: 12px 0 4px; }
+.settings #pingButton { width: auto; }
+@media (max-width: 1100px) {   /* a narrow window: the sections in a row on top */
+  html:not(.phone) .settings nav { display: flex; flex-flow: row wrap; position: static; }
+  html:not(.phone) .settings nav b { display: none; }
+}
+/* Play: a rival is one line until you change it */
+.setup2 .opp-min .opp-head { flex-wrap: nowrap; }
+.setup2 .opp-head > .opp-now { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup2 .opp-head > b { flex: 0 1 auto; }
+.setup2 .opp-min .opp-head b .dim { display: none; }
+.setup2 .opp-head > .opp-open { margin-left: auto; }
+.setup2 .opp-head > .seg { flex-basis: 100%; }
+.setup2 .opp-min { padding-block: 7px; }
+.setup2 .opp-min .opp-head { margin-bottom: 0; }
+.setup2 .opp-min :is(.opp-head > .seg, .opp-sub, [data-o], .ai-skips) { display: none !important; }
+/* Play with friends: the two rarely needed connection panels in one */
+#olConn > .ol-settings { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }

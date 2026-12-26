@@ -12,8 +12,11 @@ computer (`Documents\Proliferate`, and `%LOCALAPPDATA%\Proliferate` for the wind
 | Game Changer list refresh | `api.scryfall.com` | when you press refresh in the bracket view | a fixed search |
 | Online deck insights (combos, synergy) | `backend.commanderspellbook.com`, `api.scryfall.com`, `data.scryfall.io` | only when you switch on online insights in the Deck Lab | the deck's card names |
 | App updates | `github.com`, `api.github.com`, GitHub's download servers | a check about once a day, a download only when you choose | nothing but the request (version check) |
-| Card updates | `api.github.com`, `raw.githubusercontent.com` (Forge's public repository) | a background check, an install when you choose (or if you turned on automatic card installs) | nothing but the requests |
+| Card updates | `api.github.com`, `raw.githubusercontent.com` (Forge's public repository) | a check about once a day; new cards install by themselves unless you turn that off in Settings > Card updates | nothing but the requests |
 | Play with friends | your friends' computers on your home network, the relay set in Online rooms, or (with "Let friends join over the internet") your friends' computers over the internet | only while you host or join a room | the game, room code, player names you typed, the decks used, and your Proliferate version (so both sides can tell when one needs an update) |
+| Direct connections with game codes | `ntfy.sh`; STUN servers of Google and Cloudflare | when you open a room for friends anywhere, or join one with a game code | the connection details, encrypted with the game code; your public internet address (that is what STUN answers) |
+| TURN server (optional) | the server the host typed in Connection settings | only when a direct connection fails | the encrypted game traffic between host and friend |
+| Music together | `www.youtube.com` (a song's title, when you add it), `www.youtube-nocookie.com` (YouTube's player) | only when you add a song or press Listen along | what YouTube receives from any embedded video, including your internet address |
 | Links you click (Scryfall, EDHREC, Commander Spellbook, Ko-fi) | your browser opens the site | only when you click | what the site receives from any visit |
 
 **Online rooms and the relay.** Game messages through a relay are not end-to-end encrypted: whoever runs the relay
@@ -21,6 +24,13 @@ could read what passes through it, including the deck lists sent in the lobby, t
 view of the game (never your files). `wss://` keeps them private on the way, but not from the relay itself. The relay
 is the one that comes with Proliferate or the one typed in Play with friends > Online rooms: only type in a relay you
 trust. Home-network games stay between your computers.
+
+**Sleeves and playmats.** A picture you choose is drawn anew in a small size on your computer (which drops what a photo
+says about where and when it was taken) and kept there. While you are in a room, it goes to the players of that room,
+through the host's computer, which keeps it in memory only until the room closes.
+
+**Continue a game.** A game you host is saved on your computer every turn (`friends-game.json`), with your friends' names and decks,
+until it is finished, you press **Forget it**, or the next one replaces it. It is not sent anywhere.
 
 **Let friends join over the internet (UPnP).** When you switch it on, Proliferate asks your own router (on your home
 network) for your public internet address and to forward one port to your PC while the room is open; nothing else

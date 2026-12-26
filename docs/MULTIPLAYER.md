@@ -52,8 +52,11 @@ Where things are:
    one minute without them). A friend who stays connected but stops answering: every table counts up "Waiting for
    Bob… 2:31"; after 2 minutes the host's table adds that the host can remove an idle player, and the host's lobby
    (Play with friends) shows "Idle 2:31" and a Remove button during the game: the seat concedes, the friend's table
-   says "The host removed you from the game", and that seat token never joins again. Rematch: the host's table starts
-   the next game for everybody (friends keep their decks).
+   says "The host removed you from the game", and that seat token never joins again. After a game (fork):
+   nobody is taken into a rematch. Every table is let go (`ended` with `"room":true`) and the room is open again:
+   friends keep their seat and deck, say they are ready once more (**Play another** does it), and the host presses
+   Start. Who left during the game gives up their seat when it ends. A table that comes back with a seat token of a game
+   that is over gets the same `ended`, instead of reconnecting for ever.
 7. **Host:** Close the room ends the room (and its game).
 
 ## Phones and PCs together (R22 p2p)
@@ -413,8 +416,7 @@ Check it works: `https://relay.example.org/health` answers `ok`.
      `/api/game/status`, which knows nothing about a friend's game). Until then `views/online.js` answers that one
      request with 503 while a friend's table is open, which the table already ignores.
   3. Optional: show `{"type":"chat"}` messages in the log/feed, and quick-chat buttons sending `{"type":"chat","text"}`.
-  4. For friends, the game-over "Play again" button does nothing (only the host starts the next game); it could say
-     "Waiting for the host".
+  4. Done (fork): after a game with friends the button is "Play another" (friends) or "Back to the room" (host).
 - **Pacing (`Decider`/`SmartStops`)**: unchanged. Each human seat has its own Decider and pace setting; several seats
   owing a pause for the same action wait once (the longest), never one after another, so friends don't add up delays.
 - **Settings (`views/settings.js`, value worker)**: the relay address lives in Play with friends > Online rooms
@@ -427,3 +429,35 @@ ntfy.sh (`-Dproliferate.signal=` for another ntfy server). Topic and AES-GCM key
 service sees neither codes nor addresses in the clear. ntfy.sh limits how many messages one address may send per day; a
 join uses one from the friend and one from the host. Manual codes work without the service. Desktop only.
 Test: `java bridge/Launcher.java test gameCode` (`MEET_REAL=1` uses ntfy.sh itself).
+
+## Continue a game (fork)
+
+The host's app writes a friends' game to `friends-game.json` (next to `records.json`) at every upkeep: the room (codes, seat
+keys, decks) and the whole table, hidden zones included. It never leaves that computer. One game is kept; the next one
+replaces it, and a game played to its end removes it. Stopping a game or closing the room keeps it.
+
+- **Continue** (Home, or Play with friends > Host) opens the room with the same codes. Friends join as before and get their
+  seats back by key, or by name from another device. Nobody new can join. A friend who isn't back is played by the AI.
+- The game begins again at the start of the saved turn. `SavedGame.java` puts every card straight into its place, so nothing
+  "enters" and nobody is asked anything. Players who were out stay out.
+- Not kept: emblems, extra turns, dungeons and effects that outlast their turn ("for the rest of the game", "until your next
+  turn"). The log names emblems that are gone.
+- Tests: `savedGame` (AI pods: saved, continued and saved again must be the same table), `savedRoom` (a host that goes away).
+
+## At the table together (fork)
+
+- **Table bracket** (Commander). The host picks 2-5 or any; everyone sees it, and each seat shows its deck's estimated bracket
+  (`ValuePack.briefOf`, worked out by the host). A stronger deck is marked "above", not refused: it is an estimate.
+  Lowering the bracket un-readies friends above it. AI seats draw a precon close to it, never the same one twice.
+- **Coins.** The 3D coin shows only what the rules engine flipped for a card (`Decider.showCoin`, message `coinToss`:
+  `by, card, call, result`, and `won` when somebody called it). `result` is the side it landed on. No player can ask for a
+  toss: a `coin` message is ignored. "Flip until you lose" (Okaun, Zndrsplt) shows each flip, with the wins in a row.
+- **Ping.** `{"type":"ping","card":<id>}`, twice a second at most. The server tells the seats that can see that card, so a
+  card in a hand is never given away. Middle mouse button by default (Settings > Cards and table), G, or the Ping button.
+- **Music together** (`Music.java`, `common/musicbox.js`). The host's app keeps the queue and the position; each page plays
+  the video in YouTube's own player and corrects itself when it is more than 1.2 s off. Nothing contacts YouTube before
+  "Listen along" or adding a song. Friends may skip or remove their own songs; the host may allow them everything.
+- **Sleeves, playmats, foils** (`Looks.java`, `common/looks.js`). Small JPEGs sent in parts over the lobby connection,
+  checked by the host (type, size) and passed on. Kept in memory until the room closes. Settings > Cards and table.
+- **Connection settings > TURN.** For networks where no direct connection works. Only the host enters an address, a user
+  name and a password (long-lived ones; providers that hand out short-lived ones don't work here). Friends need nothing.

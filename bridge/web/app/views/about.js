@@ -1,4 +1,5 @@
 // Proliferate: About & Help (shortcuts, how stops work, credits, legal). Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
+import { sectionTabs } from '../common/compact.js';   // fork
 import { icon, esc } from '../common/ui.js';
 import { getUpdateStatus } from '../common/updates.js';
 import { LEGAL_HTML } from '../common/legal.js';
@@ -19,6 +20,7 @@ export function render(view) {
         <a class="btn sm" href="${WALKTHROUGH_URL}" target="_blank" rel="noopener" data-walkthrough title="A short video on YouTube">${icon('play', 'sm')} Watch the walkthrough</a></p><!-- R19 tutorial: common/tour.js; 2026-12-20: the video -->
       <p class="dim small">Video guides: <a href="${YOUTUBE_CHANNEL_URL}" target="_blank" rel="noopener">Proliferate on YouTube</a> (opens in your browser).</p>
       <p class="dim small" id="aboutVersion"></p></div></div>
+    <div class="cp-tabs" id="aboutTabs" aria-label="Help topics"></div>
     <div class="about-cols">
       <section class="panel">
         <h2>${icon('keyboard')} Keyboard shortcuts</h2>
@@ -82,6 +84,11 @@ export function render(view) {
       <div class="legal">${LEGAL_HTML}</div>
     </section>
     </div>`;
+  { // fork: one topic at a time
+    const s = [...view.querySelectorAll('.about-cols > section')], by = re => s.filter(x => re.test(x.querySelector('h2').textContent));
+    sectionTabs(view.querySelector('#aboutTabs'), [['Getting started', by(/What you can do|How a turn works/)], ['Keys and mouse', by(/Keyboard|Keys and mouse/)], ['When the game stops', by(/stops work/)],
+      ['Test results', by(/test results/)], ['Credits and legal', by(/Credits/)]], 'stackwise.aboutAt');
+  }
   // version (version.txt, via the server) and update state; Settings → App updates has the buttons
   getUpdateStatus().then(st => {
     const el = view.querySelector('#aboutVersion');

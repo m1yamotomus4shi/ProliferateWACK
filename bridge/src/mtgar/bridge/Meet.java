@@ -219,17 +219,18 @@ final class Meet {
     // ------------------------------------------------------------------ host
 
     private static final class Host {
-        final String room, code = newCode();
+        final String room, code;
         final OnlineHost on;
         final Set<String> answered = new HashSet<>();
         final Deque<Long> recent = new ArrayDeque<>();
         final ExecutorService work = Executors.newSingleThreadExecutor(r -> daemon(r, "meet-host"));
         Topic topic;
 
-        Host(OnlineHost on, String room) throws IOException {
+        Host(OnlineHost on, String room, String code) throws IOException {
             this.on = on;
             this.room = room;
-            topic = new Topic(Secret.of(code), m -> work.execute(() -> offer(m)));
+            this.code = code == null || code.isEmpty() ? newCode() : code;
+            topic = new Topic(Secret.of(this.code), m -> work.execute(() -> offer(m)));
         }
 
         private void offer(JsonObject m) {
@@ -252,11 +253,12 @@ final class Meet {
         }
     }
 
-    /** The room is open: answer friends who type its game code. The same room keeps its code. */
-    static synchronized void host(OnlineHost on, String room) throws IOException {
+    // The room is open: answer friends who type its game code. The same room keeps its code.
+    /** code = the one a continued game had: the friends still have it ("" = a new one). */
+    static synchronized void host(OnlineHost on, String room, String code) throws IOException {
         if (host != null && host.room.equals(room)) return;
         stopHost();
-        host = new Host(on, room);
+        host = new Host(on, room, code);
     }
 
     static synchronized void stopHost() {
@@ -341,7 +343,7 @@ final class Meet {
                 if ("failed".equals(s)) break;
                 Thread.sleep(500);
             }
-            if (!stopped) throw new IOException("Found your host, but your networks block a direct connection. Use Tailscale.");
+            if (!stopped) throw new IOException("Found your host, but your networks block a direct connection. Your host can fix this with a TURN server (Play with friends > Connection help), or you can both use Tailscale.");
         }
 
         private static String p2pState() throws Exception {

@@ -13,6 +13,7 @@
 #   -Version     normally left out: version.txt (project root) is the single source of truth for the version
 # Also copies version.txt and release.properties (where app updates come from) into bridge.jar. For a release, run
 # tools\release\make-release.ps1 afterwards (signs the zip, writes latest.json).
+# fork: tools\make-installer.ps1 makes the installer .exe from dist\Proliferate.
 param([switch]$Zip, [switch]$OwnerDecks, [string]$Version = "", [string]$OutDir = "", [switch]$Friends, [switch]$Store)
 if ($Store -and $Friends) { throw "-Store and -Friends can't be combined (the Store build is the public one)" }
 $ErrorActionPreference = "Stop"
@@ -110,10 +111,13 @@ $machineState = @("cardsync-check.json")
 $machineStateDirs = @("_cardsync")
 # R14 perf: leave out Forge's card-name translations (res\languages\cardnames-*.txt, 55 MB unpacked): Forge reads one
 # only when its UI language is not English, which Proliferate never sets (a missing file is ignored, CardTranslation)
+# fork: and Forge's quest / conquest / puzzle modes (tools\unused-res.txt): 10,800 small files nothing here reads
+$unused = @(Get-Content (Join-Path $root "tools\unused-res.txt") | Where-Object { $_ -and $_ -notmatch '^\s*#' } |
+    ForEach-Object { Join-Path "$root\engine\forge\forge-run\res" ($_.Trim() -replace '/', '\') })
 robocopy "$root\engine\forge\forge-run\res" "$home2\forge-run\res" /E /NFL /NDL /NJH /NJS /NP /XF "cardnames-*.txt" @machineState `
-    /XD "$root\engine\forge\forge-run\res\music" "$root\engine\forge\forge-run\res\skins" @machineStateDirs | Out-Null
+    /XD "$root\engine\forge\forge-run\res\music" "$root\engine\forge\forge-run\res\skins" @machineStateDirs @unused | Out-Null
 # R14 release: also Forge's desktop music (16 MB) and Swing skins (18 MB), unused by the web UI (checked: start + a full
-# 4-player AI game, no errors). res\quest must stay: Forge's precons (random opponents) live there.
+# 4-player AI game, no errors). res\quest\precons, commanderprecons and themes must stay: random opponents come from there.
 if ($OwnerDecks) { Copy-Item "$root\my-decks\*" "$home2\decks-seed\" -Force }
 # R14 release: public builds seed only the published example deck (the old "first 3 *.txt" picked the owner's own decks)
 else { Copy-Item "$root\my-decks\example-mutant-menace.txt" "$home2\decks-seed\" }
@@ -146,12 +150,15 @@ insights (Commander Spellbook, only when switched on)$onlineNote.
 "@ | Set-Content "$out\README.txt" -Encoding utf8
 
 Write-Host "== 6/6 done"
+$count = (Get-ChildItem $out -Recurse -File | Measure-Object).Count
 $size = [math]::Round(((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB)
-Write-Host "$out ($size MB). Run $out\Proliferate.exe"
+Write-Host "$out ($count files, $size MB). Run $out\Proliferate.exe"
 if ($Zip) {
     $zipPath = Join-Path $dist ("Proliferate-$Version-windows" + $(if ($Friends) { "-friends" } else { "" }) + ".zip")
     Remove-Item $zipPath -ErrorAction SilentlyContinue
-    Compress-Archive -Path $out -DestinationPath $zipPath -CompressionLevel Optimal
+    # fork: the JDK's own zip writer: Compress-Archive takes minutes for thousands of small files. Same layout (Proliferate/ on top)
+    & "$jdk\bin\jar.exe" --create --no-manifest --file $zipPath -C $dist "Proliferate"
+    if ($LASTEXITCODE) { throw "zip failed" }
     # 0.3.3: the finished file is checked, not the folders it came from; a zip that fails keeps another name, so nothing can ship it
     Write-Host "== check the zip (tools\release\VerifyPackage.java)"
     $check = @("$root\tools\release\VerifyPackage.java", $zipPath)

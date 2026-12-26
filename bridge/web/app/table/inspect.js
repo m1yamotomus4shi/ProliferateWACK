@@ -209,7 +209,7 @@ export function createInspector(ctx) {
     fetchOracle(c, () => { if (hovered === e && !preview.hidden) show(e); });
     if (!cachedUrl(c)) imageUrl(c).then(u => { if (u && hovered === e && !preview.hidden) fill(); });
     const fill = () => {
-      preview.innerHTML = `<div class="tw-prev-img ${cachedUrl(c) ? '' : 'tw-noimg'}">${imgHtml(c, true) || `<div class="tw-prev-frame">${esc(c.name)}</div>`}</div><div class="tw-prev-txt">${detailsHtml(c, false)}${touchPrev ? `<button class="tw-prev-more" type="button">${icon('eye')} Details</button>` : ''}</div>${touchPrev ? `<div class="tw-prev-acts"><button class="tw-prev-close" type="button">${icon('close')} Close</button><button class="tw-prev-more tw-prev-more2" type="button">${icon('eye')} Details</button></div>` : ''}`;   // R21 mtable: Details (touch); R22 mobileux: + a Close / Details row (a phone shows the preview full screen)
+      preview.innerHTML = `<div class="tw-prev-img ${cachedUrl(c) ? '' : 'tw-noimg'}">${imgHtml(c, true) || `<div class="tw-prev-frame">${esc(c.name)}</div>`}${ctx.foilFor?.(c) ? `<i class="tw-foil tw-foil-${ctx.foilFor(c)}"></i>` : ''}</div><div class="tw-prev-txt">${detailsHtml(c, false)}${touchPrev ? `<button class="tw-prev-more" type="button">${icon('eye')} Details</button>` : ''}</div>${touchPrev ? `<div class="tw-prev-acts"><button class="tw-prev-close" type="button">${icon('close')} Close</button><button class="tw-prev-more tw-prev-more2" type="button">${icon('eye')} Details</button></div>` : ''}`;   // R21 mtable: Details (touch); R22 mobileux: + a Close / Details row (a phone shows the preview full screen)
     };
     fill();
     preview.classList.toggle('tw-prev-touch', touchPrev);   // R21 mtable

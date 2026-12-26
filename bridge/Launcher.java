@@ -565,7 +565,7 @@ public class Launcher {
         return String.join(File.pathSeparator, jars);
     }
 
-    /** Compile bridge/src and bridge/test into bridge/build (a few seconds). */
+    /** Compile bridge/src and bridge/test into bridge/build (fork: only when something changed since the last time). */
     static boolean buildBridge() throws Exception {
         Path jar = forgeJar();
         if (jar == null) {
@@ -585,10 +585,27 @@ public class Launcher {
         }
         Files.createDirectories(buildDir());
         Files.createDirectories(bridge.resolve("out"));
+        Path stampFile = buildDir().resolve(".built-from");
+        String stamp = buildStamp(args);
+        if (stamp.equals(Files.exists(stampFile) ? Files.readString(stampFile) : "") && Files.exists(buildDir().resolve("mtgar/bridge/TesterServer.class"))) return true;
+        Files.deleteIfExists(stampFile);   // a compile that is cut short is done again
         JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
         boolean ok = javac.run(null, null, null, args.toArray(new String[0])) == 0;
         if (!ok) System.out.println("Compiling the bridge failed (see above).");
+        else Files.writeString(stampFile, stamp);
         return ok;
+    }
+
+    /** What a build was made from: the compiler, its arguments, and every file named in them by size and time. */
+    static String buildStamp(List<String> args) throws IOException {
+        StringBuilder b = new StringBuilder(Runtime.version().toString()).append('\n');
+        for (String a : args) for (String p : a.split(File.pathSeparator.equals(";") ? ";" : ":")) {
+            b.append(p);
+            Path f = Path.of(p);
+            if (Files.isRegularFile(f)) b.append(' ').append(Files.size(f)).append(' ').append(Files.getLastModifiedTime(f).toMillis());
+            b.append('\n');
+        }
+        return b.toString();
     }
 
     static int test(List<String> names) throws Exception {

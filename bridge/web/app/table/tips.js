@@ -28,7 +28,7 @@ const TIPS = {
   play: 'Gold-edged cards can be played now: click one, or drag it onto the battlefield. Hover a card to read it, right-click for details. The big button moves the game on.',
   pay: 'Auto-pay (Space) taps lands for you. To choose the lands yourself, click them; click one again to untap it. Cancel takes the spell back.',   // R17 mana
   target: "Click a glowing card, or a player's round portrait, to choose the target. Esc cancels.",
-  attack: "Click your creatures to attack the player outlined in red; to attack someone else too, click \"Attack here\" on them, then more creatures. Then press Attack.",
+  attack: 'Pick who to attack in the panel (or press 1, 2, 3), then click creatures, or drag them onto that player. Then press Attack.',
   block: 'Click an attacker, then the creature that should block it. Unblocked attackers hit you; No blocks is fine too.',
   stack: 'Something is waiting on the stack (right). Let it resolve, or answer it first with an instant. The top item always resolves first.',
   hold: 'To use an ability at another moment of your turn (when combat starts, or while your own trigger waits), press Hold (H) before you pass or attack. The game then stops once, at your next chance to act.',   // 0.3.3 (owner)

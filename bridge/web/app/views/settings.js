@@ -14,6 +14,10 @@ import { insightsOn, setInsights } from '../common/insights.js';   // R13 online
 import { reenable as reenableNudge } from '../common/supportnudge.js';   // R15 screens-settings
 import { beginnerTipsOn, setBeginnerTips } from '../table/tips.js';   // R15 newcomer
 
+import { autoShorten } from '../common/compact.js';   // fork
+import { openLooks } from '../common/looksui.js';
+import { PING_BUTTONS } from '../table/ping.js';
+
 let audioCleanup = null;   // the Sound controls listen for changes made elsewhere (Shift+M, the table)
 
 const STEPS = [['UPKEEP', 'Upkeep'], ['DRAW', 'Draw'], ['MAIN1', 'Main 1'], ['COMBAT_BEGIN', 'Beginning of combat'],
@@ -34,6 +38,12 @@ function ownerMode(params) {
   } catch { return false; }
 }
 
+// fork: one section at a time, in three groups (a phone shows them all, folded to their headings)
+const NAV = [['In a game', [['s-stops', 'Stops'], ['s-auto', 'Automation']]],
+  ['Look and sound', [['s-looks', 'Cards and table'], ['s-display', 'Display'], ['s-access', 'Accessibility'], ['s-sound', 'Sound']]],
+  ['The app', [['s-cards', 'Card updates'], ['s-updates', 'App updates'], ['s-insights', 'Online insights'], ['s-data', 'Data'], ['s-support', 'Support']]]];
+const PLACE = 'stackwise.settingsAt';
+
 export function render(view, params = {}) {
   const owner = ownerMode(params);
   const play = loadPlaySettings();
@@ -46,10 +56,7 @@ export function render(view, params = {}) {
     <div class="page-head"><div><div class="eyebrow">Settings</div><h1>Make it yours</h1><p>Changes are saved and apply at once.</p></div>
       <div class="actions"><button type="button" class="btn" data-tour-replay title="A one-minute tour of the app's screens">${icon('info', 'sm')} Take the tour</button></div></div><!-- R19 tutorial: common/tour.js -->
     <div class="settings">
-      <nav aria-label="Settings sections">
-        <a href="#s-stops">Stops</a><a href="#s-auto">Automation</a><a href="#s-display">Display</a><a href="#s-access">Accessibility</a><a href="#s-sound">Sound</a>
-        <a href="#s-support">Support</a><a href="#s-data">Data</a><a href="#s-cards">Card updates</a><a href="#s-insights">Online insights</a><a href="#s-updates">App updates</a><!-- R19 screens: the order the panels are shown in (SET_COLS below), at every width -->
-      </nav>
+      <nav aria-label="Settings sections">${NAV.map(([group, items]) => `<b>${group}</b>${items.map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}`).join('')}</nav>
       <div class="stack" style="gap:18px">
         <section class="panel" data-m-fold id="s-stops" aria-labelledby="h-stops">
           <h2 id="h-stops">Stops</h2>
@@ -61,7 +68,7 @@ export function render(view, params = {}) {
           ${sw('stopBeforeMyTurn', 'Stop at the end of the turn before mine', 'Your last chance to cast instants before your turn.', play.stops.stopBeforeMyTurn)}
           ${sw('stopOnEveryOpponentSpell', 'Stop on every opponent spell', 'Slower, but you see everything as it is cast.', play.stops.stopOnEveryOpponentSpell)}
           ${sw('endTurnInterrupts', '"End turn" still stops for threats', 'When you skip to the end of the turn, a targeted spell or an attack still stops you.', play.stops.endTurnInterrupts)}
-          <button type="button" class="btn sm m-adv-btn ph-only" aria-expanded="false" aria-controls="stepGrid">Advanced: steps where the game stops</button><!-- R29 screens: folded on a phone -->
+          <button type="button" class="btn sm m-adv-btn" aria-expanded="false" aria-controls="stepGrid">Advanced: choose the exact steps</button><!-- R29 screens: folded on a phone -->
           <div class="set-row m-adv" style="align-items:flex-start"><div class="lbl"><b>Steps where the game stops for you</b><span>When you have something to play then. On your turn and on opponents' turns.</span></div></div>
           <div class="grid c2 m-adv" id="stepGrid" style="gap:14px;margin-bottom:6px">
             <div><div class="small dim" style="margin-bottom:6px">My turn</div><div class="step-grid">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" data-which="myStops" ${play.stops.myStops.includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div></div>
@@ -76,6 +83,16 @@ export function render(view, params = {}) {
           ${sw('autoPay', 'Pay mana automatically', 'Pay costs for you, keeping lands open for the instants in your hand. Pick Smart, Forge\'s plan or Let me pick in the table settings.', play.autoPay)}
           ${sw('commanderHome', 'Always send my commander home', 'When your commander would die or be exiled, move it to the command zone without asking.', play.commanderHome)}
           ${sw('beginnerTips', 'Show beginner tips', 'A few calm one-line hints in your first game (how to play a card, pay, target, attack, block), each shown once. Turn on again to see them in your next game.', beginnerTipsOn())}
+        </section>
+
+        <section class="panel" data-m-fold id="s-looks" aria-labelledby="h-looks">
+          <h2 id="h-looks">Cards and table</h2>
+          <p class="dim small">Everyone at your table sees these.</p>
+          <div class="set-row"><div class="lbl"><b>Foils</b><span>Which of your cards shine, and how.</span></div><button type="button" class="btn" data-looks="foil">Choose</button></div>
+          <div class="set-row"><div class="lbl"><b>Sleeve</b><span>Your own picture on the back of your cards.</span></div><button type="button" class="btn" data-looks="sleeve">Choose</button></div>
+          <div class="set-row"><div class="lbl"><b>Playmat</b><span>Your own picture under your cards.</span></div><button type="button" class="btn" data-looks="mat">Choose</button></div>
+          <div class="set-row"><div class="lbl"><b id="l-ping">Ping a card with</b><span>Everyone looks at the card you ping. G and the Ping button always work.</span></div>
+            <select id="pingButton" aria-labelledby="l-ping">${PING_BUTTONS.map(([v, l]) => `<option value="${v}" ${String(play.pingButton ?? '1') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         </section>
 
         <section class="panel" data-m-fold id="s-display" aria-labelledby="h-display">
@@ -101,6 +118,7 @@ export function render(view, params = {}) {
 
         <section class="panel" data-m-fold id="s-cards" aria-labelledby="h-cards">
           <h2 id="h-cards">Card updates</h2>
+          ${sw('autoCards', 'Install new cards automatically', 'On: once a day, in the background; they are ready the next time you open Proliferate. Off: it asks first.', true)}
           <!-- R17 finish: intro and the Install row said the same thing twice -->
           <p class="dim small">New cards are scripted by the Forge project, often weeks before a set releases. Only new or changed scripts are downloaded; each is checked against this version of the rules engine, and a backup lets you undo it.</p>
           <div class="set-row"><div class="lbl"><b>Your card scripts</b><span id="cuInstalled">Loading…</span></div>
@@ -113,7 +131,6 @@ export function render(view, params = {}) {
           <div id="cuResult" aria-live="polite"></div>
           <div class="set-row"><div class="lbl"><b>Undo last update</b><span>Puts back the card files from before the last update (from its backup).</span></div>
             <button class="btn danger" id="cuUndo" disabled>Undo last update</button></div>
-          ${sw('autoCards', 'Install new cards automatically', 'Proliferate looks for new cards once a day. Off: it asks first. On: it installs them in the background and tells you to restart.', false)}
         </section>
 
         <section class="panel" data-m-fold id="s-insights" aria-labelledby="h-insights">
@@ -150,7 +167,8 @@ export function render(view, params = {}) {
       </div>
     </div>`;
   const $ = s => view.querySelector(s);
-  arrangeColumns(view.querySelector('.settings > .stack'));
+  view.querySelectorAll('[data-looks]').forEach(b => { b.onclick = () => openLooks(b.dataset.looks); });   // fork
+  $('#pingButton').onchange = e => { play.pingButton = e.target.value; savePlay(); };
   const savePlay = () => savePlaySettings(play);
   const saveApp = () => { saveAppSettings(app); applyAppSettings(app); };
 
@@ -257,23 +275,17 @@ export function render(view, params = {}) {
     };
     setTimeout(go, 150);
   }
-  view.querySelectorAll('.settings nav a').forEach(a => a.onclick = e => { e.preventDefault(); view.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-}
-
-// R9: three hand-balanced columns of panels on wide windows (CSS turns them into one flow on narrower ones).
-const SET_COLS = [['s-stops', 's-auto'], ['s-display', 's-access', 's-sound', 's-support', 's-data'], ['s-cards', 's-insights', 's-updates']];
-function arrangeColumns(stack) {
-  if (!stack) return;
-  const wrap = document.createElement('div');
-  wrap.className = 'set-cols';
-  for (const ids of SET_COLS) {
-    const col = document.createElement('div');
-    col.className = 'set-col';
-    for (const id of ids) { const sec = stack.querySelector('#' + id); if (sec) col.append(sec); }
-    wrap.append(col);
-  }
-  for (const c of [...stack.children]) wrap.lastChild.append(c);   // anything not listed: end of the last column
-  stack.append(wrap);
+  const go = id => {
+    if (!view.querySelector('#' + id)) id = 's-stops';
+    view.querySelectorAll('.settings .stack > .panel').forEach(x => x.classList.toggle('on', x.id === id));
+    view.querySelectorAll('.settings nav a').forEach(a => { if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    try { sessionStorage.setItem(PLACE, id); } catch { /* blocked */ }
+  };
+  view.querySelectorAll('.settings nav a').forEach(a => a.onclick = e => { e.preventDefault(); go(a.getAttribute('href').slice(1)); });
+  let at = '';
+  try { at = sessionStorage.getItem(PLACE) || ''; } catch { /* blocked */ }
+  go(params.show ? 's-' + String(params.show).replace(/[^a-z]/g, '') : at || 's-stops');
+  return autoShorten(view);   // the way to stop it, for the shell when you leave
 }
 
 // ------------------------------------------------------------------ card updates (GET/POST /api/cards/..., see docs/APP-API.md)

@@ -22,12 +22,14 @@
     <div class="row" id="nameRow"><label class="field" style="flex:1">Your name<input type="text" id="name" maxlength="24" placeholder="Friend"></label>
       <button type="button" class="btn primary" id="go" style="align-self:flex-end">Join</button></div>
     <div id="lobby" hidden>
+      <span class="chip" id="tableBracket" style="margin-bottom:10px" hidden></span><!-- fork -->
       <div class="ol-list" id="seats"></div>
       <div class="divider"></div>
       <label class="field">Deck list (Arena, MTGO or Moxfield export; put the commander under a "Commander" line)
         <textarea id="deckText" spellcheck="false" placeholder="Commander&#10;1 Lathril, Blade of the Elves&#10;&#10;Deck&#10;1 Llanowar Elves&#10;..."></textarea></label>
       <div class="row" style="margin-top:10px"><button type="button" class="btn" id="sendDeck">Use this list</button>
-        <button type="button" class="btn ghost" id="randomDeck">Let the host pick a random precon</button></div>
+        <button type="button" class="btn ghost" id="randomDeck">Let the host pick a random precon</button>
+        <button type="button" class="btn ghost" id="looks">Sleeve, playmat, foils</button></div><!-- fork -->
       <div id="deckNote" style="margin-top:10px"></div>
       <div id="house" style="margin-top:10px"></div><!-- 2026-12-17: the host's house rules, seen before ready -->
       <div class="row" style="margin-top:14px"><button type="button" class="btn primary" id="ready" disabled>I'm ready</button></div>
@@ -41,7 +43,9 @@
 <div class="table-layer" id="tableLayer" hidden style="position:fixed;inset:0"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script type="module">
-import { connectLobby, rememberSeat, QUICK_CHAT, seatLine } from '/app/common/lobby.js';
+import { connectLobby, rememberSeat, QUICK_CHAT, seatLine, bracketBadge } from '/app/common/lobby.js';
+import { showMusic, endMusic, musicTrouble } from '/app/common/musicbox.js';   // fork: music together
+import { openLooks } from '/app/common/looksui.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const code = (location.pathname.split('/')[2] || '').toUpperCase();
@@ -54,15 +58,19 @@ if (/Android/i.test(navigator.userAgent) && !/Proliferate-Android/.test(navigato
   $('#appLink').hidden = false;
 }
 $('#name').value = localStorage.getItem('join.name') || '';
-let lobby = null, me = null;
+let lobby = null, me = null, table = null;
 const note = (el, kind, text) => { $(el).innerHTML = text ? `<div class="notice ${kind}"><div>${esc(text)}</div></div>` : ''; };
 $('#quick').innerHTML = QUICK_CHAT.map(q => `<button type="button" class="btn sm" data-q="${esc(q)}">${esc(q)}</button>`).join('');
 $('#quick').onclick = e => { const b = e.target.closest('[data-q]'); if (b && lobby) lobby.chat(b.dataset.q); };
 function paint(m) {
   me = m.seats.find(s => s.you) || null;
   $('#seats').innerHTML = m.seats.map(s => { const { who, deck } = seatLine(s);
-    return `<div class="ol-row ${s.kind === 'open' ? 'ol-open' : ''} ${s.you ? 'ol-you' : ''}"><span class="ol-num">${s.seat}</span><div class="ol-main"><div class="ol-who">${esc(who)}${s.you ? ' (you)' : ''}</div><div class="dim small">${esc(deck || (s.kind === 'ai' ? 'AI' : ''))}</div></div><div class="ol-badges">${s.kind === 'friend' ? (s.ready ? '<span class="chip ol-good">Ready</span>' : '<span class="chip ol-wait">Not ready</span>') : `<span class="chip">${s.kind === 'host' ? 'Host' : s.kind === 'ai' ? 'AI' : 'Open'}</span>`}</div></div>`; }).join('');
+    return `<div class="ol-row ${s.kind === 'open' ? 'ol-open' : ''} ${s.you ? 'ol-you' : ''}"><span class="ol-num">${s.seat}</span><div class="ol-main"><div class="ol-who">${esc(who)}${s.you ? ' (you)' : ''} ${bracketBadge(s.bracket, m.bracket)}</div><div class="dim small">${esc(deck || (s.kind === 'ai' ? 'AI' : ''))}</div></div><div class="ol-badges">${s.kind === 'friend' ? (s.ready ? '<span class="chip ol-good">Ready</span>' : '<span class="chip ol-wait">Not ready</span>') : `<span class="chip">${s.kind === 'host' ? 'Host' : s.kind === 'ai' ? 'AI' : 'Open'}</span>`}</div></div>`; }).join('');
   $('#ready').disabled = !me || !me.deck;
+  $('#tableBracket').textContent = m.resumeTurn ? `Continues a saved game from turn ${Number(m.resumeTurn)}: keep this page open` : m.format === 'constructed' ? '' : m.bracket ? `Table: Bracket ${Number(m.bracket)}` : 'Table: any bracket';   // fork
+  $('#tableBracket').hidden = !$('#tableBracket').textContent;
+  for (const id of ['#ready', '#deckText', '#sendDeck', '#randomDeck']) $(id).hidden = !!m.resumeTurn;   // fork: the saved game has its decks
+  $('#deckText').closest('label').hidden = !!m.resumeTurn;
   note('#house', 'warn', m.houseRules ? "House rules: banned cards allowed. The host allows cards from the banned list in everyone's own deck for this game. Ready up only if that is fine with you." : '');   // 2026-12-17
   $('#ready').textContent = me && me.ready ? 'Not ready' : "I'm ready";
   $('#chat').innerHTML = (m.chat || []).map(c => `<div><b>${esc(c.from)}</b> ${esc(c.text)}</div>`).join('') || '<div class="dim small">No messages yet.</div>';
@@ -74,20 +82,23 @@ $('#go').onclick = () => {
   lobby = connectLobby(url, { room: code, name, key: sessionStorage.getItem('join.key.' + code) || '',
     onStatus: (st, t) => { $('#status').textContent = st === 'open' ? 'Connected' : t || (st === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'); },
     onLobby: m => { sessionStorage.setItem('join.key.' + code, m.key); paint(m); },
-    onDeckOk: m => note('#deckNote', 'good', `${m.name}${m.commander ? ' · ' + m.commander : ''} · ${m.cards} cards${m.legality ? ' (not format-legal: ' + m.legality + ')' : ''}${m.banned ? '. ' + m.banned : ''}`),
+    onDeckOk: m => note('#deckNote', 'good', `${m.name}${m.commander ? ' · ' + m.commander : ''} · ${m.cards} cards${m.legality ? ' (not format-legal: ' + m.legality + ')' : ''}${m.banned ? '. ' + m.banned : ''}${m.bracket && !m.bracket.banned ? ` · Bracket ${Number(m.bracket.bracket)} (estimated)` : ''}`),
     onDeckError: t => note('#deckNote', 'bad', t),
     onChat: m => { const d = document.createElement('div'); d.innerHTML = `<b>${esc(m.from)}</b> ${esc(m.text)}`; $('#chat').append(d); },
     onNotice: t => note('#err', '', t),
-    onGone: t => { note('#err', 'bad', t); $('#lobby').hidden = true; $('#nameRow').hidden = false; lobby = null; },   // R15 live-friends: can try again
+    onMusic: m => showMusic(m, op => lobby && lobby.music(op)),   // fork
+    onMusicError: t => musicTrouble(t),
+    onGone: t => { endMusic(); note('#err', 'bad', t); $('#lobby').hidden = true; $('#nameRow').hidden = false; lobby = null; },   // R15 live-friends: can try again
     onStart: async m => {
-      if (!$('#tableLayer').hidden) return;
+      if (!$('#tableLayer').hidden && !(table && table.over)) return;
+      if (table) { table.unmount(); table = null; $('#tableLayer').innerHTML = ''; }
       rememberSeat(url, m.token);
       const layer = $('#tableLayer');
       layer.hidden = false; $('#page').hidden = true;
       const box = document.createElement('div'); box.style.cssText = 'position:absolute;inset:0'; layer.append(box);
       try {
         const t = await import('/app/table/table.js');
-        t.mountTable(box, { ws: url, onExit: () => { layer.innerHTML = ''; layer.hidden = true; $('#page').hidden = false; } });
+        table = t.mountTable(box, { ws: url, onExit: to => { table && table.unmount(); table = null; layer.innerHTML = ''; layer.hidden = true; $('#page').hidden = false; if (/again/.test(to || '') && me && me.deck && !me.ready) lobby.ready(true); } });
       } catch (e) {
         // R15 live-friends: never an empty black screen: say so; a reload goes straight back to the seat
         layer.innerHTML = ''; layer.hidden = true; $('#page').hidden = false;
@@ -100,6 +111,7 @@ $('#go').onclick = () => {
 if (sessionStorage.getItem('join.key.' + code) && localStorage.getItem('join.name')) $('#go').click();
 $('#sendDeck').onclick = () => { const text = $('#deckText').value; if (!text.trim()) { note('#deckNote', 'bad', 'Paste a deck list first.'); return; } note('#deckNote', '', 'The host is checking your deck…'); lobby.deck({ name: 'My deck', text }); };
 $('#randomDeck').onclick = () => { note('#deckNote', '', 'The host is picking a precon…'); lobby.deck({ random: true }); };
+$('#looks').onclick = () => openLooks('sleeve');   // fork: everyone at the table sees them
 $('#ready').onclick = () => lobby && lobby.ready(!(me && me.ready));
 $('#name').addEventListener('keydown', e => { if (e.key === 'Enter') $('#go').click(); });
 </script>

@@ -15,7 +15,13 @@ Portions of the materials used are property of Wizards of the Coast. ©Wizards o
 - **Play with friends is on.** Join with a game code, with no port forwarding and no server of your own.
 - **Dropped players keep their seat** until they return, and the host's PC stays awake while a room is open.
 - **Imported printings** show on the deck screen when a line names its set, like `1 Sol Ring (CMM) 703`.
-- A **3D coin** at the table: everyone sees the same toss, and cards that flip coins use it.
+- **Continue a game** with friends after the host's app closed, from the start of that turn.
+- **After a game, everyone goes back to the room.** Nobody is pulled into a rematch.
+- **Music together.** Paste a YouTube link in a room and everyone who listens hears the same moment of the song.
+- **Ping a card** with the middle mouse button (or G): everyone sees which one you mean.
+- **Your own sleeve and playmat pictures**, and three foil finishes. Everyone at the table sees them.
+- A **3D coin** when a card flips one, like Okaun, Eye of Chaos. Everyone sees the result.
+- **New cards install by themselves**, once a day, for the next start.
 - A **Check for updates** button that downloads and installs new versions of this app.
 
 ## Download and run (Windows 10/11, 64-bit)
@@ -42,8 +48,9 @@ Everyone needs the same version.
 2. **Friends:** open **Play with friends > Join a game**, paste the code and press **Join**.
 3. Everyone picks a deck and readies up, then the host starts.
 
-The host's PC runs the game. If the host's app closes or crashes, the game is lost. Some networks block direct
-connections; [Tailscale](https://tailscale.com) gets around that. More, including the manual backup:
+The host's PC runs the game. If the host's app closes or crashes, open it again and press **Continue**: the game
+goes on from the start of that turn. Some networks block direct
+connections; a TURN server (host only, **Connection settings**) or [Tailscale](https://tailscale.com) gets around that. More, including the manual backup:
 [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
 ## Other features
@@ -60,6 +67,8 @@ and Commander Spellbook (only with online deck insights on). When you play with 
 
 - **ntfy.sh** passes the connection details between host and friend, encrypted with the game code.
 - **Google and Cloudflare STUN servers** tell each PC its own public address.
+- **YouTube** is contacted only by players who press **Listen along** or add a song.
+- **A TURN server** carries the (encrypted) connection only if the host entered one under **Connection settings**.
 - **The other players' PCs** connect to yours directly, so host and friends can learn each other's IP address.
   Only share game codes with people you trust.
 

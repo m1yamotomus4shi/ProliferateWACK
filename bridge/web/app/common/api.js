@@ -75,6 +75,7 @@ export const api = {
   card: name => get('/api/card?name=' + encodeURIComponent(name)),
   gameStart: body => post('/api/game/start', body),
   gameStatus: () => get('/api/game/status'),
+  savedGame: () => get('/api/online/saved'),   // fork
   gameStop: () => post('/api/game/stop', {}),
   openDeckFolder: () => post('/api/deck/open-folder', {}),
   cancelRun: () => post('/api/run/cancel', {}),
