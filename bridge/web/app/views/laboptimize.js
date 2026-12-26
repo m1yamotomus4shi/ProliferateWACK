@@ -18,13 +18,13 @@ const STYLE_ID = 'op-style-r12';
 const CSS = `
 .op { display: flex; flex-direction: column; gap: 12px; }
 .op-est { color: var(--accent); font-weight: 600; }
-.op-sum { display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); gap: 14px; align-items: center; background: #101a31; border: 1px solid rgba(244, 184, 96, .25); border-radius: var(--radius-sm); padding: 10px 14px; }
+.op-sum { display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); gap: 14px; align-items: center; background: rgb(var(--n3, 16, 26, 49)); border: 1px solid rgba(244, 184, 96, .25); border-radius: var(--radius-sm); padding: 10px 14px; }
 .op-sum .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-dim); }
 .op-sum .v { font-size: 15px; font-weight: 650; margin-bottom: 6px; }
 .op-rings { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 @media (max-width: 1350px) { .op-rings { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .op-ring { background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 4px 2px; text-align: center; cursor: pointer; color: var(--ink); font: inherit; }
-.op-ring:hover, .op-ring.on { border-color: rgba(244, 184, 96, .55); background: #17233f; }
+.op-ring:hover, .op-ring.on { border-color: rgba(244, 184, 96, .55); background: rgb(var(--n5, 23, 35, 63)); }
 .op-ring svg { width: 58px; height: 58px; display: block; margin: 0 auto 2px; }
 .op-ring .lbl { font-size: 11.5px; font-weight: 600; line-height: 1.15; }
 .op-ring .wd { font-size: 10.5px; }
@@ -37,7 +37,7 @@ const CSS = `
 .op-chip.on { background: #f4b860; color: #1b1204; border-color: #f4b860; font-weight: 650; }
 .op-chip:disabled { opacity: .55; cursor: default; }
 .op-chip .cur { font-size: 10px; opacity: .8; margin-left: 4px; }
-.op-goals select, .op-goals input[type=number] { font: inherit; font-size: 12.5px; background: #121a2e; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; }
+.op-goals select, .op-goals input[type=number] { font: inherit; font-size: 12.5px; background: rgb(var(--n4, 18, 26, 46)); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; }
 .op-goals input[type=number] { width: 84px; }
 .op-panel { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: rgba(255, 255, 255, .025); min-width: 0; }
 .op-panel h3 { margin: 0 0 8px; font-size: 15px; }
@@ -166,7 +166,7 @@ export function renderOptimize(body, ctx) {
     const st = document.createElement('style');
     st.id = STYLE_ID;
     st.textContent = CSS;
-    document.head.appendChild(st);
+    document.head.insertBefore(st, document.getElementById('look'));
   }
   const deckBody = () => ({ text: ed.text(), commanders: ed.commanders || [], name: ctx.name(), format: ctx.format() });
   // R15 lab-verify: leaving the tab mid-test used to abandon the before/after test half way (the "before" games kept

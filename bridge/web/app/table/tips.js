@@ -119,7 +119,7 @@ export function createTips(ctx, { signal } = {}) {
   const { root } = ctx;
   const $ = s => root.querySelector(s);
   const fixture = /standalone\.html$/.test(location.pathname);
-  if (!document.getElementById('tw-tips-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'tw-tips-css', textContent: CSS }));
+  if (!document.getElementById('tw-tips-css')) document.head.insertBefore(Object.assign(document.createElement('style'), { id: 'tw-tips-css', textContent: CSS }), document.getElementById('look'));
 
   // ---------------------------------------------------------------- the "?" button and the help drawer
   const bar = $('.tw-topbtns');

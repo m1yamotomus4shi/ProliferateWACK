@@ -15,7 +15,7 @@ export function createHoldUp(ctx) {
   if (!document.querySelector('link[data-tw-holdup]')) {   // its own sheet, once per document
     const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: CSS_HREF });
     l.setAttribute('data-tw-holdup', '');
-    document.head.append(l);
+    document.head.insertBefore(l, document.getElementById('look'));
   }
   const pinned = new Map();   // card id -> name
 

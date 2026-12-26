@@ -87,6 +87,12 @@ final class ValuePack {
                 if (r == null) return off();
                 return r.summary();
             }
+            case "/api/records/friends": {   // 0.7.1
+                RecordsStore r = records;
+                if (r == null) return off();
+                String limit = AppServer.query(ex, "limit");
+                return r.friends(limit.matches("\\d{1,5}") ? Integer.parseInt(limit) : 100);
+            }
             case "/api/records": {
                 RecordsStore r = records;
                 if (r == null) return off();
@@ -95,6 +101,7 @@ final class ValuePack {
             }
             default: break;
         }
+        if (path.equals("/api/records/friend") && method.equals("POST")) return friendsGame(body(ex));   // 0.7.1
         if (path.equals("/api/bracket") && method.equals("POST")) return analyzeRequest(body(ex));
         if (path.equals("/api/bracket/refresh") && method.equals("POST")) { IoCompat.readAll(ex.getRequestBody()); return refreshList(); }   // R21 android: IoCompat (Android 8-12)
         if (path.startsWith("/api/curve/optimize/")) return OptimizerApi.api(ex, path, method, myDecks, data(), dataDir);   // R12 optimizer: plan, prices, styles
@@ -482,6 +489,46 @@ final class ValuePack {
         }
     }
 
+    /** 0.7.1: what a friend's app needs of a result for its own list of games. */
+    static final List<String> HISTORY = List.of("gameId", "table", "winner", "winners", "wonBy", "draw", "drawReason", "turns", "turnCapReached",
+            "eliminated", "durationMs", "format", "formatLabel", "startingLife", "houseRules", "teams", "stuck");
+
+    /** 0.7.1: POST /api/records/friend {"you":<seat>,"deck":{"file"|"precon"},"result":{...}}: a game played in a friend's room, on this player's own list. */
+    JsonObject friendsGame(JsonObject b) {
+        RecordsStore r = records;
+        if (r == null) return off();
+        try {
+            JsonObject result = b.getAsJsonObject("result");
+            if (result.toString().length() > 40_000) throw new IllegalArgumentException("too long");
+            JsonArray table = result.getAsJsonArray("table");
+            int you = b.get("you").getAsInt() - 1;
+            if (table.size() < 2 || table.size() > 8 || you < 0 || you >= table.size()) throw new IllegalArgumentException("no such seat");
+            List<String> names = new java.util.ArrayList<>(), decks = new java.util.ArrayList<>();
+            for (int i = 0; i < table.size(); i++) {   // you first, as everywhere in the records
+                JsonObject t = table.get(i == 0 ? you : i <= you ? i - 1 : i).getAsJsonObject();
+                names.add(shortText(t.get("name").getAsString()));
+                decks.add(shortText(t.get("deck").getAsString()));
+            }
+            String id = result.get("gameId").getAsString();
+            if (!id.matches("[A-Za-z0-9-]{4,60}")) throw new IllegalArgumentException("no id");
+            boolean commander = !result.has("format") || !result.get("format").getAsString().startsWith("constructed");
+            JsonObject rec = buildRecord(names, decks, b.get("deck"), commander, result, 0, null, false, 0);
+            rec.addProperty("how", shortText(rec.get("how").getAsString()));
+            rec.remove("seed");
+            r.add(rec);
+        } catch (IOException e) {
+            Notices.notSaved(Notices.GAME, "Your last game was", r.file, e);
+            return AppServer.error("The game could not be saved.");
+        } catch (RuntimeException e) {
+            return AppServer.error("That is not a finished game.");
+        }
+        JsonObject o = new JsonObject();
+        o.addProperty("ok", true);
+        return o;
+    }
+
+    private static String shortText(String s) { return s.length() <= 120 ? s : s.substring(0, 120); }
+
     static JsonObject buildRecord(List<String> names, List<String> deckNames, JsonElement humanSpec, boolean commander,
                                   JsonObject result, long seed, AiStyles.Setup setup, boolean stopped, long startedAt) {
         String you = names.get(0);
@@ -500,7 +547,7 @@ final class ValuePack {
             deck.addProperty("precon", deckNames.get(0));
             deck.addProperty("name", deckNames.get(0));
         } else {
-            deck.addProperty("name", "Pasted list");
+            deck.addProperty("name", result.has("table") && !deckNames.get(0).isBlank() ? deckNames.get(0) : "Pasted list");   // 0.7.1: its name, where it has one
         }
         deck.addProperty("key", RecordsStore.deckKey(deck));
 
@@ -567,6 +614,13 @@ final class ValuePack {
             boolean ally = teams.has(you) && teams.has(names.get(i)) && teams.get(you).equals(teams.get(names.get(i)));
             (ally ? allies : opps).add(o);
         }
+        if (result.has("table")) for (JsonElement t : result.getAsJsonArray("table")) {   // 0.7.1: people, not AIs
+            JsonObject seat = t.getAsJsonObject();
+            if (!seat.has("person") || !seat.get("person").getAsBoolean()) continue;
+            for (JsonArray side : List.of(opps, allies)) for (JsonElement o : side)
+                if (o.getAsJsonObject().get("name").equals(seat.get("name"))) o.getAsJsonObject().addProperty("friend", true);
+        }
+        if (result.has("gameId")) rec.add("id", result.get("gameId"));
         rec.add("opponents", opps);
         if (!allies.isEmpty()) rec.add("allies", allies);
         rec.addProperty("result", res);

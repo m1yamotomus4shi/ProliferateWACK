@@ -13,11 +13,14 @@ const PART = 40000, KEY = 'play.look', JPEG = 'data:image/jpeg;base64,';
 const pick = (v, list, d) => (list.some(x => x[0] === v) ? v : d);
 function read(k) { try { return localStorage.getItem(k); } catch { return null; } }
 
-/** {foil, finish, others, mat, tag} */
+/** Which part of the playmat shows in a frame that is lower than the picture: 0 = its top, 100 = its bottom. */
+const height = v => (Number.isFinite(v) && v >= 0 && v <= 100 ? Math.round(v) : 50);
+
+/** {foil, finish, others, mat, matY, tag} */
 export function lookSettings() {
   let s = {};
   try { s = JSON.parse(read(KEY)) || {}; } catch { /* the defaults */ }
-  return { foil: pick(s.foil, FOILS, DEFAULTS.foil), finish: pick(s.finish, FINISHES, DEFAULTS.finish), mat: pick(s.mat, MATS, DEFAULTS.mat), others: s.others !== false, tag: String(s.tag || '') };
+  return { foil: pick(s.foil, FOILS, DEFAULTS.foil), finish: pick(s.finish, FINISHES, DEFAULTS.finish), mat: pick(s.mat, MATS, DEFAULTS.mat), matY: height(s.matY), others: s.others !== false, tag: String(s.tag || '') };
 }
 export function saveLook(change) {
   const s = { ...lookSettings(), ...change };
@@ -29,9 +32,9 @@ const newTag = () => Date.now().toString(36) + '-' + Math.random().toString(36).
 /** The picture as a data URL, or ''. */
 export const myPicture = kind => { const p = read(`${KEY}.${kind}`) || ''; return p.startsWith(JPEG) ? p : ''; };
 /** Throws when the browser has no room for it. */
-export function saveMyPicture(kind, dataUrl) {
+export function saveMyPicture(kind, dataUrl, matY = 50) {
   if (dataUrl) localStorage.setItem(`${KEY}.${kind}`, dataUrl); else localStorage.removeItem(`${KEY}.${kind}`);
-  localStorage.setItem(KEY, JSON.stringify({ ...lookSettings(), tag: newTag() }));
+  localStorage.setItem(KEY, JSON.stringify({ ...lookSettings(), ...(kind === 'mat' ? { matY } : {}), tag: newTag() }));
   changed();
 }
 
@@ -54,7 +57,7 @@ function myUrl(kind) {
 /** One player's look: {foil, finish, sleeve, mat}. isMe = the player of this computer. */
 export function lookOf(name, isMe) {
   const s = lookSettings();
-  if (isMe) return { foil: s.foil, finish: s.finish, sleeve: myUrl('sleeve'), mat: myUrl('mat') };
+  if (isMe) return { foil: s.foil, finish: s.finish, sleeve: myUrl('sleeve'), mat: myUrl('mat'), matY: s.matY };
   const t = theirs.get(name);
   if (!t) return { foil: 'marked', finish: 'rainbow', sleeve: '', mat: '' };
   return s.others ? t : { ...t, sleeve: '', mat: '' };
@@ -63,7 +66,7 @@ export function lookOf(name, isMe) {
 export function takeLook(m) {
   if (!m || typeof m.who !== 'string' || !m.who) return;
   const t = theirs.get(m.who) || { foil: 'marked', finish: 'rainbow', sleeve: '', mat: '' };
-  if (m.kind === 'style') { t.foil = pick(m.foil, FOILS, 'marked'); t.finish = pick(m.finish, FINISHES, 'rainbow'); }
+  if (m.kind === 'style') { t.foil = pick(m.foil, FOILS, 'marked'); t.finish = pick(m.finish, FINISHES, 'rainbow'); t.matY = height(m.matY); }
   else if (m.kind === 'sleeve' || m.kind === 'mat') {
     if (t[m.kind]) URL.revokeObjectURL(t[m.kind]);
     t[m.kind] = typeof m.data === 'string' && m.data && /^[A-Za-z0-9+/]+={0,2}$/.test(m.data) ? blobUrl(m.data) : '';
@@ -86,7 +89,7 @@ function* messages() {
     for (let i = 0; i < of; i++) yield { type: 'look', kind, part: i, of, data: p.slice(i * PART, (i + 1) * PART) };
   }
   const s = lookSettings();
-  yield { type: 'look', kind: 'style', foil: s.foil, finish: s.finish, tag: s.tag };
+  yield { type: 'look', kind: 'style', foil: s.foil, finish: s.finish, matY: s.matY, tag: s.tag };
 }
 /** A room answered with the look it has of me ("" = none). A host without this feature sends nothing at all. */
 export function lobbyLook(tag, send) {
@@ -144,14 +147,38 @@ export function drawPicture(canvas, img, view) {
   g.imageSmoothingQuality = 'high';
   g.drawImage(img, (W - w) * view.x, (H - h) * view.y, w, h);
 }
-/** The finished picture as a JPEG that fits. */
-export function finishPicture(kind, img, view) {
-  const { w, h, max } = PICTURES[kind];
+// ---- the playmat: a table's frame is about five times as wide as it is high on a computer and nearly square on a phone, so
+// the player places the picture in their own table's frame and what lies above and below comes along
+const SHAPE = 'play.matShape';
+/** The width of your half of the table for a height of 1, as it was at the last game on this computer (table/tablelooks.js). */
+export const matShape = () => { const v = Number(read(SHAPE)); return v >= 2 && v <= 9 ? v : 5.4; };
+export function noteMatShape(w, h) { const v = (w / h).toFixed(2); if (w > 300 && h > 60 && v >= 2 && v <= 9 && read(SHAPE) !== v) try { localStorage.setItem(SHAPE, v); } catch { /* full */ } }
+/** Where the picture lies: {W, F: the frame, H: what is kept of the picture's height, x, y, w, h: the picture seen from there, matY}. */
+export function placeMat(img, view, shape) {
+  const W = PICTURES.mat.w, F = W / shape, s = Math.max(W / img.width, F / img.height) * view.zoom, w = img.width * s, h = img.height * s;
+  const x = (W - w) * view.x, top = (F - h) * view.y;                        // the picture, seen from the frame
+  const H = Math.min(PICTURES.mat.h, h), y = Math.min(0, Math.max(H - h, top + (H - F) / 2));   // the frame in the middle, where there is enough picture
+  return { W, F, H, x, y, w, h, matY: H - F < 1 ? 50 : Math.round((y - top) / (H - F) * 100) };
+}
+/** {data, matY}: up to 1600 x 900 of the picture around the part in the frame, and the height that shows it. */
+export function finishMat(img, view, shape) {
+  const p = placeMat(img, view, shape);
+  return { data: jpeg(p.W, p.H, PICTURES.mat.max, (g, k) => g.drawImage(img, p.x * k, p.y * k, p.w * k, p.h * k)), matY: p.matY };
+}
+function jpeg(w, h, max, draw) {
   const c = document.createElement('canvas');
   for (let scale = 1; scale > 0.4; scale *= 0.8) {
     c.width = Math.round(w * scale); c.height = Math.round(h * scale);
-    drawPicture(c, img, view);
+    const g = c.getContext('2d');
+    g.fillStyle = '#0b0f18'; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = 'high';
+    draw(g, scale, c);
     for (const q of [0.88, 0.78, 0.66]) { const d = c.toDataURL('image/jpeg', q); if (d.length - JPEG.length <= max) return d; }
   }
   throw new Error('This picture is too detailed to share. Try another one.');
+}
+/** The finished picture as a JPEG that fits. */
+export function finishPicture(kind, img, view) {
+  const { w, h, max } = PICTURES[kind];
+  return jpeg(w, h, max, (g, k, c) => drawPicture(c, img, view));
 }

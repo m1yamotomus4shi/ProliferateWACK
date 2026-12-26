@@ -32,7 +32,7 @@ export function createPace(ctx, { root, signal, send, anim, watch, isRemote, toa
   if (!document.querySelector('link[data-tw-pace]')) {
     const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: cssHref });
     l.setAttribute('data-tw-pace', '');
-    document.head.append(l);
+    document.head.insertBefore(l, document.getElementById('look'));
   }
   let paused = false, by = '', localUntil = 0, over = false, practice = false;
 

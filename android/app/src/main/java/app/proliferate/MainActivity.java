@@ -61,7 +61,7 @@ public class MainActivity extends Activity implements Engine.Listener {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(6, 8, 15));
+        root.setBackgroundColor(Color.rgb(20, 12, 6));
         // R22 coordinator (from r22-mobileux U1): Android 15+ draws the app edge to edge (targetSdk 36): keep the page clear
         // of the status bar, the gesture bar, a camera cutout and the keyboard (adjustResize no longer resizes such a window)
         if (Build.VERSION.SDK_INT >= 35) {
@@ -98,12 +98,12 @@ public class MainActivity extends Activity implements Engine.Listener {
         box.setPadding(pad, pad, pad, pad);
         TextView title = new TextView(this);
         title.setText(R.string.app_name);
-        title.setTextColor(Color.rgb(232, 196, 106));
+        title.setTextColor(Color.rgb(240, 185, 69));
         title.setTextSize(28);
         title.setGravity(Gravity.CENTER);
         status = new TextView(this);
         status.setText(R.string.loading);
-        status.setTextColor(Color.rgb(221, 227, 240));
+        status.setTextColor(Color.rgb(248, 237, 214));
         status.setTextSize(15);
         status.setGravity(Gravity.CENTER);
         status.setPadding(0, pad / 2, 0, pad / 2);
@@ -147,7 +147,7 @@ public class MainActivity extends Activity implements Engine.Listener {
         cm.flush();
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(6, 8, 15));
+        web.setBackgroundColor(Color.rgb(20, 12, 6));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -318,11 +318,11 @@ public class MainActivity extends Activity implements Engine.Listener {
         float dp = getResources().getDisplayMetrics().density;
         reportBox = new LinearLayout(this);
         reportBox.setOrientation(LinearLayout.VERTICAL);
-        reportBox.setBackgroundColor(Color.rgb(6, 8, 15));
+        reportBox.setBackgroundColor(Color.rgb(20, 12, 6));
         reportBox.setClickable(true);   // touches never reach the app underneath
         TextView back = new TextView(this);
         back.setText("\u2039  Back to Proliferate");
-        back.setTextColor(Color.rgb(232, 196, 106));
+        back.setTextColor(Color.rgb(240, 185, 69));
         back.setTextSize(16);
         back.setGravity(Gravity.CENTER_VERTICAL);
         back.setMinHeight((int) (48 * dp));

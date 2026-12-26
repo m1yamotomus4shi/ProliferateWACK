@@ -48,6 +48,7 @@ final class RecordsStore {
         JsonObject r = record.deepCopy();
         if (!r.has("id")) r.addProperty("id", System.currentTimeMillis() + "-" + Integer.toHexString((int) (Math.random() * 0xffff)));
         if (!r.has("at")) r.addProperty("at", System.currentTimeMillis());
+        for (JsonElement e : all) if (r.get("id").equals(e.getAsJsonObject().get("id"))) return;   // 0.7.1: that game is on file
         unsaved.add(r);   // 0.3.3: a game that could not be written (Documents blocked) goes in with the next one that can
         JsonArray next = all.deepCopy();
         next.addAll(unsaved);
@@ -95,6 +96,50 @@ final class RecordsStore {
         o.add("summary", tally(all, deckKey));
         return o;
     }
+
+    /** 0.7.1: the people you played with (by name): {"ok","friends":[{"name","games","you","they","draws","lastAt"}],"total","records":[newest first]}. */
+    synchronized JsonObject friends(int limit) {
+        JsonArray all = records(), games = new JsonArray();
+        java.util.Map<String, JsonObject> people = new java.util.LinkedHashMap<>();   // whoever played last comes first
+        int total = 0;
+        for (int i = all.size() - 1; i >= 0; i--) {
+            JsonObject r = all.get(i).getAsJsonObject();
+            boolean any = false;
+            for (String side : List.of("opponents", "allies")) {
+                if (!r.has(side) || !r.get(side).isJsonArray()) continue;
+                for (JsonElement e : r.getAsJsonArray(side)) {
+                    JsonObject p = e.getAsJsonObject();
+                    if (!p.has("friend")) continue;
+                    any = true;
+                    String name = p.get("name").getAsString(), res = r.get("result").getAsString();
+                    JsonObject f = people.computeIfAbsent(name.toLowerCase(java.util.Locale.ROOT), k -> {
+                        JsonObject n = new JsonObject();
+                        n.addProperty("name", name);
+                        n.add("lastAt", r.get("at"));
+                        for (String c : List.of("games", "you", "they", "draws")) n.addProperty(c, 0);
+                        return n;
+                    });
+                    up(f, "games");
+                    if (res.equals("win")) up(f, "you");
+                    if (res.equals("draw")) up(f, "draws");
+                    else if (r.has("winner") && r.get("winner").getAsString().equals(name) || side.equals("allies") && res.equals("win")) up(f, "they");
+                }
+            }
+            if (!any) continue;
+            total++;
+            if (games.size() < limit) games.add(r);
+        }
+        JsonObject o = new JsonObject();
+        o.addProperty("ok", true);
+        JsonArray list = new JsonArray();
+        people.values().forEach(list::add);
+        o.add("friends", list);
+        o.addProperty("total", total);
+        o.add("records", games);
+        return o;
+    }
+
+    private static void up(JsonObject o, String key) { o.addProperty(key, o.get(key).getAsInt() + 1); }
 
     /** {"ok":true,"decks":{"file:x.txt":{"wins","losses","draws","games","lastAt","name"},...},"total":{...}}. */
     synchronized JsonObject summary() {

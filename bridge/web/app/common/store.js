@@ -65,6 +65,7 @@ export const APP_DEFAULTS = {
   reducedMotion: 'system',           // 'system' | 'on' | 'off'
   cardSize: 'md',                    // 'sm' | 'md' | 'lg'
   palette: 'default',                // 'default' | 'cb'
+  look: 'study',                     // fork 0.7.1: 'study' (the Traveller's Study, common/look.css) | 'classic' (the look until 0.7.0)
   textSize: '100',                   // R10: '100' | '115' | '130' (common/a11y.css, <html data-text-size>)
   highContrast: false,               // R10: <html class="high-contrast"> (common/a11y.css)
   onlineInsights: null,              // R13: Deck Lab "Online deck insights" (common/insights.js): null = not asked yet, true/false
@@ -84,6 +85,9 @@ export function applyA11y(s = loadAppSettings()) {
   const size = String(s.textSize || '100');
   if (size === '115' || size === '130') root.dataset.textSize = size; else delete root.dataset.textSize;
   root.classList.toggle('high-contrast', !!s.highContrast);
+  const look = document.getElementById('look'), plain = s.look === 'classic' || !!s.highContrast;   // fork: the look is one stylesheet, on or off
+  if (look) look.disabled = plain;
+  root.dataset.look = plain ? 'classic' : 'study';
 }
 try { applyA11y(); } catch { /* no document (tests) */ }
 

@@ -135,7 +135,7 @@ export async function applyUpdate(version) {
   const r = await post('/api/update/apply', {});
   if (r.ok === false) { toast(r.error, 'bad'); return; }
   allowLeave();   // 0.3.3: this window closes itself: no "Leave?" question
-  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(8,10,16,.88)">
+  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(var(--n2, 8,10,16),.88)">
     <div class="panel" style="max-width:440px;text-align:center"><h2>Updating to ${esc(version)}…</h2>
     <p class="dim">Proliferate is installing the update and will open again in a new window. You can close this one.</p></div></div>`);
   setTimeout(() => { try { window.close(); } catch { /* not allowed: the message stays */ } }, 4000);
@@ -163,7 +163,7 @@ async function restartNow(path, title, text, ends, then) {
   if (r.ok === false) { if (!then) toast(r.error, 'warn', 8000); return false; }
   if (then) then();
   allowLeave();
-  document.body.insertAdjacentHTML('beforeend', `<div id="restartVeil" style="position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(8,10,16,.88)">
+  document.body.insertAdjacentHTML('beforeend', `<div id="restartVeil" style="position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(var(--n2, 8,10,16),.88)">
     <div class="panel" style="max-width:440px;text-align:center"><h2>${esc(title)}</h2>
     <p class="dim">${esc(text)}</p></div></div>`);
   const started = Date.now();
@@ -299,7 +299,7 @@ function ensureBox() {
       @media (max-width: 820px) {
         .nav a.nav-item[data-upd]::after { content: ""; position: absolute; top: 7px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
       }`;
-    document.head.appendChild(css);
+    document.head.insertBefore(css, document.getElementById('look'));
   }
   return box;
 }

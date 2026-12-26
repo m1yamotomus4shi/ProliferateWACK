@@ -226,7 +226,7 @@
 .tw-table.tw-p2 .tw-btnrow > .tw-primary-btn { flex: 0 1 auto; order: 9; min-width: 96px; max-width: 200px; height: 42px !important; padding: 0 16px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 .tw-table.tw-p2 .tw-btnrow > .tw-p2-more { order: 8; flex: none; width: 42px; height: 42px !important; padding: 0; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--t-bg1) 94%, transparent); border: 1px solid var(--t-line); box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 .tw-table.tw-p2 .tw-btnrow > .tw-p2-more .tw-ic { width: 18px; height: 18px; }
-.tw-table.tw-p2 .tw-btnrow > .tw-p2-more.tw-on { border-color: var(--t-info); color: var(--t-info); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t-info) 40%, transparent); }
+.tw-table.tw-p2 .tw-btnrow > .tw-p2-more.tw-on { border-color: var(--ui-on, var(--t-info)); color: var(--ui-on, var(--t-info)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-on, var(--t-info)) 40%, transparent); }
 .tw-table.tw-p2 .tw-actions:not(.tw-p2-menu) .tw-btnrow > :is(.tw-hold, .tw-endturn, .tw-resolveall),
 .tw-table.tw-p2 .tw-actions:not(.tw-p2-menu) > .tw-undo { display: none !important; }
 .tw-table.tw-p2 .tw-actions.tw-p2-menu .tw-btnrow > :is(.tw-hold, .tw-endturn, .tw-resolveall),
@@ -240,7 +240,7 @@
 .tw-table.tw-p2 .tw-actions.tw-p2-menu > .tw-btnrow { min-width: 190px; }
 .tw-table.tw-p2 .tw-actions.tw-p2-menu > .tw-undo .tw-undo-l { display: inline; }
 .tw-table.tw-p2 .tw-actions.tw-p2-menu .tw-btnrow > [hidden], .tw-table.tw-p2 .tw-actions.tw-p2-menu .tw-btnrow > [style*="hidden"] { display: none !important; }
-.tw-table.tw-p2 .tw-actions .tw-hold[aria-pressed="true"] { border-color: var(--t-info); color: var(--t-info); }
+.tw-table.tw-p2 .tw-actions .tw-hold[aria-pressed="true"] { border-color: var(--ui-on, var(--t-info)); color: var(--ui-on, var(--t-info)); }
 /* nobody waits for you: only "..." stays (End turn and Hold can still be set up from it) */
 .tw-table.tw-p2.tw-p2-idle .tw-btnrow > .tw-primary-btn { display: none; }
 .tw-table.tw-p2 .tw-btnrow > .tw-primary-btn:disabled { opacity: .55; }
@@ -273,7 +273,7 @@
 .tw-table.tw-p2 .tw-stack.tw-p2-sopen .tw-stack-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
 /* ------------------------------------------------------------------ 7. player sheets */
-.tw-table.tw-p2 .tw-p2-scrim { position: absolute; inset: 0; z-index: 79; background: rgba(4, 6, 10, .55); }
+.tw-table.tw-p2 .tw-p2-scrim { position: absolute; inset: 0; z-index: 79; background: rgba(var(--n1, 4, 6, 10), 0.55); }
 .tw-table.tw-p2 .tw-p2-scrim[hidden], .tw-table:not(.tw-p2) .tw-p2-scrim { display: none; }
 .tw-table.tw-p2 .tw-p2-sheeted { isolation: auto; }
 .tw-table.tw-p2 .tw-p2-sheeted :is(.tw-opp-head, .tw-me-chip) {
@@ -934,7 +934,7 @@
 .tw-table.tw-p2 .tw-row.tw-p2-rscroll { padding: 6px 10px !important; margin: -6px -10px !important; scroll-padding: 0 10px; }
 .tw-table.tw-p2 .tw-row.tw-p2-rscroll::before, .tw-table.tw-p2 .tw-row.tw-p2-rscroll::after {
   content: "\203A"; position: sticky; right: -8px; z-index: 9; flex: none; align-self: center; width: 18px; height: 34px; margin: 0 -8px 0 -18px;
-  display: grid; place-items: center; border-radius: 6px; background: rgba(6, 10, 18, .92); border: 1px solid var(--t-line);
+  display: grid; place-items: center; border-radius: 6px; background: rgba(var(--n2, 6, 10, 18), 0.92); border: 1px solid var(--t-line);
   color: var(--t-ink); font: 700 17px/1 var(--font, system-ui); pointer-events: none;
 }
 .tw-table.tw-p2 .tw-row.tw-p2-rscroll::before { content: "\2039"; right: auto; left: -8px; margin: 0 -18px 0 -8px; opacity: 0; }

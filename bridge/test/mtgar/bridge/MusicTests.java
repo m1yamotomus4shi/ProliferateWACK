@@ -81,8 +81,36 @@ final class MusicTests {
         check(!gus && m.view(GUS).getAsJsonArray("queue").size() > 0, "a friend clears only their own songs");
         m.apply(HANA, o("{'op':'clear'}"));
         check(m.view(HANA).getAsJsonArray("queue").isEmpty(), "the host clears them all");
+        shuffled(m);
         check(Music.cleanTitle("a\n\u202eb  c" + "x".repeat(300)).length() == Music.MAX_TITLE, "titles are short and plain");
         m.close();
+    }
+
+    private static java.util.List<Integer> waiting(Music m) {
+        java.util.List<Integer> ns = new java.util.ArrayList<>();
+        for (var e : m.view(HANA).getAsJsonArray("queue")) ns.add(e.getAsJsonObject().get("n").getAsInt());
+        return ns;
+    }
+
+    /** 0.7.1: shuffle mixes what waits, for everybody; off = the order the songs were added in. */
+    private static void shuffled(Music m) {
+        for (int i = 0; i < 40; i++) m.apply(HANA, add("ggggggggggg"));
+        int now = n(m);
+        var order = waiting(m);
+        check(m.apply(GUS, o("{'op':'shuffle','on':true}")) != null && waiting(m).equals(order), "a friend can't shuffle the host's queue");
+        check(m.apply(HANA, o("{'op':'shuffle','on':true}")) == null && m.view(GUS).get("shuffle").getAsBoolean(), "the host can, and friends see it");
+        var mixed = waiting(m);
+        check(!mixed.equals(order) && mixed.stream().sorted().toList().equals(order) && n(m) == now, "mixed, none lost or doubled, and the song that plays goes on");
+        int before = mixed.size(), last = 0;
+        for (int i = 0; i < 20; i++) { m.apply(GUS, add("hhhhhhhhhhh")); if (waiting(m).get(waiting(m).size() - 1) == java.util.Collections.max(waiting(m))) last++; }
+        check(waiting(m).size() == before + 20 && last < 20, "songs added now land anywhere, not only at the end: " + last);
+        int upNext = waiting(m).get(0);
+        m.apply(HANA, o("{'op':'skip','n':" + now + "}"));
+        check(n(m) == upNext, "the queue everybody sees is the order they play in");
+        m.apply(HANA, o("{'op':'shuffle','on':false}"));
+        check(waiting(m).equals(waiting(m).stream().sorted().toList()) && !m.view(GUS).get("shuffle").getAsBoolean(), "off: the order they were added in");
+        m.apply(HANA, add("iiiiiiiiiii"));
+        check(waiting(m).get(waiting(m).size() - 1).equals(java.util.Collections.max(waiting(m))), "and new songs go to the end again");
     }
 
     /** A real room: what the host adds reaches a friend's lobby, and the other way round; the end of a song by the timer. */

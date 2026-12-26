@@ -11,6 +11,8 @@ const eq = (name, got, want) => {
   if (JSON.stringify(got) === JSON.stringify(want)) { passed++; return; }
   failed++; console.log(`FAIL ${name}\n     got:  ${JSON.stringify(got)}\n     want: ${JSON.stringify(want)}`);
 };
+// no check goes to the internet: an answer that comes late would land in the middle of another check
+globalThis.fetch = async () => { throw new TypeError('no internet in the checks'); };
 try {
   for (const d of ['table', 'common']) {
     fs.mkdirSync(path.join(tmp, d));

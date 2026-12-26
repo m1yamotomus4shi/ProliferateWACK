@@ -47,7 +47,9 @@ final class Music {
     private final Runnable changed;     // never called with this object's lock held
     private final List<Song> queue = new ArrayList<>();
     private Song now;
+    private final java.util.Random mix = new java.util.Random();
     private boolean playing, open;
+    private boolean shuffle;            // 0.7.1: the waiting songs are mixed; the queue everybody sees is the real order
     private long startedAt, pausedAt;   // when position 0 was (playing); the position (paused)
     private int next = 1;
     private String note = "";
@@ -86,7 +88,7 @@ final class Music {
                 if (queue.size() >= MAX_QUEUE) return "The queue is full.";
                 if (!who.host() && queue.stream().filter(s -> s.by.id().equals(who.id())).count() >= MAX_PER_FRIEND)
                     return "You already have " + MAX_PER_FRIEND + " songs waiting.";
-                queue.add(new Song(next++, id, cleanTitle(m.has("title") ? m.get("title").getAsString() : ""), who));
+                enqueue(new Song(next++, id, cleanTitle(m.has("title") ? m.get("title").getAsString() : ""), who));
                 note = "";
                 if (now == null) startNext();
                 return null;
@@ -100,7 +102,7 @@ final class Music {
                     String id = s.has("id") ? s.get("id").getAsString() : "";
                     if (!id.matches("[A-Za-z0-9_-]{11}")) continue;
                     if (queue.size() >= MAX_QUEUE || !who.host() && mine + added >= MAX_PER_FRIEND) break;
-                    queue.add(new Song(next++, id, cleanTitle(s.has("title") ? s.get("title").getAsString() : ""), who));
+                    enqueue(new Song(next++, id, cleanTitle(s.has("title") ? s.get("title").getAsString() : ""), who));
                     added++;
                 }
                 if (added == 0) return "The queue is full.";
@@ -132,6 +134,12 @@ final class Music {
                 if (!control) return "Only the host can start the music.";
                 if (now != null && !playing) { startedAt = clock.getAsLong() - pausedAt; playing = true; }
                 return null;
+            case "shuffle":   // on: mix what waits; off: back to the order it was added in
+                if (!control) return "Only the host can shuffle the queue.";
+                shuffle = m.get("on").getAsBoolean();
+                if (shuffle) java.util.Collections.shuffle(queue, mix);
+                else queue.sort(java.util.Comparator.comparingInt(s -> s.n));
+                return null;
             case "open":
                 if (!who.host()) return "Only the host can change that.";
                 open = m.get("on").getAsBoolean();
@@ -153,6 +161,9 @@ final class Music {
                 return "Unknown request.";
         }
     }
+
+    /** At the end, or anywhere among the waiting songs while shuffle is on. */
+    private void enqueue(Song s) { queue.add(shuffle ? mix.nextInt(queue.size() + 1) : queue.size(), s); }
 
     static String cleanTitle(String raw) {
         String t = raw == null ? "" : raw.replaceAll("[\\p{Cntrl}\\p{Cf}]", " ").replaceAll("\\s+", " ").trim();
@@ -199,6 +210,7 @@ final class Music {
         o.addProperty("playing", playing);
         o.addProperty("pos", position());
         o.addProperty("open", open);
+        o.addProperty("shuffle", shuffle);
         o.addProperty("host", who.host());
         o.addProperty("control", who.host() || open);
         if (!note.isEmpty()) o.addProperty("note", note);

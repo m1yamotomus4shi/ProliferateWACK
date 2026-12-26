@@ -308,6 +308,75 @@ public class WebSocketServer {
         }
     }
 
+    /** 0.7.1: what a player can say with one press on their portrait (table/react.js draws them). */
+    static final java.util.List<String> REACTIONS = java.util.List.of("hello", "nice", "wow", "oops", "think", "thanks", "sorry", "gg");
+
+    /** 0.7.1: {"type":"react","r":"nice"} -> everyone at the table: {"type":"react","r":"nice","by":"Gus","mine":false}. At most one in 1.5 s. */
+    private void react(Seat from, JsonObject msg) {
+        if (!(msg.get("r") instanceof com.google.gson.JsonPrimitive r) || !REACTIONS.contains(r.getAsString())) return;
+        long now = System.currentTimeMillis();
+        if (seats.size() < 2 || now - from.lastReact < 1500) return;
+        from.lastReact = now;
+        for (Seat s : seats.values()) {
+            JsonObject m = new JsonObject();
+            m.addProperty("type", "react");
+            m.addProperty("r", r.getAsString());
+            m.addProperty("by", from.name);
+            m.addProperty("mine", s == from);
+            tell(s.number, m);
+        }
+    }
+
+    // 0.7.1: the turn clock (the host turns it on): how long the table has waited for each person in this turn. It only shows it.
+    private final Object clockLock = new Object();
+    private int clockLimit, clockTurn = -1;   // seconds, 0 = off
+
+    void setClock(int seconds) {
+        synchronized (clockLock) {
+            clockLimit = Math.max(0, seconds);
+            for (Seat s : seats.values()) if (clockLimit == 0 || s.thinkingSince > 0) tellClock(s);
+        }
+    }
+
+    /** The game waits for this seat now, or no longer. */
+    private void clock(Seat seat, boolean on) {
+        synchronized (clockLock) {
+            long now = System.currentTimeMillis();
+            if (on == seat.thinkingSince > 0) return;
+            if (on) seat.thinkingSince = now;
+            else { seat.thought += now - seat.thinkingSince; seat.thinkingSince = 0; }
+            if (clockLimit > 0) tellClock(seat);
+        }
+    }
+
+    /** A board of this turn goes out: another turn starts everybody at zero. */
+    private void clockTurn(JsonObject state) {
+        if (!(state.get("turn") instanceof com.google.gson.JsonPrimitive t) || !t.isNumber()) return;
+        synchronized (clockLock) {
+            if (t.getAsInt() == clockTurn) return;
+            clockTurn = t.getAsInt();
+            long now = System.currentTimeMillis();
+            for (Seat s : seats.values()) {
+                s.thought = 0;
+                if (s.thinkingSince > 0) s.thinkingSince = now;
+            }
+            if (clockLimit > 0) for (Seat s : seats.values()) if (s.thinkingSince > 0) tellClock(s);
+        }
+    }
+
+    /** {"type":"clock","seat":2,"name":"Gus","on":true,"ms":65000,"limit":120}; limit 0 = the clock is off. Hold clockLock. */
+    private void tellClock(Seat of) {
+        if (seats.size() < 2) return;
+        JsonObject m = new JsonObject();
+        m.addProperty("type", "clock");
+        m.addProperty("seat", of.number);
+        m.addProperty("name", of.name);
+        m.addProperty("on", of.thinkingSince > 0);
+        m.addProperty("ms", of.thought + (of.thinkingSince > 0 ? System.currentTimeMillis() - of.thinkingSince : 0));
+        m.addProperty("limit", clockLimit);
+        for (Seat s : seats.values()) tell(s.number, m);
+    }
+
     /** 0.7.0: what a friends' room does with a message written at this table (returns the answer, or null). */
     private volatile java.util.function.Function<JsonObject, JsonObject> chat;
 
@@ -345,6 +414,7 @@ public class WebSocketServer {
 
     private void waitingFor(Seat seat, String kind, boolean disconnected) {
         if (seats.size() < 2) return;
+        clock(seat, kind != null && !disconnected);
         JsonObject w = new JsonObject();
         w.addProperty("type", "waitingFor");
         w.addProperty("seat", seat.number);
@@ -488,6 +558,8 @@ public class WebSocketServer {
         final boolean presetToken;   // R10: chosen by OnlineHost: only a join with this token takes the seat
         volatile boolean absent;      // R10: never joined before the game started (see awaitSeats)
         volatile long lastPing;       // fork: pointing at a card
+        volatile long lastReact;      // 0.7.1: a reaction
+        long thought, thinkingSince;  // 0.7.1: the turn clock, in ms (clockLock)
         volatile boolean forfeited;   // R15 live-friends: the host removed this seat (see forfeit)
         volatile boolean standIn;     // 0.7.0: the AI plays for this seat until its player is back (see standIn)
         final BlockingQueue<JsonObject> incoming = new LinkedBlockingQueue<>();
@@ -580,6 +652,7 @@ public class WebSocketServer {
                     });
                 }
             }
+            if (message.has("state")) clockTurn(message.getAsJsonObject("state"));   // 0.7.1
             // (while disconnected, messages are dropped; the rejoin sends the latest state + open decision)
             if ("decision".equals(t)) waitingFor(this, message.has("kind") ? message.get("kind").getAsString() : "decision", false);
             if ("decision".equals(t) || "error".equals(t)) {
@@ -721,6 +794,10 @@ public class WebSocketServer {
             }
             if ("ping".equals(type(msg))) {   // fork: point at a card
                 if (mine != null && mine.connection == ctx.channel()) pingCard(mine, msg);
+                return;
+            }
+            if ("react".equals(type(msg))) {   // 0.7.1
+                if (mine != null && mine.connection == ctx.channel()) react(mine, msg);
                 return;
             }
             if ("chat".equals(type(msg))) {   // 0.7.0: the host's own table (friends' messages go through OnlineHost)

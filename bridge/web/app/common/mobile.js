@@ -247,7 +247,7 @@ export function importText(text, name = '') {
 // One bar above every screen: Back (when the screen was drilled into: the shell's own Back button is used, so the
 // history rules stay in shell.js), the screen's name, and a thin progress line while a screen loads. The page's own
 // eyebrow / big heading / Back button are hidden on a phone (mobile.css), so nothing is said twice.
-const TITLES = { home: '', play: 'Play', online: 'Play with friends', decks: 'Deck Library', lab: 'Deck Lab', settings: 'Settings', support: 'Support', about: 'About & Help' };
+const TITLES = { home: '', play: 'Play', online: 'Play with friends', history: 'Your games', decks: 'Deck Library', lab: 'Deck Lab', settings: 'Settings', support: 'Support', about: 'About & Help' };
 let bar = null, loadTimer = 0;
 const routeName = () => (location.hash.replace(/^#\/?/, '').split(/[?/]/)[0] || 'home').toLowerCase();
 function buildBar() {

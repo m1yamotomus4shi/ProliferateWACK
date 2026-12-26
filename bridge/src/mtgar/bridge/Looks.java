@@ -24,6 +24,7 @@ final class Looks {
 
     static final class Look {
         String name, foil = "marked", finish = "rainbow", tag = "";
+        int matY = 50;   // 0.7.1: which part of the playmat shows where the frame is lower than the picture: 0 = its top, 100 = its bottom
         final Map<String, String> pictures = new LinkedHashMap<>();   // "sleeve", "mat" -> base64
         final Map<String, String[]> parts = new LinkedHashMap<>();
         int rev;
@@ -47,6 +48,8 @@ final class Looks {
             if (FOIL.matcher(foil).matches()) l.foil = foil;
             if (FINISH.matcher(finish).matches()) l.finish = finish;
             if (TAG.matcher(tag).matches()) l.tag = tag;
+            int y = number(m, "matY");
+            l.matY = y >= 0 && y <= 100 ? y : 50;
             l.rev = ++rev;
             return kind;
         }
@@ -90,6 +93,7 @@ final class Looks {
             if (kind.equals("style")) {
                 o.addProperty("foil", l.foil);
                 o.addProperty("finish", l.finish);
+                o.addProperty("matY", l.matY);
             } else {
                 String p = l.pictures.get(kind);
                 if (p == null && only == null) continue;

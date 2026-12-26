@@ -139,6 +139,7 @@ html.online-off .nav-item[data-route="online"] .label::after { content: "Soon"; 
 .mb-folded .mb-more { display: none; }
 .mb-more { padding-bottom: 12px; }
 .mb-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.mb-shuffle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .mb-buttons:not(:empty) { margin-bottom: 10px; }
 .mb-add { display: flex; gap: 6px; }
 .mb-add input { flex: 1; min-width: 0; }
@@ -159,6 +160,23 @@ html.online-off .nav-item[data-route="online"] .label::after { content: "Soon"; 
 .ol-resuming #olGReady { display: none; }
 /* fork: the host's deck while the room is open; playlists */
 .ol-hdeck { margin-top: 16px; } .ol-hdeck[hidden] { display: none; }
+/* 0.7.1: on a PC the music is a bar at the bottom or the top edge. It has that strip to itself: everything else gets smaller */
+html.mb-bottom, html.mb-top { --mb-h: 42px; }
+:is(html.mb-bottom, html.mb-top) .app { height: calc(100vh - var(--mb-h)); }
+html.mb-top .app { margin-top: var(--mb-h); }
+html.mb-bottom .table-layer { bottom: var(--mb-h) !important; } html.mb-top .table-layer { top: var(--mb-h) !important; }
+.mb-asbar { position: static; max-width: none; }
+.mb-asbar .mb-pill { position: fixed; z-index: 89; right: 16px; bottom: 16px; cursor: pointer; }
+.mb-bar { position: fixed; z-index: 89; left: 0; right: 0; bottom: 0; height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px; box-sizing: border-box; background: var(--bg1); border-top: 1px solid var(--line-strong, var(--line)); }
+html.mb-top .mb-bar { top: 0; bottom: auto; border-top: 0; border-bottom: 1px solid var(--line-strong, var(--line)); }
+.mb-bt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mb-bt b { margin-right: 8px; font-weight: 650; }
+.mb-time { font-variant-numeric: tabular-nums; white-space: nowrap; } .mb-bb { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } .mb-bar .btn { white-space: nowrap; }
+.mb-bar .mb-x { font-size: 15px; } .mb-bar .mb-shuffle[aria-pressed="true"] { color: var(--accent); }
+.mb-bv { display: flex; align-items: center; } .mb-bv input { width: 96px; accent-color: var(--accent); }
+.mb-line { position: absolute; left: 0; top: -1px; height: 2px; background: var(--accent); } html.mb-top .mb-line { top: auto; bottom: -1px; }
+.mb-asbar .mb-panel { position: fixed; z-index: 90; right: 12px; bottom: 52px; width: 320px; } html.mb-top .mb-asbar .mb-panel { top: 52px; bottom: auto; }
+.mb-asbar .mb-more { display: block; } .mb-asbar .mb-queue { max-height: 40vh; } .mb-asbar .mb-head { cursor: grab; }
+.mb-asbar .mb-player { position: fixed; z-index: 61; width: 200px; height: 200px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-strong, var(--line)), 0 6px 18px rgba(0, 0, 0, .4); }
 .mb-list { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; } .mb-list[hidden] { display: none; }
 .mb-reader { position: fixed; left: 0; bottom: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; border: 0; z-index: -1; }
 /* fork 0.7.0: "Good connection · 19 ms" on one line, also on a phone */

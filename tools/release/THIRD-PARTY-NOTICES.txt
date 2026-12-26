@@ -70,12 +70,14 @@ Java runtime (runtime\)
 -----------------------
 Eclipse Temurin / OpenJDK 17 - GNU GPL v2 with the Classpath Exception. Its licence files are in runtime\legal\.
 
-Sounds and music (home\web\app\assets)
---------------------------------------
+Sounds, pictures and fonts (home\web\app\assets)
+------------------------------------------------
 Sound effects are made from CC0 1.0 (public domain) recordings by Kenney (https://kenney.nl) and Freesound
 (https://freesound.org) contributors; every source is listed in tools/audio/SOURCES.md of the repository.
-The music was composed procedurally for Proliferate (tools/audio/render_music.py) and is GPL-3.0-or-later.
-Icons, logo and brand art were drawn for Proliferate. No web fonts are bundled (the app uses the system fonts).
+Icons, logo and brand art were drawn for Proliferate. 
+The look "The Traveller's Study": textures made from CC0 1.0 photographs by Poly Haven (https://polyhaven.com). Fonts:
+Alegreya and Alegreya Sans, Copyright 2011 / 2013 The Alegreya and The Alegreya Sans Project Authors, SIL Open Font
+License 1.1; the licence texts are in home\web\app\assets\look (alegreya-OFL.txt, alegreyasans-OFL.txt).
 
 Online services used at runtime (not bundled)
 ---------------------------------------------

@@ -114,7 +114,7 @@ export function mountConsent(host) {
     const st = document.createElement('style');
     st.id = 'ins-ask-css';
     st.textContent = NOTICE_CSS;
-    document.head.appendChild(st);
+    document.head.insertBefore(st, document.getElementById('look'));
   }
   host.innerHTML = `<div class="ins-ask" role="region" aria-label="Online deck insights">
     <p><b>Online deck insights:</b> Proliferate can look up today's card prices (Scryfall, which includes a background download of its card data at most once a day) plus combos and a second-opinion bracket (Commander Spellbook). Only card names are sent. You can change this in Settings.</p>

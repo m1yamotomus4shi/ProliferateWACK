@@ -421,6 +421,17 @@ public class LiveGame {
         result.add("survivors", survivors);
         result.addProperty("turns", game.getPhaseHandler().getTurn());
         result.addProperty("turnCapReached", watcher.capReached);
+        // 0.7.1: who sat at the table (a person or an AI) and with which deck: everyone's own list of games (ValuePack.buildRecord)
+        result.addProperty("gameId", startedMs + "-" + Long.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextLong()));
+        com.google.gson.JsonArray table = new com.google.gson.JsonArray();
+        for (Seat s : seats) {
+            JsonObject t = new JsonObject();
+            t.addProperty("name", s.name());
+            t.addProperty("deck", s.deck() != null ? s.deck().getName() : s.deckFile());
+            t.addProperty("person", s.channel() != null);
+            table.add(t);
+        }
+        result.add("table", table);
         result.add("eliminated", watcher.eliminated);   // [{"player","reason","how","turn"}] in order
         if (timedOut) result.addProperty("timedOut", true);
         if (watchdog.endedBecause != null) result.addProperty("stoppedBy", watchdog.endedBecause);   // R14 engine

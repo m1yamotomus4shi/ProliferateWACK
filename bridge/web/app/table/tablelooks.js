@@ -1,6 +1,7 @@
 // Proliferate fork: sleeves, playmats and foils on the table (common/looks.js has everyone's choices). The styles are at the
 // end of table.css and in foil.css. GPL-3.0-or-later; see NOTICE.md.
-import { lookOf, lookSettings, onLooks, isHosting } from '../common/looks.js';
+import { createHands } from './hands.js';
+import { lookOf, lookSettings, onLooks, isHosting, noteMatShape } from '../common/looks.js';
 
 const url = u => (u ? `url("${u}")` : '');
 
@@ -8,7 +9,7 @@ export function createTableLooks(ctx, { root, signal, still }) {
   if (!document.querySelector('link[data-foil]')) {
     const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./foil.css', import.meta.url).href });
     l.dataset.foil = '';
-    document.head.append(l);
+    document.head.insertBefore(l, document.getElementById('look'));
   }
   const look = name => lookOf(name, name === ctx.me && !ctx.watching);
 
@@ -22,16 +23,19 @@ export function createTableLooks(ctx, { root, signal, still }) {
     return c.foil || l.foil === 'all' && !c.token || l.foil === 'cmd' && c.commander ? l.finish : '';
   };
 
+  const hands = createHands(ctx, { root, still });
+  ctx.heldAt = hands.from;
+
   const set = (e, name, value) => { if (e && e.style.getPropertyValue(name) !== value) { if (value) e.style.setProperty(name, value); else e.style.removeProperty(name); } };
-  /** The pile and, for an opponent, the hand, in that player's sleeve: only when they have one. */
-  function piles(host, p, l, mine) {
+  /** The pile in that player's sleeve: only when they have one (hands: hands.js). */
+  function piles(host, p, l) {
     let box = host?.querySelector(':scope > .tw-sleeves');
     if (!l.sleeve || p.eliminated || !host) { box?.remove(); return; }
     if (!box) { box = document.createElement('div'); box.className = 'tw-sleeves'; box.setAttribute('aria-hidden', 'true'); host.append(box); }
-    const hand = mine ? 0 : Math.min(7, p.handSize ?? 0), pile = Math.min(3, Math.ceil((p.librarySize ?? 0) / 20)), sig = `${hand}|${pile}`;
+    const pile = Math.min(3, Math.ceil((p.librarySize ?? 0) / 20)), sig = `${pile}`;
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
-    box.innerHTML = `<div class="tw-sl-pile">${'<i></i>'.repeat(pile)}</div>${hand ? `<div class="tw-sl-hand">${Array.from({ length: hand }, (_, i) => `<i style="--r:${((i - (hand - 1) / 2) * 7).toFixed(1)}deg;--n:${i}"></i>`).join('')}</div>` : ''}`;
+    box.innerHTML = `<div class="tw-sl-pile">${'<i></i>'.repeat(pile)}</div>`;
   }
 
   /** After each new board (cheap: it touches the page only when something changed). */
@@ -40,21 +44,24 @@ export function createTableLooks(ctx, { root, signal, still }) {
     if (!s) return;
     root.dataset.mat = lookSettings().mat;
     if (isHosting()) { root.querySelector('.tw-b-ping').hidden = false; ctx.friendsHere?.(); }
+    root.classList.toggle('tw-cansay', !root.querySelector('.tw-b-ping').hidden);
     for (const p of s.players || []) {
       const l = look(p.name), mine = p.name === ctx.me;
       const panel = mine ? root.querySelector('.tw-myfield') : root.querySelector(`.tw-opp[data-name="${CSS.escape(p.name)}"]`);
       set(panel, '--sleeve', url(l.sleeve));
       if (mine) {
         const stage = root.querySelector('.tw-stage');
-        set(stage, '--mat', url(l.mat));
+        set(stage, '--mat', url(l.mat)); set(stage, '--mat-y', l.mat ? l.matY + '%' : '');
+        if (!root.classList.contains('tw-m')) noteMatShape(panel.offsetWidth, panel.offsetHeight);
         stage.classList.toggle('tw-hasmat', !!l.mat);
         if (l.mat) { const mid = root.querySelector('.tw-mid'); set(stage, '--mat-top', Math.round(mid.offsetTop) + 'px'); }
       } else if (panel) {
-        set(panel, '--mat', url(l.mat));
+        set(panel, '--mat', url(l.mat)); set(panel, '--mat-y', l.mat && l.matY != null ? l.matY + '%' : '');
         panel.classList.toggle('tw-hasmat', !!l.mat);
       }
-      piles(panel, p, l, mine);
+      piles(panel, p, l);
     }
+    hands.draw();
   }
   function redraw() {
     for (const e of ctx.cards.cardEls.values()) if (e._card) ctx.cards.update(e, e._card);

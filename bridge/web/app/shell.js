@@ -5,15 +5,19 @@ import { installCardPreview, toast, esc, icon, dialog } from './common/ui.js';
 import { startLeaveGuard, allowLeave } from './common/leaveguard.js';
 import { startRoomBar } from './common/room.js';   // fork: the way back to the room you are in
 import { gameMounted, unmountGame, gameState, mountGame, lastWs } from './common/game.js';
-import { scene as musicScene } from './common/audio.js';   // R6 audio: menu music (starts after the first click/key)
+import './common/audio.js';   // the interface sounds
 import { startUpdateNotices, noticesRestart } from './common/updates.js';   // quiet notices: new cards from Forge, new app versions
 import { markPlatform } from './common/platform.js';   // R21 android: <html class="android"> in the Android app
+import { movableWindows } from './common/windows.js';   // fork: dialogs you can drag
 import { markFeatures } from './common/features.js';   // 2026-12-17: <html class="online-off"> in the public build (Coming soon)
+
+movableWindows();   // fork
 
 const ROUTES = {
   home: () => import('./views/home.js'),
   play: () => import('./views/play.js'),
   online: () => import('./views/online.js'),   // R10: Play with friends (docs/MULTIPLAYER.md); no Alt+number shortcut
+  history: () => import('./views/history.js'),   // fork: your games, from Play with friends
   decks: () => import('./views/library.js'),
   lab: () => import('./views/lab.js'),
   settings: () => import('./views/settings.js'),
@@ -143,7 +147,7 @@ async function route() {
   main.replaceChildren(view);
   main.scrollTop = 0;
   current = name;
-  const titles = { home: 'Home', play: 'Play', online: 'Play with friends', decks: 'Deck Library', lab: 'Deck Lab', settings: 'Settings', support: 'Support', about: 'About & Help', tournament: 'Tournament' };
+  const titles = { home: 'Home', play: 'Play', online: 'Play with friends', history: 'Your games', decks: 'Deck Library', lab: 'Deck Lab', settings: 'Settings', support: 'Support', about: 'About & Help', tournament: 'Tournament' };
   document.title = `${titles[name]} · Proliferate: WACK Version`;   // fork
   try {
     cleanup = await mod.render(view, params) || null;
@@ -159,7 +163,7 @@ async function route() {
 // ------------------------------------------------------------------ R9: back navigation
 // Every in-app history entry carries its depth (history.state.appIdx), so Back knows whether there is an app screen
 // to return to; with none (a fresh start, a reload at depth 0) it goes to the screen's parent instead.
-const PARENT = { lab: '#/decks', play: '#/home', online: '#/home', decks: '#/home', settings: '#/home', support: '#/home', about: '#/home', tournament: '#/lab?tab=test&pick=1' };
+const PARENT = { lab: '#/decks', play: '#/home', online: '#/home', history: '#/online', decks: '#/home', settings: '#/home', support: '#/home', about: '#/home', tournament: '#/lab?tab=test&pick=1' };
 let appIdx = 0, navClicked = null;
 /** Records the entry's depth (and whether it was opened from the left menu); returns that menu flag. */
 function noteHistory() {
@@ -298,7 +302,6 @@ document.addEventListener('keydown', e => {
 // ------------------------------------------------------------------ start
 applyAppSettings();
 countSession();
-musicScene('menu');   // R6 audio: the table switches to battle music while it is open, and back
 installCardPreview();
 
 // 2026-12-18: the maker's mark. Seven quick clicks on the sidebar logo show who made Proliferate (NOTICE.md).

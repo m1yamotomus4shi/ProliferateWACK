@@ -38,7 +38,7 @@ export function createPhone(ctx, { root, signal }) {
   if (!document.querySelector('link[data-tw-phone]')) {
     const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: CSS_HREF });
     l.setAttribute('data-tw-phone', '');
-    document.head.append(l);
+    document.head.insertBefore(l, document.getElementById('look'));
   }
   // "?phone=classic" in the page address (or the stored key) keeps the R27 layout: before / after comparisons, an escape hatch
   const wanted = () => { try { return new URLSearchParams(location.search).get('phone') !== 'classic' && localStorage.getItem(MODE_KEY) !== 'classic'; } catch { return true; } };

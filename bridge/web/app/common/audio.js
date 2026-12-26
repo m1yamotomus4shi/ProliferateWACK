@@ -1,11 +1,11 @@
-// Proliferate audio engine: original sound effects and music (made by tools/audio/*.py), Web Audio only.
+// Proliferate audio engine: original sound effects (made by tools/audio/*.py), Web Audio only.
 // Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 //   - one AudioContext, created/resumed on the first user gesture (browser autoplay rules)
-//   - buses: master -> {music (with ducking), effects (gentle compressor), ui}; volumes + mute in localStorage
+//   - buses: master -> {effects (gentle compressor), ui}; volumes + mute in localStorage
 //     ("app.audio"); window "stackwise-audio" event when they change
 //   - effects: 2-4 rendered variants per sound + random pitch, a polyphony cap and per-sound rate limits so a
 //     flood (20 tokens, a board wipe) never blasts
-//   - music: looping tracks (sample-accurate loop points from the manifest), crossfades between scenes
+//   - no background music: removed in the fork's 0.7.1 (the room's YouTube player is common/musicbox.js)
 //   - Shift+M toggles mute everywhere; plain M too where no game table is open (the table uses M itself)
 //   - window.__sfxLog: ring buffer of what was triggered (for tests; never printed)
 
@@ -16,14 +16,14 @@ const KEY = 'app.audio';
 // loud). 0.3.3 (a viewer: "painfully loud on first launch"): every slider started at 100%, the boost, and the buses
 // multiply (master x effects = four times the old full level). They start at 50% now: exactly the old 100%, no boost.
 // Only settings never changed follow the defaults (save() keeps the differences), so a level a player chose stays.
-export const AUDIO_DEFAULTS = Object.freeze({ master: 0.5, music: 0.5, effects: 0.5, ui: 0.5, muted: false, track: 'auto', heartbeat: false, muteInBackground: true });
-const OLD_DEFAULTS = { master: 0.8, music: 0.35, effects: 0.7, ui: 0.4 };   // before the boost (saved settings without "vol2")
-const VOLS = ['master', 'music', 'effects', 'ui'];
+export const AUDIO_DEFAULTS = Object.freeze({ master: 0.5, effects: 0.5, ui: 0.5, muted: false, heartbeat: false, muteInBackground: true });
+const OLD_DEFAULTS = { master: 0.8, effects: 0.7, ui: 0.4 };   // before the boost (saved settings without "vol2")
+const VOLS = ['master', 'effects', 'ui'];
 const BASE = new URL('../assets/', import.meta.url).href;
 
 let settings = load();
 let ctx = null, buses = null, unlocked = false;
-let sfxManifest = null, musicManifest = null, manifestP = null;
+let sfxManifest = null, manifestP = null;
 const buffers = new Map();      // url -> AudioBuffer | Promise
 const lastVariant = new Map();
 const lastPlayed = new Map();   // name -> last time (ms)
@@ -40,7 +40,7 @@ function load() {
       for (const k of VOLS) raw[k] = (k in raw ? Number(raw[k]) || 0 : OLD_DEFAULTS[k]) / 2;
       localStorage.setItem(KEY, JSON.stringify({ ...raw, vol2: 1 }));   // converted once
     }
-    delete raw.vol2;
+    delete raw.vol2; delete raw.music; delete raw.track;   // (the music's settings until 0.7.0)
     return { ...AUDIO_DEFAULTS, ...raw };
   } catch { return { ...AUDIO_DEFAULTS }; }
 }
@@ -69,14 +69,13 @@ function ensureContext() {
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -1; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.15;
   master.connect(limiter).connect(ctx.destination);
-  const music = ctx.createGain(), duck = ctx.createGain(), effects = ctx.createGain(), ui = ctx.createGain();
+  const effects = ctx.createGain(), ui = ctx.createGain();
   const effectsBoost = ctx.createGain();               // 2026-12-18 boost: game sounds above 100% are raised after the compressor
   const comp = ctx.createDynamicsCompressor();         // glue for stacked effects; nothing should ever clip
   comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
-  music.connect(duck).connect(master);
   effects.connect(comp).connect(effectsBoost).connect(master);
   ui.connect(master);
-  buses = { master, music, duck, effects, effectsBoost, ui, limiter };
+  buses = { master, effects, effectsBoost, ui, limiter };
   applyVolumes();
   return ctx;
 }
@@ -85,19 +84,16 @@ function applyVolumes() {
   const t = ctx.currentTime;
   const set = (node, v) => node.gain.setTargetAtTime(v, t, 0.05);
   set(buses.master, settings.muted || hiddenMute() ? 0 : curve(settings.master));
-  set(buses.music, held ? 0 : curve(settings.music));
   set(buses.effects, Math.min(1, curve(settings.effects)));      // up to 100%: into the compressor, as before
   set(buses.effectsBoost, Math.max(1, curve(settings.effects))); // above 100%: after it, so the boost is heard
   set(buses.ui, curve(settings.ui));
 }
-/** Fork: the app's own music is silent while the YouTube player is open (common/musicbox.js); the settings stay as they are. */
-let held = false;
-export function holdMusic(on) { held = !!on; applyVolumes(); }
 /** R8: silent while the window is hidden or minimised (setting "muteInBackground", on by default). */
 let serverQuiet = false;   // a test server started with --quiet true: never any sound
 const statusP = fetch(new URL('../../api/status', import.meta.url)).then(r => r.ok ? r.json() : {}).then(j => { if (j && j.quiet) { serverQuiet = true; applyVolumes(); } }).catch(() => {});
-const hiddenMute = () => serverQuiet || (settings.muteInBackground !== false && document.visibilityState === 'hidden');
-// R8b: music the moment the window opens. The app window is started with Edge's autoplay switch, so the audio
+let alertUntil = 0;   // fork: "it's your turn" is meant for a window in the background
+const hiddenMute = () => serverQuiet || (Date.now() > alertUntil && settings.muteInBackground !== false && document.visibilityState === 'hidden');
+// R8b: sound the moment the window opens. The app window is started with Edge's autoplay switch, so the audio
 // context may start without a click; resume() also settles as soon as the browser allows sound (first click or key
 // otherwise). Only after the status answer, so a --quiet test server is already known and stays silent.
 statusP.then(() => {
@@ -107,6 +103,14 @@ statusP.then(() => {
   c.resume().then(() => { if (c.state === 'running') unlock(); }).catch(() => {});
 });
 document.addEventListener('visibilitychange', () => applyVolumes());
+/** fork: one sound that is also heard while the window is hidden (never when the sound is off). */
+export function alertSound(name) {
+  if (settings.muted || serverQuiet) return;
+  alertUntil = Date.now() + 2600;
+  applyVolumes();
+  setTimeout(applyVolumes, 2700);
+  play(name, { pitch: 0 });
+}
 /** Sliders are 0..1; perceived loudness is closer to a power curve. 2026-12-18 boost: 0-50% is the old 0-100%
  *  (same curve), 50-100% raises the gain from 1 to 2 (+6 dB at the top). */
 const curve = v => { const x = 2 * Math.max(0, Math.min(1, Number(v) || 0)); return x <= 1 ? Math.pow(x, 1.7) : x; };
@@ -120,32 +124,23 @@ function unlock() {
   note({ name: '(unlocked)' });
   manifests().then(() => {
     if (!effectsOff()) preloadCommon();   // 2026-12-18 perf: nothing decoded while muted (soundsOn loads them on un-mute)
-    if (wantScene) startScene(wantScene);
   });
 }
 const preloadCommon = () => preload(['ui_click', 'ui_hover', 'draw', 'resolve', 'cast_creature', 'land_C', 'hit_light', 'priority', 'turn_start']);
 // 2026-12-18 perf (muted: ~53 MB of decoded audio and a 320-460 ms frame at game start for nothing): while muted, or
-// with the volume that matters at 0, the music is not fetched / decoded and the common sounds are not preloaded. They
+// with the volume that matters at 0, the common sounds are not preloaded. They
 // load when sound comes back on (soundsOn); the first sound after that may come a moment late.
-const musicOff = () => settings.muted || curve(settings.master) === 0 || curve(settings.music) === 0;
 const effectsOff = () => settings.muted || curve(settings.master) === 0 || (curve(settings.effects) === 0 && curve(settings.ui) === 0);
-/** After a settings change: what was off and is on now starts loading (and the scene's music starts). */
-function soundsOn(musicWasOff, effectsWereOff) {
-  if (!unlocked) return;
-  if (effectsWereOff && !effectsOff()) manifests().then(() => { if (!effectsOff()) preloadCommon(); });
-  if (musicWasOff && !musicOff() && wantScene) startScene(wantScene);
+/** After a settings change: what was off and is on now starts loading. */
+function soundsOn(effectsWereOff) {
+  if (unlocked && effectsWereOff && !effectsOff()) manifests().then(() => { if (!effectsOff()) preloadCommon(); });
 }
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, unlock, { capture: true, passive: true });
 
-let sfxRev = '', musicRev = '';   // "rev" in the manifests: a new render is never served from an old cache
+let sfxRev = '';   // "rev" in the manifest: a new render is never served from an old cache
 function manifests() {
-  if (!manifestP) {
-    manifestP = Promise.all([
-      fetch(BASE + 'sfx/manifest.json').then(r => r.ok ? r.json() : { sounds: {} }).catch(() => ({ sounds: {} })),
-      fetch(BASE + 'music/manifest.json').then(r => r.ok ? r.json() : { tracks: {} }).catch(() => ({ tracks: {} })),
-    ]).then(([s, m]) => { sfxManifest = s.sounds || {}; sfxRev = s.rev || ''; musicManifest = m.tracks || {}; musicRev = m.rev || ''; });
-  }
-  return manifestP;
+  return manifestP ||= fetch(BASE + 'sfx/manifest.json').then(r => r.ok ? r.json() : { sounds: {} }).catch(() => ({ sounds: {} }))
+    .then(s => { sfxManifest = s.sounds || {}; sfxRev = s.rev || ''; });
 }
 manifests();
 
@@ -191,7 +186,7 @@ addEventListener('beforeunload', () => { leaving = true; setTimeout(() => { leav
 
 /**
  * Play a sound effect. opts: {gain (dB), pitch (cents of random spread, default 30), rate, pan (-1..1), delay (s),
- * bus ('effects' | 'ui'), duck (dB to lower the music by)}. Returns true if it was (or will be) played.
+ * bus ('effects' | 'ui')}. Returns true if it was (or will be) played.
  */
 export function play(name, opts = {}) {
   const now = performance.now();
@@ -258,124 +253,24 @@ function start(buf, name, m, opts, bus) {
   src.start(t0);
   const len = buf.duration / src.playbackRate.value;
   voices.push({ src, gain: g, until: t0 + len, bus, started: t0 });
-  if (opts.duck) duck(opts.duck, Math.min(2.5, len), t0);
-}
-
-/** Lower the music by db for about `seconds` (big moments), then bring it back. */
-export function duck(db = 6, seconds = 1.2, at) {
-  if (!ctx || !buses) return;
-  const t = at ?? ctx.currentTime;
-  const p = buses.duck.gain;
-  const lo = Math.pow(10, -Math.abs(db) / 20);
-  p.cancelScheduledValues(t);
-  p.setTargetAtTime(lo, t, 0.06);
-  p.setTargetAtTime(1, t + seconds, 0.5);
-}
-
-// ---------------------------------------------------------------- music
-let wantScene = null, current = null, tension = false;   // current = {key, src, gain}
-const SCENE_TRACKS = { menu: ['menu'], match: ['battle'] };
-
-function pickTrack(scene) {
-  const tr = settings.track;
-  const all = Object.keys(musicManifest || {});
-  if (tr === 'off' || !all.length) return null;
-  if (tr === 'shuffle') {
-    const pool = all.filter(k => k !== current?.key);
-    return pool[Math.floor(Math.random() * pool.length)] || all[0];
-  }
-  if (tr !== 'auto' && musicManifest[tr]) return tr;
-  if (scene === 'match' && tension && musicManifest.tension) return 'tension';
-  return (SCENE_TRACKS[scene] || ['menu']).find(k => musicManifest[k]) || all[0];
-}
-
-/** Which screen we are on: 'menu' (the app's screens), 'match' (a game table) or null (silence). */
-export function scene(name) {
-  if (wantScene === name) return;
-  wantScene = name;
-  note({ name: '(scene)', scene: name });
-  if (unlocked) startScene(name);
-  else if (name && !musicOff()) manifests().then(() => {   // R8b: decode the track now, so it starts the instant sound is allowed
-    if (musicOff()) return;   // 2026-12-18 perf: muted: nothing to decode
-    const key = pickTrack(name), tr = key && musicManifest[key];
-    if (tr) fetchBuffer(BASE + 'music/' + tr.file + (musicRev ? '?r=' + musicRev : '')).catch(() => {});
-  });
-}
-/** Low life: the "tension" variant replaces the battle track (only in "auto" mode). */
-export function setTension(on) {
-  if (tension === !!on) return;
-  tension = !!on;
-  note({ name: '(tension)', on: tension });
-  if (unlocked && wantScene === 'match' && settings.track === 'auto') startScene('match');
-}
-
-async function startScene(name) {
-  await manifests();
-  // 2026-12-18 perf: muted (or music at 0) and nothing playing yet: no track is fetched / decoded; soundsOn starts it
-  if (!current && musicOff()) return;
-  const key = name && !musicOff() ? pickTrack(name) : null;   // (a track playing when sound went off fades out at the next change)
-  if (current && current.key === key) return;
-  crossfadeTo(key);
-}
-
-let musicToken = 0;
-async function crossfadeTo(key) {
-  const my = ++musicToken;
-  const fadeOut = cur => {
-    if (!cur) return;
-    const t = ctx.currentTime;
-    cur.gain.gain.cancelScheduledValues(t);
-    cur.gain.gain.setValueAtTime(cur.gain.gain.value, t);
-    cur.gain.gain.linearRampToValueAtTime(0, t + 2.2);
-    try { cur.src.stop(t + 2.4); } catch { /* fine */ }
-    setTimeout(() => releaseTrack(cur.key), 3000);
-  };
-  if (!key) { fadeOut(current); current = null; note({ name: '(music)', track: null }); return; }
-  const tr = musicManifest[key];
-  let buf;
-  try { buf = await fetchBuffer(BASE + 'music/' + tr.file + (musicRev ? '?r=' + musicRev : '')); } catch (e) { note({ name: '(music)', error: String(e.message || e) }); return; }
-  if (my !== musicToken || !ctx) return;
-  fadeOut(current);
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.loop = true;
-  src.loopStart = 0;
-  src.loopEnd = Math.min(buf.duration, tr.loopEnd || buf.duration);
-  const g = ctx.createGain();
-  const t = ctx.currentTime;
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(1, t + (current ? 2.0 : 0.4));   // R8b: the first track comes in almost at once
-  src.connect(g).connect(buses.music);
-  src.start(t + 0.05);
-  current = { key, src, gain: g };
-  note({ name: '(music)', track: key });
-}
-function releaseTrack(key) {
-  if (current?.key === key) return;
-  const tr = musicManifest?.[key];
-  if (tr) buffers.delete(BASE + 'music/' + tr.file + (musicRev ? '?r=' + musicRev : ''));   // decoded music is big: keep only what plays
 }
 
 // ---------------------------------------------------------------- settings API
 export const getAudio = () => ({ ...settings });
 export function setAudio(patch) {
-  const trackChanged = 'track' in patch && patch.track !== settings.track;
-  const mOff = musicOff(), eOff = effectsOff();
+  const eOff = effectsOff();
   settings = { ...settings, ...patch };
   save();
-  if (trackChanged && unlocked && wantScene) startScene(wantScene);
-  soundsOn(mOff, eOff);
+  soundsOn(eOff);
 }
-export function resetAudio() { const eOff = effectsOff(); settings = { ...AUDIO_DEFAULTS }; save(); if (unlocked && wantScene) startScene(wantScene); soundsOn(false, eOff); }
+export function resetAudio() { const eOff = effectsOff(); settings = { ...AUDIO_DEFAULTS }; save(); soundsOn(eOff); }
 export function toggleMute() {
   setAudio({ muted: !settings.muted });
   return settings.muted;
 }
-export const musicTracks = async () => { await manifests(); return Object.entries(musicManifest).map(([k, v]) => ({ key: k, title: v.title, kind: v.kind })); };
-export const nowPlaying = () => current?.key || null;
 export const isUnlocked = () => unlocked;
 
-window.addEventListener('storage', e => { if (e.key === KEY) { const mOff = musicOff(), eOff = effectsOff(); settings = load(); applyVolumes(); soundsOn(mOff, eOff); } });
+window.addEventListener('storage', e => { if (e.key === KEY) { const eOff = effectsOff(); settings = load(); applyVolumes(); soundsOn(eOff); } });
 
 // ---------------------------------------------------------------- global keys and soft UI sounds
 function typing(t) { return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); }

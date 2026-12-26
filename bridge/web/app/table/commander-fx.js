@@ -43,7 +43,7 @@ function ensureCss() {
   if (document.querySelector('link[data-tw-cfx]')) return;
   const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./commander-fx.css', import.meta.url).href });
   l.setAttribute('data-tw-cfx', '');
-  document.head.append(l);
+  document.head.insertBefore(l, document.getElementById('look'));
 }
 
 /** The player's choice: 'full' | 'short' | 'off' (app.settings.cmdEntrance, shared with Settings › Display). */
@@ -637,7 +637,7 @@ export function playEntrance(host, card, opts = {}) {
   const start = () => {
     if (finished || t0) return;
     if (opts.sound) {
-      try { playSound('cmd_' + (plan.cols[0] || 'C'), { pitch: 6, duck: 3, prio: 9 }); } catch { /* audio is optional */ }
+      try { playSound('cmd_' + (plan.cols[0] || 'C'), { pitch: 6, prio: 9 }); } catch { /* audio is optional */ }
     }
     if (opts.freeze != null) {   // preview page: draw one moment, deterministically, and keep it
       t0 = 1;

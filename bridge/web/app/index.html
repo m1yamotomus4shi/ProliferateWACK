@@ -18,6 +18,8 @@
 <link rel="stylesheet" href="online.css"><!-- R10: Play with friends (views/online.js) -->
 <link rel="stylesheet" href="common/a11y.css"><!-- R10: text size + high contrast for the shell and the table (keyed on <html>) -->
 <link rel="stylesheet" href="mobile.css"><!-- R21 mscreens: phone / tablet / touch layout, scoped to html.mobile / .phone / .tablet / .touch (common/device.js) -->
+<link rel="stylesheet" href="common/look.css" id="look"><!-- fork 0.7.1: the Traveller's Study; always the last stylesheet. Off = "Classic" (Settings, Display) and High contrast -->
+<script>try { const s = JSON.parse(localStorage.getItem('app.settings')) || {}; if (s.look === 'classic' || s.highContrast) document.getElementById('look').disabled = true; } catch { /* first start */ }</script>
 <script src="common/prefsync.js"></script><!-- R9: saved settings mirror; must run before any module reads localStorage -->
 <script type="module" src="common/device.js"></script><!-- R21 mscreens: sets html.mobile / .phone / .tablet / .touch before the shell draws -->
 <script type="module">

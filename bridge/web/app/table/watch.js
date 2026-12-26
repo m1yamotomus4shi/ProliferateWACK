@@ -25,7 +25,7 @@ export function createWatch(ctx, { root, signal, send, exit, addLog }) {
   if (!document.querySelector('link[data-tw-watch]')) {
     const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: cssHref });
     l.setAttribute('data-tw-watch', '');
-    document.head.append(l);
+    document.head.insertBefore(l, document.getElementById('look'));
   }
   let on = false, paused = false, localUntil = 0, bar = null, capBox = null, left = false;
   let changed = () => {};   // R19 pause: the top bar's group (pace.js) redraws when Pause / speed change

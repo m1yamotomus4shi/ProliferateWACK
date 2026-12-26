@@ -328,10 +328,10 @@ public final class AppServer {
             send(ex, 404, "text/plain", "not found".getBytes(), null);
             return;
         }
-        // R6 audio: the app's own sounds and music (assets/sfx, assets/music; made by tools/audio) may be cached
+        // R6 audio: the app's own sounds (assets/sfx; made by tools/audio) may be cached
         String t = type(f.getFileName().toString());
-        boolean audio = t.startsWith("audio/") && (rel.startsWith("assets/sfx/") || rel.startsWith("assets/music/"));
-        send(ex, 200, t, Files.readAllBytes(f), audio ? "max-age=3600" : "no-store");
+        boolean audio = t.startsWith("audio/") && rel.startsWith("assets/sfx/");
+        send(ex, 200, t, Files.readAllBytes(f), audio || rel.startsWith("assets/look/") ? "max-age=3600" : "no-store");   // fork: the look's pictures and fonts too
     }
 
     /** 2026-12-17: join.html in the public build (online=off): the same words as the app's Play with friends screen. */
@@ -1621,6 +1621,25 @@ public final class AppServer {
     boolean gameHasToken(String token) {
         GameSession s = game;
         return s != null && s.running() && s.tokens != null && token != null && s.tokens.contains(token);
+    }
+
+    /** 0.7.1: the turn clock of the friends' game that runs, in minutes (0 = off). */
+    void turnClock(int minutes) {
+        GameSession s = game;
+        WebSocketServer w = s == null || s.tokens == null ? null : s.ws;
+        if (w != null) w.setClock(minutes * 60);
+    }
+
+    /** 0.7.1: which saved deck or precon the host plays with (the game counts for it, as against the AI). */
+    void hostPlays(JsonObject spec) {
+        GameSession s = game;
+        if (s != null && s.tokens != null && spec != null) s.humanSpec = spec;
+    }
+
+    /** 0.7.1: how the last friends' game ended, null = it was stopped. */
+    JsonObject friendsResult() {
+        GameSession s = game;
+        return s == null || s.tokens == null ? null : s.lastResult;
     }
 
     /** 0.7.0: a message for the host's own table in a friends' game (chat); friends get theirs from OnlineHost. */

@@ -8,7 +8,7 @@
 .tw-playgrp button + button { border-left: 1px solid var(--t-line); }
 .tw-playgrp button[hidden] + button { border-left: 0; }
 .tw-playgrp button:hover { color: var(--t-ink); }
-.tw-playgrp button.tw-on { background: var(--t-bg2); color: var(--t-ink); box-shadow: inset 0 -2px 0 var(--t-info); }
+.tw-playgrp button.tw-on { background: var(--t-bg2); color: var(--t-ink); box-shadow: inset 0 -2px 0 var(--ui-on, var(--t-info)); }
 .tw-playgrp .tw-pp { min-width: 72px; justify-content: center; }
 .tw-playgrp .tw-pp .tw-ic { width: 13px; height: 13px; }
 /* paused: the Play segment carries the accent, so it is clear what to press */
@@ -26,7 +26,7 @@
 .tw-table.tw-paused .tw-top:hover .tw-pausedchip { display: none; }
 .tw-pc-in { display: inline-flex; align-items: center; gap: 8px; padding: 4px 16px 4px 13px; border-radius: 99px; white-space: nowrap;
   font-size: 14px; line-height: 1.3; color: var(--t-ink); animation: tw-pause-in var(--t-med, .24s) var(--t-ease, ease-out);
-  background: linear-gradient(rgba(16, 24, 40, .95), rgba(11, 17, 30, .95)); border: 1px solid color-mix(in srgb, var(--t-accent) 45%, var(--t-line));
+  background: linear-gradient(rgba(var(--n4, 16, 24, 40), 0.95), rgba(var(--n3, 11, 17, 30), 0.95)); border: 1px solid color-mix(in srgb, var(--t-accent) 45%, var(--t-line));
   box-shadow: 0 6px 22px rgba(0, 0, 0, .5), inset 0 -2px 0 color-mix(in srgb, var(--t-accent) 55%, transparent); }
 .tw-pc-in .tw-ic { width: 13px; height: 13px; color: var(--t-accent); }
 .tw-pc-in b { font-weight: 700; letter-spacing: .03em; color: color-mix(in srgb, var(--t-accent) 85%, #fff); }

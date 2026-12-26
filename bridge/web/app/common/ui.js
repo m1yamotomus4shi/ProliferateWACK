@@ -52,7 +52,7 @@ export function pips(colors, size = '') {
 export function identityGradient(colors) {
   const map = { W: '#cfc3a0', U: '#3f78b5', B: '#5b4b63', R: '#b9533f', G: '#3d8a5c', C: '#6d7488' };
   const list = String(colors || '').split('').filter(c => map[c]);
-  if (!list.length) return '--c1:#2c3a6b;--c2:#16142e';
+  if (!list.length) return '--c1:var(--art1, #2c3a6b);--c2:var(--art2, #16142e)';
   const a = map[list[0]], b = map[list[1] || list[0]];
   return `--c1:${a};--c2:${b}`;
 }

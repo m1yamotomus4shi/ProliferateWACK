@@ -26,8 +26,7 @@ export function createSandbox(ctx, { signal, recap } = {}) {
   // the stylesheet, once per document (like table.css)
   const cssHref = new URL('./sandbox.css', import.meta.url).href;
   if (![...document.querySelectorAll('link[data-tw-sandbox]')].some(l => l.href === cssHref)) {
-    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: cssHref }));
-    document.head.lastChild.setAttribute('data-tw-sandbox', '');
+    { const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: cssHref }); l.setAttribute('data-tw-sandbox', ''); document.head.insertBefore(l, document.getElementById('look')); }
   }
 
   const priorityOpen = () => !!(ctx.decision && ctx.decision.kind === 'priority' && !ctx.gameIsOver && !(ctx.isOut && ctx.isOut()));

@@ -48,7 +48,7 @@ export async function render(view, params = {}) {
     <div class="page-head">
       <div><div class="eyebrow">Multiplayer</div><h1>Play with friends</h1>
         <p>One of you hosts, the others join with a code. Everyone brings their own deck; an AI takes any empty seat.</p></div>
-      <div class="actions"><button type="button" class="btn" id="olLooks">Your look</button><div class="seg" role="tablist" aria-label="Host or join">
+      <div class="actions"><a class="btn" href="#/history">Your games</a><button type="button" class="btn" id="olLooks">Your look</button><div class="seg" role="tablist" aria-label="Host or join">
         <button type="button" role="tab" data-tab="host">Host a game</button><button type="button" role="tab" data-tab="join">Join a game</button></div></div>
     </div>
     <div id="olBody"></div>
@@ -210,6 +210,7 @@ export async function render(view, params = {}) {
   function knownBracket(v) { const b = tileBracket(v); return b && b.applies !== false && !b.banned && b.bracket ? b : null; }
   function bracketTag(v) { const b = withBrackets && tileBracket(v); return !b ? '' : b.banned ? ' · banned cards' : knownBracket(v) ? ` · B${b.bracket}` : ''; }
   const BRACKETS = [[2, 'Battlecruiser'], [3, 'Clash'], [4, 'High-Power'], [5, 'Unlimited']];
+  const clockOptions = now => [[0, 'Off'], [1, '1 minute'], [2, '2 minutes'], [3, '3 minutes'], [5, '5 minutes']].map(([v, l]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${l}</option>`).join('');
   const bracketOptions = now => `<option value="0">Any bracket</option>${BRACKETS.map(([n, name]) => `<option value="${n}" ${now === n ? 'selected' : ''}>Bracket ${n} · ${name}</option>`).join('')}`;
   const bracketBox = '<div class="ol-brackets"><div class="seg" role="group" aria-label="Show decks of" data-br-pick></div><div class="small" data-br-note aria-live="polite"></div></div>';
   /** state() = {commander, table}: asked again on every paint. */
@@ -318,6 +319,7 @@ export async function render(view, params = {}) {
             <div class="seg" role="group" aria-label="Format"><button type="button" data-fmt="commander">Commander</button><button type="button" data-fmt="constructed">Constructed</button></div></div>
           <label class="field">Your name<input type="text" id="olName" maxlength="24" value="${esc(opts.name || '')}" placeholder="Host"></label>
           <label class="field" style="margin-top:12px" id="olBracketRow">Table bracket<select id="olBracket" title="Everyone sees it while they choose a deck. Stronger decks are marked, not refused. AI seats bring a precon close to it">${bracketOptions(opts.bracket || 0)}</select></label><!-- fork -->
+          <label class="field" style="margin-top:12px">Turn clock<select id="olClock" title="Everyone sees how long somebody is taking in this turn. It never ends a turn">${clockOptions(opts.clock || 0)}</select></label>
           <label class="field" style="margin-top:12px">Your deck<select id="olDeck">${deckOptions(opts.deck || '')}</select></label>${bracketBox}${deckRetryNote()}
           <div class="ol-seats" id="olSeats"></div>
           <div class="row" style="margin-top:10px"><button type="button" class="btn sm" id="olAddFriend">${icon('plus', 'sm')} Friend seat</button>
@@ -382,13 +384,13 @@ export async function render(view, params = {}) {
       const lan = body.querySelector('#olLan').checked, online = body.querySelector('#olOnline').checked, internet = body.querySelector('#olNet').checked;   // R16 upnp
       const meet = !!body.querySelector('#olMeet')?.checked;   // fork: game codes
       if (!meet && !lan && !online && !internet) { err.innerHTML = `<div class="notice bad">${icon('warn')}<div>Choose at least one way for friends to join.</div></div>`; return; }
-      Object.assign(opts, { name: body.querySelector('#olName').value.trim(), format, deck, bracket: +brSel.value, seats, lan, online, internet, meet, strict: body.querySelector('#olStrict').checked, strongAi: strong });
+      Object.assign(opts, { name: body.querySelector('#olName').value.trim(), format, deck, bracket: +brSel.value, clock: +body.querySelector('#olClock').value, seats, lan, online, internet, meet, strict: body.querySelector('#olStrict').checked, strongAi: strong });
       saveOpts(opts);
       hostHouse = format !== 'constructed' && body.querySelector('#olHouse').checked;   // 2026-12-17: not saved with opts
       const btn = body.querySelector('#olOpen'), same = again && opts.last && opts.last.meet || '';
       btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Opening…';
       try {
-        const r = await post('/api/online/host', { name: opts.name || 'Host', format, deck: specOf(deck), bracket: opts.bracket, seats: seats.map(k => k === 'ai' ? { kind: 'ai', deck: { random: true } } : { kind: 'friend' }),
+        const r = await post('/api/online/host', { name: opts.name || 'Host', format, deck: specOf(deck), bracket: opts.bracket, clock: opts.clock, seats: seats.map(k => k === 'ai' ? { kind: 'ai', deck: { random: true } } : { kind: 'friend' }),
           lan: lan || meet, online, internet, meet, relay: relay(), strict: opts.strict, strongAi: strong, houseRules: hostHouse, meetCode: same });
         if (!r || r.ok === false) throw new Error((r && r.error) || 'The room could not be opened.');
         info.hosting = true;
@@ -416,6 +418,7 @@ export async function render(view, params = {}) {
         <section class="panel ol-room" aria-labelledby="h-olroom">
           <div class="panel-title"><h2 id="h-olroom">Your room</h2><span class="chip" id="olFmt"></span></div>
           <label class="row ol-table-br" id="olBrLive" hidden><b>Table bracket</b><select id="olBrSel">${bracketOptions(0)}</select><span class="small dim">everyone sees it while choosing a deck</span></label><!-- fork -->
+          <label class="row ol-table-br"><b>Turn clock</b><select id="olClockSel">${clockOptions(0)}</select><span class="small dim">shows how long each turn takes; it never ends one</span></label>
           <label class="ol-check ol-house"><input type="checkbox" id="olHouseLive"><span><b>House rules: Allow banned cards</b> · friends see it in the lobby; changing it asks everyone to ready up again.</span></label><!-- 2026-12-17 -->
           <div class="ol-code-wrap"><div class="ol-code-label" id="olCodeLabel">Room code</div><div class="ol-code" id="olCode">······</div>
             <button type="button" class="btn sm ph-only m-share-code" id="olShare">${icon('external', 'sm')} Share invite</button></div><!-- R29 screens: phone only -->
@@ -497,6 +500,16 @@ export async function render(view, params = {}) {
       if (!game && !(v.online && v.online.enabled) && !body.querySelector('#olMore').dataset.seen) { body.querySelector('#olMore').open = true; }   // the only ways in are in there
       body.querySelector('#olMore').dataset.seen = '1';
       body.querySelector('#olFmt').textContent = v.format === 'constructed' ? 'Constructed' : 'Commander';
+      {   // fork: the turn clock, live (also during a game)
+        const s = body.querySelector('#olClockSel');
+        if (document.activeElement !== s) s.value = String(v.clock || 0);
+        s.onchange = async () => {
+          const n = +s.value;
+          s.blur();
+          try { const r = await post('/api/online/clock', { clock: n }); if (!r || r.ok === false) throw new Error((r && r.error) || 'The clock could not be changed.'); opts.clock = n; saveOpts(opts); paint(r); }
+          catch (e) { toast(e.message, 'bad'); refresh(); }
+        };
+      }
       {   // fork: the table's bracket, live
         const row = body.querySelector('#olBrLive'), s = body.querySelector('#olBrSel');
         row.hidden = v.format === 'constructed' || !!v.resume;
@@ -823,6 +836,7 @@ export async function render(view, params = {}) {
       onNotice: t => toast(t),
       onMusic: m => showMusic(m, op => guest.lobby && guest.lobby.music(op)),   // fork: music together
       onMusicError: t => musicTrouble(t),
+      onResult: m => { post('/api/records/friend', { you: m.you, deck: inRoom.file ? { file: inRoom.file } : null, result: m.result }).catch(() => {}); },   // fork: views/history.js
       onStart: m => {
         rememberSeat(url, m.token);
         guardStatus();
@@ -902,7 +916,7 @@ export async function render(view, params = {}) {
         <section class="panel" aria-labelledby="h-olgd">
           <div class="panel-title"><h2 id="h-olgd"><span class="step-num">1</span>Your deck</h2><span class="chip" id="olGFmt"></span></div>
           <div id="olGResume"></div><!-- fork: a saved game: nothing to choose -->
-          <div id="olGTable"></div><!-- fork: the table's bracket -->
+          <div id="olGTable"></div><!-- fork: the table's bracket --><p class="small dim" id="olGClock"></p>
           <label class="field">Deck<select id="olGDeck">${deckOptions(opts.guestDeck || '')}</select></label>${bracketBox}${deckRetryNote()}
           <div class="row" style="margin-top:10px"><button type="button" class="btn" id="olGSend">${icon('check', 'sm')} Use this deck</button><button type="button" class="btn ghost" id="olGEdit" title="Opens it in the Deck Lab. You keep your seat.">${icon('lab', 'sm')} Edit this deck</button></div>
           <div id="olGDeckNote" style="margin-top:12px"></div>
@@ -965,6 +979,7 @@ export async function render(view, params = {}) {
       re.closest('.panel').classList.toggle('ol-resuming', !!t);
       const at = body.querySelector('#olGTable');
       if (at.dataset.says !== says) { at.dataset.says = says; at.innerHTML = says ? `<p class="ol-table-says${tableBr ? ' on' : ''}">${says}</p>` : ''; }
+      body.querySelector('#olGClock').textContent = L.clock ? `Turn clock: ${L.clock} min. It shows how long each turn takes and never ends one.` : '';
       gState.paintDecks?.();
       body.querySelector('#olGList').innerHTML = L.seats.map(s => seatRow(L.resumeTurn && s.kind === 'friend' ? { ...s, back: !!s.connected } : s)).join('');
       body.querySelector('#olGFmt').textContent = L.format === 'constructed' ? 'Constructed' : 'Commander';

@@ -12,7 +12,7 @@ export const LINK_HELP = "That is a link, not a list. Proliferate can't open dec
 
 const CSS = `
 html:not(.phone) .pl-dlg .editor textarea { max-height: calc(19vh / var(--a11y-zoom, 1)); }
-html:not(.phone) .pl-dlg .m-foot { position: sticky; bottom: 0; background: #10172b; border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: 14px; }
+html:not(.phone) .pl-dlg .m-foot { position: sticky; bottom: 0; background: rgb(var(--n4, 16, 23, 43)); border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: 14px; }
 html:not(.phone) .pl-dlg .cmd-pick:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 html:not(.phone) .pl-dlg .cmd-pick label { display: flex; align-items: center; gap: 8px; }
 html.phone dialog.modal.m-full.pl-dlg textarea { height: calc(22vh / var(--a11y-zoom, 1)); }

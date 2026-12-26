@@ -1,7 +1,7 @@
 // Proliferate fork: the window for how your side of the table looks: foils, sleeve, playmat (common/looks.js), the hit effect
 // and the animations. A small tab for each; the little table beside them always shows all of it together.
 // Used by Settings, Play with friends, the game table and join.html. GPL-3.0-or-later; see NOTICE.md.
-import { FOILS, FINISHES, MATS, PICTURES, lookSettings, saveLook, myPicture, saveMyPicture, openPicture, drawPicture, finishPicture } from './looks.js';
+import { FOILS, FINISHES, MATS, PICTURES, lookSettings, saveLook, myPicture, saveMyPicture, openPicture, drawPicture, finishPicture, finishMat, placeMat, matShape } from './looks.js';
 import { loadPlaySettings, savePlaySettings, loadAppSettings, saveAppSettings } from './store.js';
 import { createHurt, HURT } from '../table/hurt.js';
 
@@ -19,8 +19,7 @@ const SAMPLE = `<div class="lk-card"><div class="lk-card-in"><b>Your commander</
 
 export function openLooks(tab = 'foil') {
   document.querySelector('dialog.lk')?.remove();
-  if (!document.querySelector('link[data-foil]')) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('../table/foil.css', import.meta.url).href }));
-  document.head.lastElementChild.dataset.foil ??= '';
+  if (!document.querySelector('link[data-foil]')) { const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('../table/foil.css', import.meta.url).href }); l.dataset.foil = ''; document.head.insertBefore(l, document.getElementById('look')); }
   const d = document.createElement('dialog');
   d.className = 'lk';
   d.setAttribute('aria-label', 'Your look');
@@ -67,8 +66,55 @@ export function openLooks(tab = 'foil') {
     play(key === 'hurt' ? 'hit' : 'move');
   }
 
+  /** The playmat: your picture in your own table's frame, with cards on it; drag it to choose what shows. picture = a new one, else the saved one. */
+  async function matEditor(picture) {
+    const s = lookSettings(), saved = myPicture('mat'), shape = matShape();
+    let changed = !!picture;
+    body.innerHTML = `<div class="lk-table" data-mat="${s.mat}"><canvas width="1600" height="${Math.round(1600 / shape)}" tabindex="0" aria-label="Your playmat on the table. Drag or use the arrow keys to move the picture"></canvas><i class="lk-dim"></i>
+        <div class="lk-ghosts" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>
+      <p class="lk-under">${document.documentElement.classList.contains('phone') ? 'Your side of the table on a computer.' : 'Your side of the table on this computer.'} Drag the picture to choose what shows.</p>
+      <div class="lk-matrow"><div class="lk-matset"><label class="lk-row"><span>Zoom</span><input type="range" min="1" max="4" step="0.02" value="1"></label>
+          ${seg('mat', 'Brightness', MATS, s.mat)}
+          <div class="lk-btns"><button type="button" class="lk-btn lk-main" data-act="use" hidden>Use it like this</button>${picture ? '<button type="button" class="lk-btn" data-act="back">Cancel</button>' : ''}
+            <label class="lk-btn lk-file"><input type="file" accept="image/*">Another picture</label>${saved && !picture ? '<button type="button" class="lk-btn" data-act="none">Remove it</button>' : ''}</div></div>
+        <div class="lk-tel"><canvas width="374" height="283" aria-hidden="true"></canvas><small>On a phone</small></div></div>
+      ${othersBox(s)}`;
+    const [c, tel] = body.querySelectorAll('canvas'), use = body.querySelector('[data-act="use"]'), zoom = body.querySelector('input[type=range]');
+    use.hidden = !changed;
+    let pic = picture;
+    if (!pic) { try { pic = await createImageBitmap(await (await fetch(saved)).blob()); } catch { say('Your playmat could not be opened.', true); return; } }
+    if (dead || !c.isConnected) return;
+    img = pic; view = { zoom: 1, x: .5, y: picture ? .5 : s.matY / 100 };
+    const draw = () => {
+      drawPicture(c, img, view);
+      const p = placeMat(img, view, shape), g = tel.getContext('2d'), k = Math.max(tel.width / p.W, tel.height / p.H);
+      const dx = (tel.width - p.W * k) / 2, dy = (tel.height - p.H * k) * p.matY / 100;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, dx + p.x * k, dy + p.y * k, p.w * k, p.h * k);
+    };
+    draw();
+    mover(c, zoom, () => { changed = true; use.hidden = false; draw(); });
+  }
+  const othersBox = s => `<label class="lk-check"><input type="checkbox" data-others ${s.others ? 'checked' : ''}> Show the other players' sleeves and playmats</label>
+        <p class="lk-note">Everyone in your room sees it while you play together.</p>`;
+  /** Drag, arrow keys, wheel and the zoom slider move the picture in canvas c. */
+  function mover(c, zoom, draw) {
+    zoom.oninput = () => { view.zoom = Number(zoom.value); draw(); };
+    const move = (dx, dy) => {   // in the canvas's own pixels
+      const s = Math.max(c.width / img.width, c.height / img.height) * view.zoom, rx = c.width - img.width * s, ry = c.height - img.height * s;
+      if (rx < -1) view.x = Math.min(1, Math.max(0, view.x + dx / rx));
+      if (ry < -1) view.y = Math.min(1, Math.max(0, view.y + dy / ry));
+      draw();
+    };
+    c.onpointerdown = e => { c.setPointerCapture(e.pointerId); e.preventDefault(); c.focus(); };
+    c.onpointermove = e => { if (c.hasPointerCapture(e.pointerId)) { const k = c.width / c.clientWidth; move(e.movementX * k, e.movementY * k); } };
+    c.onkeydown = e => { const m = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key]; if (m) { e.preventDefault(); move(...m); } };
+    c.onwheel = e => { e.preventDefault(); view.zoom = Math.min(4, Math.max(1, view.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); zoom.value = view.zoom; draw(); };
+  }
+
   function paint() {
     img = null; say(''); show();
+    d.dataset.tab = tab;
     d.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     const s = lookSettings();
     if (tab === 'foil') {
@@ -81,13 +127,12 @@ export function openLooks(tab = 'foil') {
         ${seg('animSpeed', 'Speed', [['0.5', 'Slow'], ['1', 'Normal'], ['2', 'Fast'], ['0', 'No animations']], String(speed()))}
         ${seg('cmdEntrance', "When a commander is cast", [['full', 'Big entrance'], ['short', 'Short'], ['off', 'Nothing']], a.cmdEntrance || 'full')}
         <p class="lk-note">Only you see these. Less movement for the whole app: Settings › Accessibility.</p>`;
-    } else {
+    } else if (tab === 'mat' && myPicture('mat')) matEditor();
+    else {
       const has = myPicture(tab);
       body.innerHTML = `<label class="lk-drop"><input type="file" accept="image/*"><b>${has ? 'Choose another picture' : 'Choose a picture'}</b><small>or drop or paste one here: it becomes ${WORDS[tab].what}</small></label>
         ${has ? '<button type="button" class="lk-btn" data-act="none">Remove it</button>' : `<p class="lk-note">Now: ${WORDS[tab].none.toLowerCase()}.</p>`}
-        ${tab === 'mat' ? seg('mat', 'Brightness', MATS, s.mat) : ''}
-        <label class="lk-check"><input type="checkbox" data-others ${s.others ? 'checked' : ''}> Show the other players' sleeves and playmats</label>
-        <p class="lk-note">Everyone in your room sees it while you play together.</p>`;
+        ${othersBox(s)}`;
     }
   }
   async function take(file) {
@@ -97,6 +142,7 @@ export function openLooks(tab = 'foil') {
     try { got = await openPicture(file); } catch (e) { say(e.message, true); return; }
     if (dead) return;
     say('');
+    if (tab === 'mat') { matEditor(got); return; }
     img = got; view = { zoom: 1, x: .5, y: .5 };
     const p = PICTURES[tab];
     body.innerHTML = `<div class="lk-crop"><canvas width="${p.w}" height="${p.h}" class="lk-${tab}" tabindex="0" aria-label="Drag to move the picture"></canvas>
@@ -105,16 +151,7 @@ export function openLooks(tab = 'foil') {
       <div class="lk-row"><button type="button" class="lk-btn" data-act="back">Cancel</button><button type="button" class="lk-btn lk-main" data-act="use">Use this picture</button></div></div>`;
     const c = body.querySelector('canvas'), draw = () => drawPicture(c, img, view);
     draw();
-    body.querySelector('input[type=range]').oninput = e => { view.zoom = Number(e.target.value); draw(); };
-    const move = (dx, dy) => {   // in the canvas's own pixels
-      const s = Math.max(c.width / img.width, c.height / img.height) * view.zoom, rx = c.width - img.width * s, ry = c.height - img.height * s;
-      if (rx < -1) view.x = Math.min(1, Math.max(0, view.x + dx / rx));
-      if (ry < -1) view.y = Math.min(1, Math.max(0, view.y + dy / ry));
-      draw();
-    };
-    c.onpointerdown = e => { c.setPointerCapture(e.pointerId); e.preventDefault(); };
-    c.onpointermove = e => { if (c.hasPointerCapture(e.pointerId)) { const k = c.width / c.clientWidth; move(e.movementX * k, e.movementY * k); } };
-    c.onkeydown = e => { const m = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key]; if (m) { e.preventDefault(); move(...m); } };
+    mover(c, body.querySelector('input[type=range]'), draw);
   }
 
   d.addEventListener('click', e => {
@@ -126,12 +163,16 @@ export function openLooks(tab = 'foil') {
       const k = b.dataset.set, v = b.dataset.v;
       if (k === 'hurt' || k === 'cmdEntrance') keep(k, v); else if (k === 'animSpeed') keep(k, Number(v)); else saveLook({ [k]: v });
       b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      if (k === 'mat') body.querySelector('.lk-table')?.setAttribute('data-mat', v);
       show();
     } else if (b.dataset.act === 'hit') play('hit');
     else if (b.dataset.act === 'none') { saveMyPicture(tab, ''); paint(); }
     else if (b.dataset.act === 'back') paint();
     else if (b.dataset.act === 'use') {
-      try { saveMyPicture(tab, finishPicture(tab, img, view)); paint(); say('Saved.'); }
+      try {
+        if (tab === 'mat') { const m = finishMat(img, view, matShape()); saveMyPicture('mat', m.data, m.matY); } else saveMyPicture(tab, finishPicture(tab, img, view));
+        paint(); say('Saved.');
+      }
       catch (err) { say(err.name === 'QuotaExceededError' ? "There is no room left to keep this picture." : err.message, true); }
     }
   });

@@ -94,6 +94,7 @@ export function render(view, params = {}) {
 
         <section class="panel" data-m-fold id="s-display" aria-labelledby="h-display">
           <h2 id="h-display">Display</h2>
+          ${seg('look', 'Look', "The Traveller's Study: wood, felt and parchment. Classic: the dark blue look from before. High contrast always uses Classic.", [['study', 'Study'], ['classic', 'Classic']], app.look || 'study')}
           ${seg('animSpeed', 'Animation speed', 'How fast cards move and panels slide.', [[0.5, '0.5×'], [1, '1×'], [2, '2×'], [0, 'Instant']], app.animSpeed)}
           ${seg('cmdEntrance', 'Commander entrance', "When anyone's commander is cast, its card is shown large for a moment, wrapped in a swirl of its colours.", [['full', 'Full'], ['short', 'Short'], ['off', 'Off']], app.cmdEntrance || 'full')}<!-- R19 commander -->
           ${seg('cardSize', 'Card size', 'Hand, previews and sample hands.', [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']], app.cardSize)}
@@ -109,7 +110,7 @@ export function render(view, params = {}) {
 
         <section class="panel" data-m-fold id="s-sound" aria-labelledby="h-sound">
           <h2 id="h-sound">Sound</h2>
-          <p class="dim small">Music and effects for the game table and the menus.${document.documentElement.classList.contains('touch') ? '' : ' Shift+M mutes everything at any time.'}</p><!-- R23 shell2: no keyboard hint on a touch screen -->
+          <p class="dim small">Sound effects for the game table and the menus.${document.documentElement.classList.contains('touch') ? '' : ' Shift+M mutes everything at any time.'}</p><!-- R23 shell2: no keyboard hint on a touch screen -->
           <div id="soundControls"></div>
         </section>
 

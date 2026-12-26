@@ -595,7 +595,7 @@ function resCss() {
   const st = document.createElement('style');
   st.id = RES_CSS_ID;
   st.textContent = RES_CSS;
-  document.head.appendChild(st);
+  document.head.insertBefore(st, document.getElementById('look'));
 }
 
 /** Games stopped without a winner count as draws. 0.3.3 (K-1): said below 20 percent too, when the server counted them. */

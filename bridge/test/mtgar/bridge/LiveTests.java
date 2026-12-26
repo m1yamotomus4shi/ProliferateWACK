@@ -324,6 +324,8 @@ public class LiveTests {
         run("aiStandsIn", only, StandInTests::aiStandsIn);
         run("concedeAtOnce", only, StandInTests::concedeAtOnce);
         run("connectionCheck", only, StandInTests::connectionCheck);
+        run("friendsTable", only, FriendsExtrasTests::table);
+        run("friendsHistory", only, FriendsExtrasTests::history);
         run("coinCard", only, CoinTossTests::cardFlip);   // fork: connect with codes (P2pTests.java)
         run("lanDiscovery", only, DiscoveryTests::lanDiscovery);    // R22 p2p: "Games on your Wi-Fi" answers only while hosting (DiscoveryTests.java)
         run("upnpRouter", only, UpnpTests::router);                   // R16 upnp: router client against a mock router (UpnpTests.java)

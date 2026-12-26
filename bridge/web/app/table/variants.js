@@ -20,7 +20,7 @@ export function createVariants(ctx, root) {
     // R15 table-visual: a strip measured before this sheet loaded (unstyled, thousands of px tall) pushed your whole
     // battlefield off the screen until the next plane / scheme change: measure again once it has loaded
     l.addEventListener('load', () => { if (!bar.hidden) reserve(); }, { once: true });
-    document.head.append(l);
+    document.head.insertBefore(l, document.getElementById('look'));
   }
   const bar = el('div', 'tw-variants');
   bar.hidden = true;

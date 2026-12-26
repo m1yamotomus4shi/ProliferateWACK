@@ -24,10 +24,15 @@ import { picNamed, picHtml } from '../common/rivalpics.js';   // fb-0153
 import { parseGameLog, mergeGameLog, claimWatch } from './gamelog.js';   // 0.3.3
 import { createCoin } from './coin.js';   // fork: the 3D coin
 import { createPing, PING_BUTTONS } from './ping.js';   // fork: pointing at a card
+import { createReact } from './react.js';
+import { createTurnClock } from './turnclock.js';
+import { createTurnAlert, ALERTS } from './turnalert.js';
+import { rowHtml, sumHtml } from './logdraw.js';
 import { storyOf, poisonRows } from './logstory.js';   // fork: the log in short
 import { createShowCard, SHOWS } from './showcard.js';   // fork: what the card somebody plays does
 import { createHurt, HURT, hurtPower } from './hurt.js';   // fork: the whole table feels a hit on you
 import { createChat } from './chat.js';   // fork: chat during a match
+import { placeWindows, resetWindows, homeRect } from '../common/windows.js';   // fork: windows you can move
 import { createTableLooks } from './tablelooks.js';   // fork: sleeves, playmats, foils
 import { createRecap } from './recap.js';   // R10: life chart + damage recap at game over
 import { createSandbox } from './sandbox.js';   // R10 goldfish: Practice tools + summary (only when state.practice)
@@ -64,6 +69,7 @@ const TEMPLATE = `
       <button class="tw-ibtn tw-b-metrics" title="Click counter (M)">#</button>
       <button class="tw-ibtn tw-b-settings" title="Stops and settings (S)">${icon('gear')}</button>
       <button class="tw-ibtn tw-b-chat" hidden aria-expanded="false" title="Chat with everyone at the table (C)"><svg class="tw-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4.5 4V16H4z"/></svg><span>Chat</span><b class="tw-chat-n" hidden></b></button>
+      <button class="tw-ibtn tw-b-music" hidden aria-expanded="false" title="Music for the room">♫</button>
       <button class="tw-ibtn tw-b-ping" hidden aria-pressed="false" title="Ping a card: everyone at the table sees it. Quicker: Mouse 3 on a card, or point at it and press G">${icon('ping')}<span>Ping</span></button>
       <button class="tw-ibtn tw-b-concede" title="Concede this game">${icon('flag')}<span>Concede</span></button>
       <button class="tw-ibtn tw-b-exit" title="Leave the table" aria-label="Leave the table">${icon('exit')}</button>
@@ -82,7 +88,7 @@ const TEMPLATE = `
     <div class="tw-me"></div>
     <div class="tw-hand" aria-label="Your hand"></div>
     <div class="tw-playzone" hidden role="group" aria-label="Playable now: cards you may play from other zones"><div class="tw-pz-head">Playable now</div><div class="tw-pz-cards"></div></div>
-    <div class="tw-actions">
+    <div class="tw-actions"><i class="tw-grip" title="Drag to move this panel. Double-click puts it back"></i>
       <button class="tw-btn tw-undo" disabled title="Undo (Z)">${icon('undo')}<span class="tw-undo-l">Undo</span></button>
       <div class="tw-prompt"></div>
       <div class="tw-optrow"></div>
@@ -104,7 +110,7 @@ const TEMPLATE = `
 <aside class="tw-pin" hidden></aside>
 <div class="tw-viewer" hidden></div>
 <div class="tw-modal" hidden></div>
-<aside class="tw-drawer tw-log" hidden aria-label="Game log"><header><h3>Log</h3><div class="tw-logtabs" role="tablist"><button data-mode="turns" role="tab" title="What happened, turn by turn, newest on top (L)">By turn</button><button data-mode="me" role="tab" title="Only what matters to you: your losses, your life, spells cast by opponents (W)">About you</button></div><label class="tw-check tw-logphases" title="Every line of the game: passes, triggers, steps, mana and card draws"><input type="checkbox"> Show everything</label><button class="tw-x tw-logdl" title="Save the whole game as a text file: every turn, every deck list, who went out and why. Read it later or give it to an AI to ask why a game went the way it did." aria-label="Save the game log">${icon('download')}</button><button class="tw-x" title="Close the log (L or Esc)" aria-label="Close the log">${icon('close')}</button></header><div class="tw-loglines"></div></aside>
+<aside class="tw-drawer tw-log" hidden aria-label="Game log"><header><h3>Log</h3><div class="tw-logtabs" role="tablist"><button data-mode="turns" role="tab" title="What happened, turn by turn, newest on top (L)">By turn</button><button data-mode="life" role="tab" title="Every change of a life total, and what caused it">Life</button><button data-mode="me" role="tab" title="Only what matters to you: your losses, your life, spells cast by opponents (W)">About you</button></div><label class="tw-check tw-logphases" title="Every line of the game: passes, triggers, steps, mana and card draws"><input type="checkbox"> Show everything</label><button class="tw-x tw-logdl" title="Save the whole game as a text file: every turn, every deck list, who went out and why. Read it later or give it to an AI to ask why a game went the way it did." aria-label="Save the game log">${icon('download')}</button><button class="tw-x" title="Close the log (L or Esc)" aria-label="Close the log">${icon('close')}</button></header><div class="tw-loglines"></div></aside>
 <aside class="tw-drawer tw-settings" hidden></aside>
 <div class="tw-metrics" hidden></div>
 <div class="tw-toasts" aria-live="polite"></div>
@@ -139,11 +145,11 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     // R29 (B3): a remount (Leave, then Resume / a new game without a reload) finds the phone / touch layout sheets still in
     // the page: table.css goes back BEFORE them, so they keep winning ties (it used to land after them: a broken phone layout)
     const layoutSheet = document.querySelector('link[data-tw-mlayout], link[data-tw-touch], link[data-tw-phone]');
-    if (layoutSheet) document.head.insertBefore(ownLink, layoutSheet); else document.head.append(ownLink);
+    if (layoutSheet) document.head.insertBefore(ownLink, layoutSheet); else document.head.insertBefore(ownLink, document.getElementById('look'));
     { const fl = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./frame.css', import.meta.url).href }); fl.setAttribute('data-tw-frame', ''); document.querySelector('link[data-tw-frame]')?.remove(); ownLink.after(fl); }   // Round 6: card-game framing, right after table.css
   }
   // R27 layout: the phone layout pass (mlayout.css: every rule scoped to .tw-m, so the desktop never sees it), after table.css / frame.css
-  if (!document.querySelector('link[data-tw-mlayout]')) { const ml = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./mlayout.css', import.meta.url).href }); ml.setAttribute('data-tw-mlayout', ''); document.head.append(ml); }
+  if (!document.querySelector('link[data-tw-mlayout]')) { const ml = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./mlayout.css', import.meta.url).href }); ml.setAttribute('data-tw-mlayout', ''); document.head.insertBefore(ml, document.getElementById('look')); }
   const root = el('div', 'tw-table');
   root.tabIndex = -1;
   if (ownLink) {
@@ -689,7 +695,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     clearInterval(waitTimer); waitTimer = 0;
     if (!m || !m.name || gameOver) { if (w) w.hidden = true; return; }
     if (!w) { w = el('div', 'tw-waiting'); w.setAttribute('role', 'status'); root.appendChild(w); }
-    w.hidden = false;
+    w.hidden = false; if (w.style) w.style.top = '';
     if (m.disconnected && m.graceLeft > 86400) {   // fork: no time limit, the game waits
       w.textContent = `Waiting for ${m.name} to reconnect. The game is paused.${isRemote ? ' The host can let the AI play for them.' : ''}`;
       if (!isRemote) awayChoice(w, m);
@@ -704,6 +710,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       const t0 = Date.now();
       const paint = () => {
         const s = Math.floor((Date.now() - t0) / 1000);
+        const f = !root.classList?.contains('tw-m') && root.querySelector('.tw-myfield');   // fork, on a computer: the panel on the right says "Hana is thinking" already,
+        if (f?.offsetWidth) { w.hidden = s < 30; w.style.top = Math.round(f.getBoundingClientRect().top - root.getBoundingClientRect().top - 17) + 'px'; }   // and later it stands between the boards, not over a name
         w.textContent = s < 30 ? `Waiting for ${m.name}…` : `Waiting for ${m.name}… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
           + (s >= 120 && !isRemote ? ' · You can remove an idle player in Play with friends.' : '');
       };
@@ -1049,6 +1057,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
         if (!decide.autoAnswer(m)) {
           ctx.metrics.asked++; awayReport(); clearTheView(m); decide.render(); updateDock(); rowGuide.asked(m); inspect.refreshPin(); captionOnDecision(); sayQuestion(m);
           sfx.decision(m);   // R6 audio: soft cue when the table stops for you
+          if (ctx.decision === m) turnAlert.asked(ctx.state?.activePlayer === ctx.me);   // fork
           if (ctx.decision === m) decide.replayQueued();      // R2-14: a click or Space from the gap before it
         }
         renderMetrics();
@@ -1082,6 +1091,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       case 'chat': if (m.text) { addLog([{ text: `${m.from || 'Friend'}: ${m.text}`, hidden: true }], ctx.state); chat.ready(); chat.show(m); } break;
       case 'chatLog': chat.history(m.chat); break;
       case 'ping': ping.show(m); if (!m.mine) showCard.show(ctx.findCard(m.card), m.by, 'shows you', { force: true }); break;                      // fork: somebody points at a card
+      case 'react': react.show(m); break;                    // fork: a quick word from a player
+      case 'clock': turnClock.take(m); break;                // fork: the host's turn clock
       case 'coinToss': coin.toss(m); break;                  // fork: a card flips a coin
       case 'notice': showNotice(m); break;               // a targeted spell you could not answer (server, Dec 10)
       // R19 rules (#11): a calm note only you get ("Timely Ward is on top of your library: you'll draw it next turn")
@@ -1776,7 +1787,10 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       if (pz && (pz[1] === 'graveyard' || pz[1] === 'exile')) { const b = zoneButton(pz[0], pz[1]); if (b) hints.set(id, b.getBoundingClientRect()); continue; }
       const owner = ctx.controllerOf(id);
       if (owner === ctx.me && (ctx.player(ctx.me)?.hand || []).some(c => c.id === id)) { const b = zoneButton(ctx.me, 'library'); if (b) hints.set(id, b.getBoundingClientRect()); continue; }
-      if (owner && owner !== ctx.me && !e._token) { const a = ctx.playerAnchor(owner); if (a) hints.set(id, a.getBoundingClientRect()); }
+      if (owner && owner !== ctx.me && !e._token) {   // fork: out of the hand they hold (hands.js), when it got smaller
+        const now = ctx.player(owner), was = prev.players.find(p => p.name === owner), held = now && was && now.handSize < was.handSize && ctx.heldAt?.(owner);
+        const a = held ? null : ctx.playerAnchor(owner); if (held || a) hints.set(id, held || a.getBoundingClientRect());
+      }
     }
     return hints;
   }
@@ -2861,8 +2875,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     // panel; "it narrows instead"): your back band sits between them, centred under your creatures (equal margins)
     if (myF && dims.get(myF).W && !root.classList.contains('tw-m-port') && !root.classList.contains('tw-m-land')) {   // R23 table: one line on a phone on its side   // R21 mtable: upright, your life row and the panel are below the board
       const fr = myF.getBoundingClientRect(), me = $('.tw-me'), act = $('.tw-actions');
-      const l = me && me.offsetWidth ? me.getBoundingClientRect().right + 10 - fr.left : 0;
-      const r = act && act.offsetWidth ? fr.right - (act.getBoundingClientRect().left - 10) : 0;
+      const l = me && me.offsetWidth ? homeRect(me).right + 10 - fr.left : 0;
+      const r = act && act.offsetWidth ? fr.right - (homeRect(act).left - 10) : 0;
       // R33 layout: the side boxes grow with a long question (the decision panel); the band's margins only ever widen
       // while the window and board keep their size, so the lands never slide back and forth during a game
       const pb = Math.round(Math.max(0, Math.min(fr.width * 0.3, Math.max(l, r)))), pk = Math.round(fr.width) + 'x' + Math.round(fr.height);
@@ -2870,7 +2884,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       root._padB = Math.max(root._padB, pb);
       dims.get(myF).padB = root._padB;
       const bb = myF.querySelector('.tw-band-back')?.getBoundingClientRect();
-      dims.get(myF).clear = !!(bb && bb.height && me && me.offsetHeight && bb.bottom <= me.getBoundingClientRect().top - 4);
+      dims.get(myF).clear = !!(bb && bb.height && me && me.offsetHeight && bb.bottom <= homeRect(me).top - 4);
     }
     const mid = $('.tw-mid'), field = myF;
     const bottom = $('.tw-bottom');   // R6 QA: the detail panel ends above your hand and the decision dock
@@ -2979,7 +2993,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     // R33 layout: on a desktop the band's own box (fixed zones) decides, not where its cards happen to reach this turn
     if (!root.classList.contains('tw-m')) { const q = back.getBoundingClientRect(); if (q.width) { bl = q.left; br = q.right; } }
     else for (const c of back.querySelectorAll(':scope > .tw-row > .tw-card')) { const q = c.getBoundingClientRect(); if (q.width) { bl = Math.min(bl, q.left); br = Math.max(br, q.right); } }
-    const side = [$('.tw-me'), $('.tw-actions'), $('.tw-playzone:not([hidden])')].filter(e => e && e.offsetHeight).map(e => e.getBoundingClientRect())
+    const side = [$('.tw-me'), $('.tw-actions'), $('.tw-playzone:not([hidden])')].filter(e => e && e.offsetHeight).map(e => homeRect(e))
       .filter(r => r.right > bl - 10 && r.left < br + 10);
     const sideTop = side.length ? Math.min(...side.map(r => r.top)) : Infinity;
     // the top of the arc at rest: the hand's cards sit on its bottom edge, the middle one highest (layoutHand: --fan-y)
@@ -3297,7 +3311,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     touch.refresh();   // R27 touch: a lifted card that left your hand goes back
     const box = $('.tw-me');
     if (!box.firstChild) {
-      box.innerHTML = `<div class="tw-me-main"><div class="tw-me-chip" data-player="${esc(p.name)}">
+      box.innerHTML = `<i class="tw-grip" title="Drag to move this panel. Double-click puts it back"></i><div class="tw-me-main"><div class="tw-me-chip" data-player="${esc(p.name)}">
           <div class="tw-av tw-me-av" data-anchor="${esc(p.name)}"><span>${esc(initials('You'))}</span></div>
           <div class="tw-life tw-life-big" title="Your life"><span class="tw-life-n">${fmtNum(p.life)}</span></div>
           <div class="tw-marks tw-me-marks" hidden></div>
@@ -4234,7 +4248,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     if (logData.entries.length > 900) logData.entries.splice(0, logData.entries.length - 900);
     logDirty = true;
     // 2026-12-18 perf: the lines of one message burst (several addLog calls in one task) are drawn once, before the frame
-    if (!$('.tw-log').hidden && logMode === 'turns' && !logSoon) { logSoon = true; queueMicrotask(() => { logSoon = false; if (!$('.tw-log').hidden) renderLog(); }); }
+    if (!$('.tw-log').hidden && logMode !== 'me' && !logSoon) { logSoon = true; queueMicrotask(() => { logSoon = false; if (!$('.tw-log').hidden) renderLog(); }); }
     if (!logSaveTimer) logSaveTimer = setTimeout(() => { logSaveTimer = 0; try { sessionStorage.setItem(logKey, JSON.stringify(logData)); } catch { /* full */ } }, 800);
   }
   /** R9: a cast line names its targets ("… targeting Grizzly Bears") when the engine's line does not. */
@@ -4330,7 +4344,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   }
   let logMode = 'turns';
   function openLog(mode = logMode) {
-    logMode = mode === 'me' ? 'me' : 'turns';
+    logMode = mode === 'me' || mode === 'life' ? mode : 'turns';
     const l = $('.tw-log');
     l.hidden = false;
     l.dataset.mode = logMode;
@@ -4376,11 +4390,14 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     }
   }
   function renderLog() {
-    if (!logDirty || logMode !== 'turns') return;
+    if (!logDirty || logMode === 'me') return;
     logDirty = false;
     const box = $('.tw-loglines');
-    const details = !!ctx.settings.logPhases;
+    const lifeOnly = logMode === 'life', details = !!ctx.settings.logPhases && !lifeOnly;   // fork: + the Life tab
     const { mark, cardsByName } = nameMarker();
+    const seat = p => { const i = (ctx.state?.players || []).findIndex(x => x.name === p); return p === 'You' || p === ctx.me ? 'me' : i < 0 ? '' : String(i % 4); };
+    const o = { mark, known: n => cardsByName.has(esc(n)) || seenCards.has(n),
+      find: x => (markRe.re && esc(x).match(markRe.re) || []).filter(w => cardsByName.has(w)).map(w => cardsByName.get(w).name), face: p => `<span class="tw-lg-face tw-lgf${seat(p)}" title="${esc(p)}">${p === 'You' || p === ctx.me ? esc(initials(ctx.me)) : faceOf(p)}</span>` };
     // turns in play order, lines chronological inside a turn; consecutive attack lines merge into one sentence
     const turns = [];
     for (const en of logData.entries) {
@@ -4409,14 +4426,17 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       // fork: the turn in short (logstory.js); a tap on its heading shows every line of it, "Show everything" those of all turns
       let more = '', lands = '', lines = g.lines;
       if (!details) {
-        const st = storyOf(g.all, ctx.me), rows = [...st.rows, ...poisonRows(st, ['You', ...(ctx.state?.players || []).map(p => p.name)], ctx.me)], open = logOpen.has(g.t);
+        const st = storyOf(g.all, ctx.me), rows = [...st.rows, ...poisonRows(st, ['You', ...(ctx.state?.players || []).map(p => p.name)], ctx.me)], open = logOpen.has(g.t) && !lifeOnly;
         if (!open && !g.t && !rows.length) continue;   // nothing but kept hands
+        if (lifeOnly) { const only = rows.filter(r => r.v?.type === 'life' || r.k === 'damage'); if (!only.length) continue; rows.splice(0, rows.length, ...only); st.lands.length = 0; }
         lands = !open && st.lands.length ? ` <span class="tw-logland">${mark(esc(st.lands.join(', ')))}</span>` : !open && !rows.length && g !== turns.at(-1) ? ' <span class="tw-logland">no plays</span>' : '';
         more = `<button class="tw-logmore" data-turn="${g.t}" aria-expanded="${open}" aria-label="${open ? 'Show less of' : 'Show all of'} turn ${g.t}">${open ? 'Less' : 'All'}</button>`;
-        if (!open) lines = rows;
+        if (!open) { lines = rows; lands = sumHtml(st, o) + lands; }
+        if (lifeOnly) more = '';
       }
       const rows = [['tw-logturn' + (g.a === ctx.me ? ' tw-logturn-me' : ''), `<span class="tw-logwho">${g.t ? `Turn ${g.t}${who ? ` — ${mark(esc(who))}` : ''}` : 'Before the game'}${lands}</span>${more}`]];
       for (const l of lines) {
+        if (lines !== g.lines) { rows.push([`tw-logline tw-lg tw-lk-${l.k}${l.v ? ` tw-lg-${l.v.type.replace(/\W+/g, '')}` : ''}${l.me ? ' tw-logme' : ''}`, rowHtml(l, o)]); continue; }   // fork
         let text = l.t;
         if (l.k === 'attack' && l.cards) {
           const you = l.who === 'You' || l.who === ctx.me;
@@ -4454,7 +4474,12 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     logBlocks = blocks;
     // card names: the newest card json on every name (as when all was drawn again); listeners on the new lines only
     for (const sp of box.querySelectorAll('.tw-logcard')) sp._card = cardsByName.get(sp.dataset.name) || seenCards.get(sp.textContent) || { name: sp.textContent };
-    for (const b of fresh) for (const n of b.nodes) for (const sp of n.querySelectorAll('.tw-logcard')) ctx.bindInspect(sp);
+    for (const b of fresh) for (const n of b.nodes) for (const sp of n.querySelectorAll('.tw-logcard')) {
+      ctx.bindInspect(sp);
+      if (!sp.classList.contains('tw-lg-card') || !sp._card) continue;   // fork: the small card's picture
+      const put = u => { if (u && !sp.querySelector('img')) sp.prepend(Object.assign(new Image(), { src: u, alt: '', loading: 'lazy' })); }, c = sp._card, u = cachedUrl(c);
+      sp.setAttribute('aria-label', c.name); if (u) put(u); else { sp.dataset.word = c.name; imageUrl(c).then(put, () => {}); }
+    }
   }
   const logOpen = new Set();   // fork: the turns whose every line shows
   let logBlocks = [];   // what renderLog drew, oldest turn first: {sig, nodes}
@@ -4585,7 +4610,11 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       ${chk('explain', 'Explain what the words on a card do', 'In the box beside the card you point at: "populate", "ward", "Treasure"… Off: only the card\'s own text (right-click a card to see them anyway)', 'root')}
       <label class="tw-field-l">Show what the others' cards do <select class="tw-showsel">${SHOWS.map(([v, l]) => `<option value="${v}" ${(ctx.settings.showPlays || 'all') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <p class="tw-dim">When somebody plays a card, it shows for a few seconds with its text in plain steps. It never stops the game.</p>
+      ${root.classList.contains('tw-m') ? '' : '<p class="tw-dim">Windows can be moved: drag the log, the settings, a question or the stack by its title, your panel and the action panel by the dots at the top. Double-click there puts one back. <button class="tw-btn tw-winreset">Put all windows back</button></p>'}
+      ${root.classList.contains('tw-m') ? '' : `<label class="tw-field-l">When the table waits for you and you're in another window <select class="tw-alertsel">${ALERTS.map(([v, l]) => `<option value="${v}" ${(ctx.settings.turnAlert || 'on') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
       <h4>Opponents</h4>
+      ${chk('reactions', "Show friends' reactions", 'The speech bubbles at their portraits. Yours: press your own portrait. One player only: "Mute" in that window', 'root')}
+      ${root.classList.contains('tw-touch') ? '' : chk('hands', 'Show the cards opponents hold', 'A fan of card backs at the edge of their board, one for each card. Off: only the number', 'root')}
       <label class="tw-field-l">Opponents view <select class="tw-oppview">${[['', 'Automatic (Focus for 3+, Split for 2)'], ['focus', 'Focus: one board large, tabs for the rest'], ['split', 'Split: two boards side by side'], ['all', 'All: every board at once']].map(([v, l]) => `<option value="${v}" ${(savedView() || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <p class="tw-dim">Focus follows the game: the active player on their turn, whoever attacks or targets you, whoever you attack. Click a tab to pin a board; click it again or Auto to follow the game.</p>
       <h4>Keys</h4>
@@ -4600,11 +4629,13 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       const keys = panel.querySelector('.tw-keys'); if (keys) { keys.previousElementSibling?.matches('h4') && keys.previousElementSibling.remove(); keys.remove(); }
     }
     panel.querySelector('.tw-x').onclick = () => { panel.hidden = true; };
-    panel.querySelectorAll('input[data-key]').forEach(i => i.onchange = () => { (i.dataset.obj === 'stops' ? s : ctx.settings)[i.dataset.key] = i.checked; ctx.saveSettings(); if (i.dataset.key === 'midCaptions') midCapOn(); if (i.dataset.key === 'landsApart' || i.dataset.key === 'midCaptions') { render(); decide.render(); } });
+    panel.querySelectorAll('input[data-key]').forEach(i => i.onchange = () => { (i.dataset.obj === 'stops' ? s : ctx.settings)[i.dataset.key] = i.checked; ctx.saveSettings(); if (i.dataset.key === 'midCaptions') midCapOn(); if (i.dataset.key === 'hands') looks.draw(); if (i.dataset.key === 'landsApart' || i.dataset.key === 'midCaptions') { render(); decide.render(); } });
     panel.querySelectorAll('input[data-step]').forEach(i => i.onchange = () => toggleStop(i.dataset.which, i.dataset.step));
     panel.querySelector('.tw-pace').onchange = e => { s.oppPace = e.target.value; ctx.saveSettings(); pace.draw(); };   // R8: sent in smartStops; R19 pause: the top bar's speed follows
     panel.querySelector('.tw-looks').onclick = () => { panel.hidden = true; import('../common/looksui.js').then(m => m.openLooks()).catch(() => toast('Could not open it.', 'bad')); };   // fork
     { const pb = panel.querySelector('.tw-pingbtn'); if (pb) pb.onchange = e => { ctx.settings.pingButton = e.target.value; ctx.saveSettings(); }; }
+    { const b = panel.querySelector('.tw-winreset'); if (b) b.onclick = resetWindows; }   // fork
+    { const a = panel.querySelector('.tw-alertsel'); if (a) a.onchange = e => { ctx.settings.turnAlert = e.target.value; ctx.saveSettings(); }; }   // fork
     panel.querySelector('.tw-showsel').onchange = e => { ctx.settings.showPlays = e.target.value; ctx.saveSettings(); if (e.target.value === 'off') showCard.hide(); };   // fork
     panel.querySelector('.tw-hurtsel').onchange = e => { ctx.settings.hurt = e.target.value; ctx.saveSettings(); };   // fork
     panel.querySelector('.tw-instant').onchange = e => { anim.setSpeed(e.target.checked ? 0 : pace.animSpeed()); };   // R19 finish (#1)
@@ -4636,6 +4667,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     midCap.clear();   // fb-0177
     ctx.neverPay?.clear();   // R15 table-polish: "don't pay for <card>" rules end with the game
     ctx.holdUp.clear();   // R26 mana: so do "keep mana open" pins
+    react.close(); turnClock.draw(); turnAlert.stop();   // fork
     sfx.gameOver(m);   // R6 audio: victory / defeat stinger
     if (m.state) { ctx.prevState = ctx.state; ctx.state = m.state; ctx.me = m.state.you || ctx.me; render(); }
     ctx.decision = null; decide.render(); dialogs.close(); arrows.stopAim();
@@ -4786,6 +4818,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     if (key === 'hurt') ctx.settings.hurt = value;
     if (key === 'animSpeed') { anim.setSpeed(value); pace.draw(); }
   }, { signal });
+  requestAnimationFrame(() => placeWindows(root, signal));   // fork
   const showCard = createShowCard({ root, inspect, imageUrl, cachedUrl, typeLine: c => cards.typeLine(c), signal, instant: () => anim.instant(),   // fork
     mode: () => ctx.settings.showPlays || 'all', busy: () => ctx.arrows.aiming || ctx.decision?.kind === 'target' || inspect.pinned || inspect.viewing });
   // "Show everyone" in a card's details: friends at the table, and a card they can see too
@@ -4797,6 +4830,12 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     boards: () => [...root.querySelectorAll(root.classList.contains('tw-m') ? '.tw-field' : '.tw-opp, .tw-myfield')].filter(e => e.offsetWidth) });
   const chat = createChat({ root, button: $('.tw-b-chat'), send, online: () => online(), tell: toast, signal, me: () => ctx.me, still: () => reducedMotion(), sound: () => playPing('peek', { gain: 2, pitch: 3 }) });   // fork
   ctx.friendsHere = () => chat.ready();
+  const react = createReact({ root, signal, send, online: () => online(), tell: toast, still: () => reducedMotion(),   // fork
+    anchor: name => ctx.playerAnchor(name ?? ctx.me), enabled: () => !$('.tw-b-ping').hidden && !gameOver,
+    picking: () => ctx.decision?.kind === 'target' && (ctx.decision.options || []).some(x => x.player === ctx.me),
+    on: () => ctx.settings.reactions !== false, sound: () => playPing('peek', { gain: 2, pitch: 5 }) });
+  const turnClock = createTurnClock({ root, signal, anchor: name => ctx.playerAnchor(name), me: () => ctx.me, over: () => gameOver });   // fork
+  const turnAlert = createTurnAlert({ signal, mode: () => ctx.settings.turnAlert || 'on' });   // fork
   if (isRemote) ctx.friendsHere();
   if (isRemote) $('.tw-b-ping').hidden = false;   // the host's button appears once a friend is at the table (waitingFor)
   $('.tw-b-concede').disabled = true;

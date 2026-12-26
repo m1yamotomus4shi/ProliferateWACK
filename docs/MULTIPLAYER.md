@@ -473,9 +473,17 @@ replaces it, and a game played to its end removes it. Stopping a game or closing
 - **Playlists** (0.7.0). `addAll` `{songs:[{id,title}]}` adds up to 100 at once (a friend: 100 waiting songs; the queue: 200), `clear`
   empties the queue (a friend: only their own songs). YouTube refuses most songs on a page whose address is a number such as
   `127.0.0.1`, so the player sits in `player.html`, loaded from `http://localhost` (the same server) in a frame.
+- **Shuffle** (0.7.1). `shuffle` `{on}` (the host, or everybody while "open" is on) mixes the waiting songs; songs added while it is on
+  land anywhere among them. The queue in `music` is always the real order. Off sorts by `n`, the order they were added in.
 - **Music together** (`Music.java`, `common/musicbox.js`). The host's app keeps the queue and the position; each page plays
   the video in YouTube's own player and corrects itself when it is more than 1.2 s off. Nothing contacts YouTube before
   "Listen along" or adding a song. Friends may skip or remove their own songs; the host may allow them everything.
+- **Reactions** (0.7.1). `{"type":"react","r":"nice"}` on a table's connection; the game server knows eight words
+  (`WebSocketServer.REACTIONS`, `table/react.js`), takes one in 1.5 s from each seat and tells every seat `{"type":"react","r","by","mine"}`.
+- **Turn clock** (0.7.1). `POST /api/online/clock {"clock":minutes}` (0 = off), also during a game. While it is on every seat gets
+  `{"type":"clock","seat","name","on","ms","limit"}` when the game starts or stops waiting for somebody; `ms` starts at 0 with each turn.
+- **Result for the friends' own lists** (0.7.1). When a game ends the lobby sends `{"type":"result","you":<seat>,"result":{...}}`; the
+  friend's app files it with `POST /api/records/friend` (`gameId` keeps it from counting twice). `GET /api/records/friends` is the tally.
 - **Sleeves, playmats, foils** (`Looks.java`, `common/looks.js`). Small JPEGs sent in parts over the lobby connection,
   checked by the host (type, size) and passed on. Kept in memory until the room closes. Settings > Cards and table.
 - **Connection settings > TURN.** For networks where no direct connection works. Only the host enters an address, a user

@@ -89,7 +89,7 @@ export async function render(view, params) {
     const st = document.createElement('style');
     st.id = LAB_CSS_ID;
     st.textContent = LAB_CSS;
-    document.head.appendChild(st);
+    document.head.insertBefore(st, document.getElementById('look'));
   }
   view.innerHTML = `
     <div class="page-head lab-head">

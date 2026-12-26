@@ -10,7 +10,7 @@
 // Nothing for untaps, opponents' taps or draws, or AI priority passes. Opponents' turns have a small budget.
 // Everything is diff-based, so a reload or rejoin never replays history (and the first seconds are silent).
 
-import { play, scene, setTension, getAudio, hush } from '../common/audio.js';
+import { play, getAudio, hush } from '../common/audio.js';
 import { mountAudioControls } from '../common/audioui.js';
 import { isLand, isType, iWon } from './util.js';
 import { entranceMode } from './commander-fx.js';   // R19 commander
@@ -23,7 +23,6 @@ const AI_TURN_HARD = 8;              // hard cap per opponent turn, everything i
 const HIT_GAP = 700, LIFE_GAP = 700; // R9: one hit / one life cue per combat step or drain, not one per creature
 
 export function createSfx(ctx, signal) {
-  scene('match');
   hush(2500);                          // opening / rejoining: the first states replay a board, not news
   let heartTimer = 0, lastUser = 0, settingsCleanup = null, aiTurnKey = '', aiSpent = 0, aiCasts = 0, aiTotal = 0, lastTurnStart = 0, quietDrawTurn = -1;
   let lastHit = 0, lastLife = 0;
@@ -32,8 +31,6 @@ export function createSfx(ctx, signal) {
   signal.addEventListener('abort', () => {
     clearInterval(heartTimer); heartTimer = 0;
     if (settingsCleanup) settingsCleanup();
-    setTension(false);
-    scene('menu');
   });
   for (const ev of ['pointerdown', 'keydown']) ctx.root.addEventListener(ev, () => { lastUser = Date.now(); }, { capture: true, signal });
   // a target picked (card or player marked as choosable by the decider): a soft lock-on
@@ -76,7 +73,7 @@ export function createSfx(ctx, signal) {
       ['Artifact', 'enter_artifact']]) if (isType(c, t)) return s;
     return 'enter_artifact';
   }
-  // R8: tonal sounds are tuned to the music's key (D Dorian) - keep their random pitch spread small (cents; default 30)
+  // R8: tonal sounds are tuned to one key (D Dorian): keep their random pitch spread small (cents; default 30)
   // pitch spread in cents (default ±30): tonal recordings are tuned to D Dorian (R11), so keep them nearly in key
   const TONAL = { turn_start: 0, turn_end: 0, victory: 0, defeat: 0, life_gain: 0, life_loss: 5, enter_planeswalker: 5,
     ability: 5, token: 5, counter_add: 5, counter_remove: 5, warn: 0, priority: 5, target_lock: 5,
@@ -218,13 +215,13 @@ export function createSfx(ctx, signal) {
     const s = ctx.state, me = ctx.me;
     switch (u.event) {
       case 'TurnBegan':
-        if (s.activePlayer === me) want('turn_start', 7, { duck: 2 }, true);
+        if (s.activePlayer === me) want('turn_start', 7, {}, true);
         break;
       case 'AttackersDeclared': {
         const at = u.attacks || [];
         if (!at.length) break;
         const onMe = at.some(a => a.defender === me);
-        if (onMe) want('attack', 9, { duck: 3 }, true);
+        if (onMe) want('attack', 9, {}, true);
         else if (ctx.controllerOf?.(at[0].attacker) === me) want('attack', 5, { gain: -3 });
         break;
       }
@@ -273,7 +270,6 @@ export function createSfx(ctx, signal) {
 
   function lowLife(p) {
     const low = !!p && !p.eliminated && p.life > 0 && p.life <= 5;
-    setTension(low);
     const on = low && getAudio().heartbeat;
     if (on && !heartTimer) heartTimer = setInterval(() => { if (getAudio().heartbeat) play('heartbeat', { pitch: 10 }); }, 1700);
     if (!on && heartTimer) { clearInterval(heartTimer); heartTimer = 0; }
@@ -287,13 +283,12 @@ export function createSfx(ctx, signal) {
     if (capped()) return;
     play('priority');
   }
-  function notice() { if (!capped()) play('warn', { duck: 2 }); }
+  function notice() { if (!capped()) play('warn'); }
   function gameOver(m) {
-    setTension(false);
     if (heartTimer) { clearInterval(heartTimer); heartTimer = 0; }
     if (m?.draw) play('turn_end', { pitch: 0 });
-    else if (iWon(m, ctx.me)) play('victory', { duck: 6, pitch: 0 });
-    else play('defeat', { duck: 6, pitch: 0 });
+    else if (iWon(m, ctx.me)) play('victory', { pitch: 0 });
+    else play('defeat', { pitch: 0 });
   }
   /** The table's settings drawer: a "Sound" section above "Keys". */
   function settings(panel) {
@@ -313,7 +308,7 @@ export function createSfx(ctx, signal) {
     if (now() - hitAt < 420 && power < hitPower + .25) return;   // the same blow, a little more
     hitAt = now(); hitPower = power;
     const heavy = power >= .5;
-    play(power < .16 ? 'hit_light' : heavy ? 'hit_heavy' : 'hit_medium', { prio: 8, gain: heavy ? 1 : 0, rate: heavy ? 1.02 - .22 * power : 1, duck: heavy ? 4 : 0 });
+    play(power < .16 ? 'hit_light' : heavy ? 'hit_heavy' : 'hit_medium', { prio: 8, gain: heavy ? 1 : 0, rate: heavy ? 1.02 - .22 * power : 1 });
   }
 
   return { state, decision, notice, gameOver, settings, hit };

@@ -48,7 +48,7 @@ export function createTouch(ctx, { root, signal }) {
   if (!document.querySelector('link[data-tw-touch]')) {   // its own sheet, once per document (like holdup.css)
     const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: CSS_HREF });
     l.setAttribute('data-tw-touch', '');
-    document.head.append(l);
+    document.head.insertBefore(l, document.getElementById('look'));
   }
   const sheet = el('div', 'tw-lift');
   sheet.hidden = true;

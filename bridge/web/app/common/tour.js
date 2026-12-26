@@ -470,7 +470,7 @@ export function initTour() {
     l.id = 'tour-css';
     l.rel = 'stylesheet';
     l.href = new URL('./tour.css', import.meta.url).href;
-    document.head.append(l);
+    document.head.insertBefore(l, document.getElementById('look'));
   }
   // any element with data-tour-replay (Settings, About & Help) starts the tour
   document.addEventListener('click', e => {

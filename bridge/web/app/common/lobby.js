@@ -96,6 +96,7 @@ export function connectLobby(url, { room, name, key = '', app = '', ...on }) {
         case 'deckError': deck = null; call('onDeckError', m.text || m.error || 'The host refused that deck.'); break;
         case 'chat': call('onChat', m); break;
         case 'music': call('onMusic', m); break;
+        case 'result': call('onResult', m); break;   // fork: the game that just ended, for this player's own list
         case 'look': takeLook(m); break;   // fork: how another player's cards look
         case 'musicError': call('onMusicError', m.text || ''); break;
         case 'notice': call('onNotice', m.text || ''); break;

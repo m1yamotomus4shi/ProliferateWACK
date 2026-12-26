@@ -300,6 +300,8 @@ final class OnlineHost {
         boolean houseRules = false;
         /** fork: the bracket the host picked for the table (2-5, 0 = any). Decks above it are marked, not refused: it is an estimate. */
         int bracket;
+        JsonObject hostSpec;   // 0.7.1: {"file"} or {"precon"} of the host's deck, null = pasted or random
+        int clock;   // 0.7.1: the turn clock in minutes, 0 = off (WebSocketServer.setClock)
         JsonObject hostBracket;
         String hostName = "Host", hostDeckName, hostCommander, relayUrl, hostBannedNote;
         Deck hostDeck;
@@ -394,6 +396,7 @@ final class OnlineHost {
             case "/api/online/saved": return post ? forgetSaved() : savedInfo();   // fork: continue a game (SavedRoom.java)
             case "/api/online/resume": return post ? resume(body(ex)) : null;
             case "/api/online/deck": return post ? hostDeck(body(ex)) : null;   // 0.7.0: the host's deck, while the room is open
+            case "/api/online/clock": return post ? hostClock(body(ex)) : null;   // 0.7.1: the turn clock
             case "/api/online/bracket": return post ? hostBracket(body(ex)) : null;   // fork: the table's bracket
             case "/api/online/music": return post ? hostMusic(body(ex)) : musicView(null);   // fork: music together (Music.java)
             case "/api/online/looks": return post ? hostLook(body(ex)) : hostLooks();   // fork: sleeves, playmats, foils (Looks.java)
@@ -539,10 +542,12 @@ final class OnlineHost {
         r.strongAi = bool(req, "strongAi", false);
         r.hostName = name;
         r.hostDeck = hostDeck;
+        r.hostSpec = savedDeck(req.get("deck"));
         r.hostDeckName = hostDeck.getName();
         r.hostCommander = commanderNames(hostDeck);
         r.hostBracket = commander ? app.value.briefOf(hostDeck) : null;
         r.plan = plan;
+        if (req.has("clock")) r.clock = clockMinutes(req);
         setBracket(r, !commander ? 0 : req.has("bracket") ? tableBracket(req) : r.bracket);
         // friends beyond the new number of friend seats lose their place (latest first)
         List<Guest> gs = new ArrayList<>(r.guests.values());
@@ -878,6 +883,7 @@ final class OnlineHost {
         List<String> banned = HouseRules.banned(r.commander ? "commander" : "constructed", d);
         if (!banned.isEmpty() && !r.houseRules) return error(HouseRules.refusal("Your deck", banned));
         boolean same = d.getName().equals(r.hostDeckName) && SavedRoom.deck(d).equals(SavedRoom.deck(r.hostDeck));
+        r.hostSpec = savedDeck(req.get("deck"));
         if (!same) {
             r.hostDeck = d;
             r.hostDeckName = d.getName();
@@ -889,6 +895,26 @@ final class OnlineHost {
         JsonObject o = hostView();
         if (!same) o.addProperty("changed", d.getName());
         return o;
+    }
+
+    private static JsonObject savedDeck(JsonElement spec) {
+        if (!(spec instanceof JsonObject d)) return null;
+        for (String k : new String[] {"file", "precon"}) if (!str(d, k).isEmpty()) { JsonObject o = new JsonObject(); o.addProperty(k, str(d, k)); return o; }
+        return null;
+    }
+
+    private static int clockMinutes(JsonObject req) {
+        try { return Math.max(0, Math.min(15, req.get("clock").getAsInt())); } catch (RuntimeException e) { return 0; }
+    }
+
+    /** 0.7.1: POST /api/online/clock {"clock":2}: minutes, 0 = off. Also while a game runs. */
+    synchronized JsonObject hostClock(JsonObject req) {
+        Room r = room;
+        if (r == null) return error("You are not hosting a room.");
+        r.clock = clockMinutes(req);
+        if (r.started) app.turnClock(r.clock);
+        broadcastLobby();
+        return hostView();
     }
 
     synchronized JsonObject hostBracket(JsonObject req) {
@@ -1000,7 +1026,12 @@ final class OnlineHost {
             synchronized (this) {
                 if (room != r || r.games != n || r.resume != null) return;
                 r.started = false;
+                JsonObject result = forHistory(app.friendsResult(), r.commander);
                 for (Guest g : new ArrayList<>(r.guests.values())) {
+                    if (result != null && g.inGame && g.seat > 0 && g.lobby != null) {
+                        result.addProperty("you", g.seat);
+                        g.lobby.sendJson(result);
+                    }
                     g.inGame = g.ready = false;
                     g.seat = 0;
                     g.decisionSince = 0;
@@ -1011,7 +1042,21 @@ final class OnlineHost {
         };
     }
 
+    /** 0.7.1: the game that just ended, for each friend's own list of games: {"type":"result","you":<seat>,"result":{...}}. */
+    private static JsonObject forHistory(JsonObject result, boolean commander) {
+        if (result == null || !result.has("table")) return null;
+        JsonObject r = new JsonObject();
+        for (String k : ValuePack.HISTORY) if (result.has(k)) r.add(k, result.get(k));
+        JsonObject o = new JsonObject();
+        o.addProperty("type", "result");
+        if (!r.has("format")) r.addProperty("format", commander ? "commander" : "constructed");
+        o.add("result", r);
+        return o;
+    }
+
     private JsonObject running(Room r, JsonObject out, String what) {
+        app.turnClock(r.clock);
+        app.hostPlays(r.hostSpec);
         System.err.println("Online: room " + r.code + " " + what);
         broadcastLobby();
         JsonObject view = hostView();
@@ -1038,6 +1083,8 @@ final class OnlineHost {
         o.addProperty("strongAi", r.strongAi);
         o.addProperty("houseRules", r.houseRules);
         o.addProperty("bracket", r.bracket);
+        o.addProperty("clock", r.clock);
+        if (r.hostSpec != null) o.add("hostSpec", r.hostSpec);
         JsonArray seats = new JsonArray();
         for (int i = 0; i < names.size(); i++) {
             JsonObject s = new JsonObject();
@@ -1113,6 +1160,8 @@ final class OnlineHost {
             r.strongAi = bool(s, "strongAi", false);
             r.houseRules = bool(s, "houseRules", false);
             r.bracket = s.get("bracket").getAsInt();
+            r.clock = clockMinutes(s);
+            r.hostSpec = savedDeck(s.get("hostSpec"));
             JsonArray seats = s.getAsJsonArray("seats");
             for (int i = 0; i < seats.size(); i++) {
                 JsonObject seat = seats.get(i).getAsJsonObject();
@@ -1209,6 +1258,7 @@ final class OnlineHost {
         o.addProperty("format", r.commander ? "commander" : "constructed");
         o.addProperty("strict", r.strict);
         o.addProperty("houseRules", r.houseRules);   // 2026-12-17
+        o.addProperty("clock", r.clock);
         o.addProperty("bracket", r.bracket);   // fork
         if (r.resume != null) o.add("resume", resumeJson(r.resume));   // fork
         o.addProperty("started", r.started && anyInGame(r));
@@ -1324,6 +1374,7 @@ final class OnlineHost {
         o.addProperty("format", r.commander ? "commander" : "constructed");
         o.addProperty("strict", r.strict);
         o.addProperty("houseRules", r.houseRules);   // 2026-12-17: every friend sees it before they ready up
+        o.addProperty("clock", r.clock);             // 0.7.1
         o.addProperty("bracket", r.bracket);         // fork: the table's bracket (0 = any)
         if (r.resume != null) o.addProperty("resumeTurn", r.resume.getAsJsonObject("game").get("turn").getAsInt());   // fork
         o.addProperty("host", r.hostName);
@@ -1669,6 +1720,13 @@ final class OnlineHost {
                     JsonObject j = new JsonObject();
                     j.addProperty("type", "join");
                     j.addProperty("token", guest.token);
+                    up.send(j.toString());
+                }
+                case "react" -> {   // 0.7.1: the game server knows the words and the pace
+                    if (!(msg.get("r") instanceof com.google.gson.JsonPrimitive w) || w.getAsString().length() > 12) return;
+                    JsonObject j = new JsonObject();
+                    j.addProperty("type", "react");
+                    j.addProperty("r", w.getAsString());
                     up.send(j.toString());
                 }
                 case "lookup" -> { if (lookups.take()) up.send(msg.toString()); }
@@ -2114,7 +2172,7 @@ final class OnlineHost {
         }
         String type = AppServer.type(f.getFileName().toString());
         boolean audio = type.startsWith("audio/");
-        respond(ctx, HttpResponseStatus.OK, type, Files.readAllBytes(f), audio);
+        respond(ctx, HttpResponseStatus.OK, type, Files.readAllBytes(f), audio || rel.startsWith("assets/look/"));
     }
 
     private static void respond(ChannelHandlerContext ctx, HttpResponseStatus status, String type, byte[] body, boolean cache) {

@@ -14,7 +14,7 @@ final class StandInTests {
     static void check(boolean ok, String what) { LiveTests.check(ok, what); }
 
     /** One page at the table: answers like RandomPolicy until a message matches. */
-    private static final class Page {
+    static final class Page {
         final OnlineTests.Ws ws;
         final RandomPolicy policy;
         JsonObject state, open;
@@ -47,7 +47,7 @@ final class StandInTests {
         }
     }
 
-    private static JsonObject until(Page p, int ms, String what, Predicate<JsonObject> ok, Page... others) throws Exception {
+    static JsonObject until(Page p, int ms, String what, Predicate<JsonObject> ok, Page... others) throws Exception {
         for (long end = System.currentTimeMillis() + ms; System.currentTimeMillis() < end; ) {
             JsonObject m = p.read(20, false);
             if (m != null && ok.test(m)) return m;
@@ -57,11 +57,13 @@ final class StandInTests {
         throw new AssertionError(what);
     }
 
-    private static boolean is(JsonObject m, String type) { return type.equals(ScriptPolicy.str(m, "type")); }
+    static boolean is(JsonObject m, String type) { return type.equals(ScriptPolicy.str(m, "type")); }
 
-    private interface Body { void run(OnlineHost on, Page host, Page friend, java.util.concurrent.Callable<Page> again) throws Exception; }
+    interface Body { void run(OnlineHost on, Page host, Page friend, java.util.concurrent.Callable<Page> again) throws Exception; }
 
-    private static void table(boolean aiToo, Body body) throws Exception {
+    static OnlineTests.Ws lobby;   // the friend's, of the table that is open
+
+    static void table(boolean aiToo, Body body) throws Exception {
         var decks = Files.createTempDirectory("proliferate-standin-test");
         int lan = OnlineTests.freePort();
         AppServer app = new AppServer(decks.toFile(), LiveTests.bridge.resolve("web"), OnlineTests.freePort());
@@ -73,7 +75,7 @@ final class StandInTests {
             JsonObject h = on.host(OnlineTests.obj("{'name':'Hana','format':'commander','deck':{'precon':'Mutant Menace'},'seats':[{'kind':'friend'}"
                     + (aiToo ? ",{'kind':'ai','name':'Ashling','deck':{'precon':'Animated Army'}}" : "") + "],'lan':true,'online':false}"));
             String url = "ws://127.0.0.1:" + lan + "/r/" + h.get("code").getAsString(), origin = "http://127.0.0.1:7778";
-            OnlineTests.Ws lobby = OnlineTests.Ws.open(url, "Origin", origin);
+            OnlineTests.Ws lobby = StandInTests.lobby = OnlineTests.Ws.open(url, "Origin", origin);
             all.add(lobby);
             lobby.send(OnlineTests.obj("{'type':'hello','room':'" + h.get("code").getAsString() + "','name':'Gus','v':1}"));
             lobby.send(OnlineTests.obj("{'type':'deck','precon':'Animated Army'}"));
@@ -170,6 +172,7 @@ final class StandInTests {
             slow = OnlineTests.Ws.open("ws://127.0.0.1:" + lan + "/r/" + code, "Origin", "http://127.0.0.1:7778");
             quick.send(OnlineTests.obj("{'type':'hello','room':'" + code + "','name':'Quick','v':1}"));
             slow.send(OnlineTests.obj("{'type':'hello','room':'" + code + "','name':'Slow','v':1}"));
+            OnlineTests.waitFor(() -> OnlineTests.hostSeat(on, "Quick") != null && OnlineTests.hostSeat(on, "Slow") != null, 5000, "both have a seat");
             check(!OnlineTests.hostSeat(on, "Quick").has("ms"), "nothing is claimed before it is measured");
             JsonObject a = quick.nextOfType("rtt", 6000);
             quick.send(OnlineTests.obj("{'type':'rtt','n':" + (a.get("n").getAsLong() + 5) + "}"));   // an answer to a question nobody asked

@@ -20,7 +20,7 @@ html.phone.portrait .nav {
   position: fixed; z-index: 55; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar-h) + var(--safe-b));
   flex-direction: row; align-items: stretch; gap: 2px; padding: 5px 6px calc(5px + var(--safe-b));
   border-right: 0; border-top: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(14, 20, 38, 0.97), rgba(8, 11, 22, 0.99));
+  background: linear-gradient(180deg, rgba(var(--n4, 14, 20, 38), 0.97), rgba(var(--n2, 8, 11, 22), 0.99));
 }
 html.phone.portrait .nav .brand, html.phone.portrait .nav .nav-group, html.phone.portrait .nav .nav-sep, html.phone.portrait .nav .nav-foot,
 html.phone.portrait .nav a.nav-item[data-route="settings"], html.phone.portrait .nav a.nav-item[data-route="support"],
@@ -73,11 +73,11 @@ html.phone.landscape .nav .nav-sep { margin: 4px 8px; flex: none; }
 
 /* ---------------------------------------------------------------- the "More" sheet (common/mobile.js) */
 html.phone.portrait .more-sheet { display: block; position: fixed; inset: 0; z-index: 54; pointer-events: none; }
-html.phone.portrait .more-sheet .more-scrim { position: absolute; inset: 0; background: rgba(3, 5, 12, 0.6); opacity: 0; transition: opacity var(--med) var(--ease-out); }
+html.phone.portrait .more-sheet .more-scrim { position: absolute; inset: 0; background: rgba(var(--n1, 3, 5, 12), 0.6); opacity: 0; transition: opacity var(--med) var(--ease-out); }
 html.phone.portrait .more-sheet .more-panel {
   position: absolute; left: 0; right: 0; bottom: calc(var(--tabbar-h) + var(--safe-b)); padding: 8px 12px 14px;
   border-radius: 18px 18px 0 0; border: 1px solid var(--line-strong); border-bottom: 0;
-  background: linear-gradient(180deg, #172039, #0f1528); box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .9);
+  background: linear-gradient(180deg, rgb(var(--n5, 23, 32, 57)), rgb(var(--n4, 15, 21, 40))); box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .9);
   transform: translateY(calc(100% + var(--tabbar-h))); transition: transform var(--med) var(--ease-out);
 }
 html.phone.portrait .more-sheet.open { pointer-events: auto; }
@@ -190,7 +190,7 @@ html.touch .dmenu kbd { display: none; }
 html.phone .dmenu {
   position: fixed; left: 0 !important; right: 0 !important; top: auto; bottom: 0; z-index: 70; min-width: 0;
   padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0;
-  box-shadow: 0 0 0 100vmax rgba(3, 5, 12, .6), 0 -20px 60px -20px rgba(0, 0, 0, .9);
+  box-shadow: 0 0 0 100vmax rgba(var(--n1, 3, 5, 12), 0.6), 0 -20px 60px -20px rgba(0, 0, 0, .9);
   animation: sheet-up var(--med) var(--ease-out);
 }
 html.phone .dmenu::before { content: attr(aria-label); display: block; padding: 4px 12px 10px; font-size: 13px; color: var(--ink-dim); }
@@ -215,7 +215,7 @@ html.phone dialog.modal textarea { min-height: calc(34vh / var(--a11y-zoom, 1));
 /* ================================================================ touch card preview (common/mobile.js) */
 html.touch .touch-preview {
   display: grid; place-items: center; align-content: center; gap: 12px; position: fixed; inset: 0; z-index: 1100;
-  background: rgba(3, 5, 12, .72); opacity: 0; transition: opacity var(--fast) var(--ease-out);
+  background: rgba(var(--n1, 3, 5, 12), 0.72); opacity: 0; transition: opacity var(--fast) var(--ease-out);
 }
 html.touch .touch-preview.on { opacity: 1; }
 html.touch .touch-preview .card-img { width: min(300px, 78vw, 62dvh); --w: min(300px, 78vw, 62dvh); box-shadow: 0 30px 70px -14px rgba(0, 0, 0, .9); }
@@ -290,7 +290,7 @@ html.phone.portrait .app { grid-template-rows: auto minmax(0, 1fr); }
 html.phone.portrait .m-appbar {
   display: flex; align-items: center; gap: 2px; position: relative; z-index: 50; min-width: 0;
   height: calc(var(--appbar-h) + var(--safe-t)); padding: var(--safe-t) calc(6px + var(--safe-r)) 0 calc(6px + var(--safe-l));
-  background: linear-gradient(180deg, rgba(15, 21, 40, 0.98), rgba(10, 14, 28, 0.98));
+  background: linear-gradient(180deg, rgba(var(--n4, 15, 21, 40), 0.98), rgba(var(--n3, 10, 14, 28), 0.98));
   border-bottom: 1px solid var(--line); box-shadow: 0 6px 18px -12px rgba(0, 0, 0, .9);
 }
 .m-appbar .m-back {
@@ -344,7 +344,7 @@ html.phone dialog.modal > form { position: relative; display: flex; flex-directi
 html.phone dialog.modal .m-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 16px 8px; }
 html.phone dialog.modal .m-body h2 { font-size: 20px; line-height: 1.25; padding-right: 48px; margin-bottom: 12px; }
 html.phone dialog.modal .m-body p { font-size: 15px; }
-html.phone dialog.modal .m-foot { flex: none; border-top: 1px solid var(--line); background: rgba(10, 14, 28, .6); }
+html.phone dialog.modal .m-foot { flex: none; border-top: 1px solid var(--line); background: rgba(var(--n3, 10, 14, 28), 0.6); }
 html.phone dialog.modal .m-foot .btn { min-height: 48px; flex: 1 1 0; }
 html.phone dialog.modal .m-foot .btn.primary { order: 9; }
 html.phone dialog.modal .m-x {
@@ -368,7 +368,7 @@ html.phone dialog.modal.m-full .m-body { padding: 0 16px 10px; }
 html.phone dialog.modal.m-full .m-body h2 {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; min-height: calc(56px + var(--safe-t));
   margin: 0 -16px 12px; padding: var(--safe-t) 60px 0 16px; font-size: 19px;
-  background: linear-gradient(180deg, #172039, #141c33); border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, rgb(var(--n5, 23, 32, 57)), rgb(var(--n5, 20, 28, 51))); border-bottom: 1px solid var(--line);
 }
 html.phone dialog.modal.m-full .m-x { top: calc(6px + var(--safe-t)); right: 6px; background: transparent; }
 html.phone dialog.modal.m-full .m-foot { padding-bottom: calc(12px + var(--safe-b)); }
@@ -380,7 +380,7 @@ html.phone.landscape dialog.modal.m-full { width: calc(100vw / var(--a11y-zoom, 
 /* ---------------------------------------------------------------- Deck Lab: the analysis tabs stay on screen */
 html.phone .lab > .panel:not(.left) > .tabs {
   position: sticky; top: 0; z-index: 20; margin-top: -16px; padding-top: 2px;
-  background: linear-gradient(180deg, rgba(17, 24, 44, .99), rgba(15, 21, 40, .97));
+  background: linear-gradient(180deg, rgba(var(--n4, 17, 24, 44), 0.99), rgba(var(--n4, 15, 21, 40), 0.97));
   box-shadow: 0 8px 14px -12px rgba(0, 0, 0, .9);
 }
 html.phone .lab .tabs button { font-size: 14px; }
@@ -420,7 +420,8 @@ html.android.phone #folder { display: none; }
    (phone / touch scoped like everything above: the desktop gets none of it) */
 /* Deck Library: Import list and New deck share the row (they sat at the right edge with an empty strip beside them) */
 html.phone.portrait .page-head .actions:has(> #import) { width: 100%; display: flex; }
-html.phone.portrait .page-head .actions:has(> #import) > .btn { flex: 1 1 0; min-width: 0; }
+html.phone.portrait .page-head .actions:has(> #import) { flex-wrap: wrap; }
+html.phone.portrait .page-head .actions:has(> #import) > .btn { flex: 1 1 calc(50% - 8px); min-width: 0; }   /* fork: two and two, the names stay whole */
 html[data-text-size].phone.portrait .page-head .actions:has(> #import) > .btn { flex: 1 1 auto; min-width: max-content; padding-left: 8px; padding-right: 8px; }   /* 0.3.3: larger text: the names stay whole, a button that doesn't fit goes to a second row */
 /* typing: the tab bar leaves room for the keyboard (common/mobile.js sets m-kbd); a full-screen text box gets the room */
 html.phone.portrait.m-kbd .nav { display: none; }
@@ -590,7 +591,7 @@ html.phone.landscape .nav { grid-column: 1; grid-row: 1 / -1; padding-top: calc(
 html.phone.landscape .m-appbar {
   display: flex; align-items: center; gap: 2px; position: relative; z-index: 50; min-width: 0; grid-column: 2; grid-row: 1;
   height: calc(var(--appbar-h) + var(--safe-t)); padding: var(--safe-t) calc(8px + var(--safe-r)) 0 4px;
-  background: linear-gradient(180deg, rgba(15, 21, 40, 0.98), rgba(10, 14, 28, 0.98));
+  background: linear-gradient(180deg, rgba(var(--n4, 15, 21, 40), 0.98), rgba(var(--n3, 10, 14, 28), 0.98));
   border-bottom: 1px solid var(--line); box-shadow: 0 6px 18px -12px rgba(0, 0, 0, .9);
 }
 html.phone.landscape .main { grid-column: 2; grid-row: 2; }
@@ -619,11 +620,11 @@ html.phone.landscape .nav .nav-more.current, html.phone.landscape.more-open .nav
 html.phone.landscape .nav .nav-more.current .ico { color: var(--accent); }
 /* the More sheet on its side: a panel that rises beside the rail */
 html.phone.landscape .more-sheet { display: block; position: fixed; inset: 0; z-index: 54; pointer-events: none; }
-html.phone.landscape .more-sheet .more-scrim { position: absolute; inset: 0; background: rgba(3, 5, 12, 0.6); opacity: 0; transition: opacity var(--med) var(--ease-out); }
+html.phone.landscape .more-sheet .more-scrim { position: absolute; inset: 0; background: rgba(var(--n1, 3, 5, 12), 0.6); opacity: 0; transition: opacity var(--med) var(--ease-out); }
 html.phone.landscape .more-sheet .more-panel {
   position: absolute; left: calc(64px + var(--safe-l)); bottom: 0; width: min(380px, 62vw); max-height: 100%; overflow-y: auto;
   padding: 6px 12px calc(10px + var(--safe-b)); border-radius: 18px 18px 0 0; border: 1px solid var(--line-strong); border-bottom: 0;
-  background: linear-gradient(180deg, #172039, #0f1528); box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .9);
+  background: linear-gradient(180deg, rgb(var(--n5, 23, 32, 57)), rgb(var(--n4, 15, 21, 40))); box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .9);
   transform: translateY(110%); transition: transform var(--med) var(--ease-out);
 }
 html.phone.landscape .more-sheet.open { pointer-events: auto; }
@@ -693,7 +694,7 @@ html.phone .m-pick-field .m-pick-go { flex: none; color: var(--accent); font-siz
 html.phone .m-pick-field ~ .search, html.phone .m-pick-field ~ .list { display: none !important; }
 html.phone [data-pane="precon"] > .deck-filters { display: none; }   /* colour filter: the full-screen picker searches */
 html.phone dialog.m-picker .m-body { padding-bottom: calc(14px + var(--safe-b)); }
-html.phone dialog.m-picker .m-body > .search { position: sticky; top: calc(56px + var(--safe-t)); z-index: 2; margin: -12px -16px 8px; padding: 8px 16px; background: #141c33; border-bottom: 1px solid var(--line); }
+html.phone dialog.m-picker .m-body > .search { position: sticky; top: calc(56px + var(--safe-t)); z-index: 2; margin: -12px -16px 8px; padding: 8px 16px; background: rgb(var(--n5, 20, 28, 51)); border-bottom: 1px solid var(--line); }
 html.phone dialog.m-picker .m-body > .list { max-height: none; overflow: visible; margin: 0; padding: 0; gap: 2px; }
 html.phone dialog.m-picker .list-item { min-height: 52px; }
 html.phone dialog.m-picker .list-item > .pips { flex: none; min-width: 66px; justify-content: flex-end; }
@@ -706,7 +707,7 @@ html.phone .m-ed-bar { display: flex; gap: 8px; align-items: center; margin-bott
 html.phone .editor.m-text .m-ed-bar { justify-content: flex-end; }
 html.phone .m-ed-search { flex: 1 1 auto; min-width: 0; }
 html.phone .m-ed-mode { flex: none; }
-html.phone .m-ed-sug { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 10px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 12px; background: #121a30; }
+html.phone .m-ed-sug { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 10px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 12px; background: rgb(var(--n4, 18, 26, 48)); }
 html.phone .m-ed-sug[hidden] { display: none; }
 html.phone .m-ed-s { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 html.phone .m-ed-s:active { background: rgba(255, 255, 255, .08); }
@@ -809,7 +810,7 @@ html.phone .ol-code { font-size: 38px; }
 /* a pinned Start: the host's main buttons never scroll away (views/online.js moves the row to the end of the lobby) */
 html.phone .ol-startrow {
   position: sticky; z-index: 30; bottom: 8px; margin: 12px 0 0 !important; padding: 8px; flex-wrap: nowrap; gap: 8px; border-radius: 16px;
-  background: rgba(13, 19, 37, 0.97); border: 1px solid var(--line-strong); box-shadow: 0 -10px 30px -12px rgba(0, 0, 0, .85);
+  background: rgba(var(--n4, 13, 19, 37), 0.97); border: 1px solid var(--line-strong); box-shadow: 0 -10px 30px -12px rgba(0, 0, 0, .85);
 }
 html.phone .ol-startrow > .spacer { display: none; }
 html.phone .ol-startrow > #olStart, html.phone .ol-startrow > #olBack { flex: 1 1 auto; }

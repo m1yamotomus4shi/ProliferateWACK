@@ -58,7 +58,7 @@ const CSS = `
 
 function ensureCss() {
   if (document.getElementById('tourney-css')) return;
-  const s = document.createElement('style'); s.id = 'tourney-css'; s.textContent = CSS; document.head.appendChild(s);
+  const s = document.createElement('style'); s.id = 'tourney-css'; s.textContent = CSS; document.head.insertBefore(s, document.getElementById('look'));
 }
 
 /** Standings rows (rank, deck, points, W/L/D, win rate). Also used by Past runs (Test vs AI). */
