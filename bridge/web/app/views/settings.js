@@ -87,10 +87,7 @@ export function render(view, params = {}) {
 
         <section class="panel" data-m-fold id="s-looks" aria-labelledby="h-looks">
           <h2 id="h-looks">Cards and table</h2>
-          <p class="dim small">Everyone at your table sees these.</p>
-          <div class="set-row"><div class="lbl"><b>Foils</b><span>Which of your cards shine, and how.</span></div><button type="button" class="btn" data-looks="foil">Choose</button></div>
-          <div class="set-row"><div class="lbl"><b>Sleeve</b><span>Your own picture on the back of your cards.</span></div><button type="button" class="btn" data-looks="sleeve">Choose</button></div>
-          <div class="set-row"><div class="lbl"><b>Playmat</b><span>Your own picture under your cards.</span></div><button type="button" class="btn" data-looks="mat">Choose</button></div>
+                    <div class="set-row"><div class="lbl"><b>Your look</b><span>Foils, sleeve, playmat, the hit effect and animations, with a preview.</span></div><button type="button" class="btn" data-looks="foil">Choose</button></div>
           <div class="set-row"><div class="lbl"><b id="l-ping">Ping a card with</b><span>Everyone looks at the card you ping. G and the Ping button always work.</span></div>
             <select id="pingButton" aria-labelledby="l-ping">${PING_BUTTONS.map(([v, l]) => `<option value="${v}" ${String(play.pingButton ?? '1') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         </section>
@@ -118,13 +115,13 @@ export function render(view, params = {}) {
 
         <section class="panel" data-m-fold id="s-cards" aria-labelledby="h-cards">
           <h2 id="h-cards">Card updates</h2>
-          ${sw('autoCards', 'Install new cards automatically', 'On: once a day, in the background; they are ready the next time you open Proliferate. Off: it asks first.', true)}
+          ${sw('autoCards', 'Install new cards automatically', 'On: once a day, in the background. They go in by themselves when you take a break from Proliferate. Off: it asks first.', true)}
           <!-- R17 finish: intro and the Install row said the same thing twice -->
           <p class="dim small">New cards are scripted by the Forge project, often weeks before a set releases. Only new or changed scripts are downloaded; each is checked against this version of the rules engine, and a backup lets you undo it.</p>
           <div class="set-row"><div class="lbl"><b>Your card scripts</b><span id="cuInstalled">Loading…</span></div>
             <button class="btn" id="cuCheck">${icon('search', 'sm')} Check for updates</button></div>
           <div id="cuCheckOut" aria-live="polite"></div>
-          <div class="set-row"><div class="lbl"><b>Install updates</b><span>Cards that need a newer engine are left out and listed.</span></div>
+          <div class="set-row" id="cuInstallRow"><div class="lbl"><b>Install updates</b><span>Cards that need a newer version of Proliferate are left out and listed.</span></div>
             <button class="btn primary" id="cuInstall">${icon('import', 'sm')} Install updates</button></div>
           <div id="cuProgress" hidden style="padding:6px 0 14px"><div class="progress" role="progressbar" aria-label="Card update progress"><div class="fill"></div></div>
             <div class="small dim" id="cuPhase" style="margin-top:6px"></div></div>
@@ -171,6 +168,14 @@ export function render(view, params = {}) {
   $('#pingButton').onchange = e => { play.pingButton = e.target.value; savePlay(); };
   const savePlay = () => savePlaySettings(play);
   const saveApp = () => { saveAppSettings(app); applyAppSettings(app); };
+
+  // fork: chosen in the Look window while this page is open
+  const lookSet = e => {
+    const { key, value } = e.detail;
+    if (key === 'hurt') play.hurt = value; else app[key] = value;
+    view.querySelectorAll(`[data-seg="${key}"] button[data-v]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(value))));
+  };
+  window.addEventListener('look-setting', function on(e) { if (view.isConnected) lookSet(e); else window.removeEventListener('look-setting', on); });
 
   // stops + automation
   const stopKeys = ['stopWhenTargeted', 'stopWhenAttacked', 'stopOnMassEffects', 'stopBeforeMyTurn', 'stopOnEveryOpponentSpell', 'endTurnInterrupts'];
@@ -311,27 +316,28 @@ function cardUpdates(view) {
     return `<div class="small dim" style="margin-top:4px">The reminder on other screens says ${esc(what)} (daily check${a.checkedAt ? `, ${esc(day(a.checkedAt))}` : ''}): it counts only the scripts this engine can use. The numbers above count every new or changed script; an install leaves out the ones that need a newer engine.</div>`;
   };
 
+  const comes = l => [l.new ? plural(l.new, 'new card') : '', l.changed ? plural(l.changed, 'changed card') : ''].filter(Boolean).join(' and ');
+  const calm = (l, c) => `<div class="notice good" style="margin:4px 0 10px">${icon('check')}<div><b>Your cards are up to date.</b> ${comes(l)} will come with a future version of Proliferate.
+    ${c ? `<span class="dim">· Forge ${esc(shortSha(c.upstreamCommit))} (${esc(day(c.upstreamDate))}), checked ${esc(day(c.checkedAt))}</span>` : ''}</div></div>`;
+  const nothingToInstall = c => !!c && (c.upToDate || (c.later && c.new + c.changed <= c.later.new + c.later.changed + (c.later.other || 0)));
+
+  const waiting = () => {   // what the last update could not use yet
+    const lu = lastStatus && ((lastStatus.staged && lastStatus.staged.lastUpdate) || lastStatus.lastUpdate);
+    return ((lu && lu.failed) || []).filter(f => f.newerEngine).length;
+  };
   const checkHtml = c => {
     if (!c) return '';
-    if (c.upToDate) return `<div class="notice good" style="margin:4px 0 10px">${icon('check')}<div><b>Your cards are up to date</b> with Forge (${esc(shortSha(c.upstreamCommit))}, ${esc(day(c.upstreamDate))}).</div></div>`;
-    const cards = c.counts.cards, eds = c.counts.editions, tok = c.counts.tokens;
+    if (c.upToDate) return `<div class="notice good" style="margin:4px 0 10px">${icon('check')}<div><b>Your cards are up to date</b> with Forge (${esc(shortSha(c.upstreamCommit))}, ${esc(day(c.upstreamDate))}).${waiting() ? ` ${plural(waiting(), 'more card')} will come with a future version of Proliferate.` : ''}</div></div>`;
+    const wait = c.later || { new: 0, changed: 0 }, cards = { new: c.counts.cards.new - wait.new, changed: c.counts.cards.changed - wait.changed }, eds = c.counts.editions, tok = c.counts.tokens;
     const kept = (c.keptManual || []).length;
-    // QA3 N23: the "changed" cards are often exactly the scripts the last update left out because they need a newer
-    // engine; installing again would only leave them out again. Say so instead of offering a pointless install.
-    const lu = lastStatus && ((lastStatus.staged && lastStatus.staged.lastUpdate) || lastStatus.lastUpdate);
-    const newerNames = new Set(((lu && lu.failed) || []).filter(f => f.newerEngine).map(f => f.name));
-    const sample = c.sampleChanged || [];
-    if (!cards.new && cards.changed && newerNames.size && cards.changed <= newerNames.size && sample.every(n => newerNames.has(n))
-        && !eds.new && !tok.new) {
-      return `<div class="notice info" style="margin:4px 0 10px">${icon('info')}<div><b>Nothing new to install.</b>
-        ${plural(cards.changed, 'changed script')} ${cards.changed === 1 ? 'needs' : 'need'} a newer engine (left out by the last update, and still not usable).
-        <span class="dim">· Forge ${esc(shortSha(c.upstreamCommit))} (${esc(day(c.upstreamDate))}), checked ${esc(day(c.checkedAt))}</span>${autoLine(cards)}</div></div>`;
-    }
+    // cards an earlier update could not use need a newer engine: nothing to install, and nothing wrong
+    const later = c.later || { new: 0, changed: 0, other: 0 }, waits = later.new + later.changed;
+    if (c.new + c.changed <= waits + (later.other || 0)) return calm(later, c);
     return `<div class="notice info" style="margin:4px 0 10px">${icon('info')}<div><b>${plural(cards.new, 'new card')}, ${plural(cards.changed, 'changed card')}</b>
       <span class="dim">· ${plural(eds.new + eds.changed, 'set file')}${tok.new + tok.changed ? ' · ' + plural(tok.new + tok.changed, 'token') : ''} · Forge ${esc(shortSha(c.upstreamCommit))} (${esc(day(c.upstreamDate))}), checked ${esc(day(c.checkedAt))}</span>
       ${(c.sampleNew || []).length ? `<div class="small" style="margin-top:6px">New: ${c.sampleNew.map(esc).join(', ')}${cards.new > c.sampleNew.length ? (document.documentElement.classList.contains('phone') ? ` and ${cards.new - c.sampleNew.length} more` : '…') : ''}</div>` : ''}
       ${(c.newEditions || []).length ? `<div class="small dim">New sets: ${c.newEditions.map(esc).join(', ')}</div>` : ''}
-      ${kept ? `<div class="small dim" style="margin-top:4px">${plural(kept, 'card')} you changed by hand ${kept === 1 ? 'stays as it is' : 'stay as they are'}.</div>` : ''}${autoLine(cards)}</div></div>`;
+      ${kept ? `<div class="small dim" style="margin-top:4px">${plural(kept, 'card')} you changed by hand ${kept === 1 ? 'stays as it is' : 'stay as they are'}.</div>` : ''}${comes(wait) ? `<div class="small dim" style="margin-top:4px">${comes(wait)} will come with a future version of Proliferate.</div>` : ''}${c.later ? '' : autoLine(cards)}</div></div>`;
   };
 
   /** A failed update that changed nothing: said, or "Undo last update" looks like the way to clean up and takes back the last good one. */
@@ -343,11 +349,11 @@ function cardUpdates(view) {
     const failed = r.failed || [];
     const newer = failed.filter(f => f.newerEngine), broken = failed.filter(f => !f.newerEngine);
     const list = arr => arr.map(f => `<li><b>${esc(f.name)}</b> <span class="dim">— ${esc(f.error)}</span></li>`).join('');
-    return `<div class="notice ${failed.length ? 'warn' : 'good'}" style="margin:4px 0 10px">${icon(failed.length ? 'warn' : 'check')}<div>
-      <b>Installed ${plural(inst.cards, 'card')}${inst.editions ? ', ' + plural(inst.editions, 'set file') : ''}${inst.tokens ? ', ' + plural(inst.tokens, 'token') : ''}.</b>
-      ${newer.length ? `<details style="margin-top:6px"><summary>${newer.length} ${newer.length === 1 ? 'card needs' : 'cards need'} a newer engine (not installed)</summary><ul class="small" style="margin:6px 0 0 18px">${list(newer)}</ul></details>` : ''}
+    return `<div class="notice ${broken.length ? 'warn' : 'good'}" style="margin:4px 0 10px">${icon(broken.length ? 'warn' : 'check')}<div>
+      <b>${!inst.cards && !inst.editions && !inst.tokens && !broken.length ? 'Your cards are up to date' : `Installed ${plural(inst.cards, 'card')}${inst.editions ? ', ' + plural(inst.editions, 'set file') : ''}${inst.tokens ? ', ' + plural(inst.tokens, 'token') : ''}`}.</b>
+      ${newer.length ? `<details style="margin-top:6px"><summary>${plural(newer.length, 'more card')} will come with a future version of Proliferate</summary><ul class="small" style="margin:6px 0 0 18px">${list(newer)}</ul></details>` : ''}
       ${broken.length ? `<details style="margin-top:6px"><summary>${plural(broken.length, 'script')} could not be used</summary><ul class="small" style="margin:6px 0 0 18px">${list(broken)}</ul></details>` : ''}
-      ${failed.length ? '<div class="small dim" style="margin-top:4px">A changed card that fails keeps its current version.</div>' : ''}</div></div>`;
+      ${broken.length ? '<div class="small dim" style="margin-top:4px">A changed card that fails keeps its current version.</div>' : ''}</div></div>`;
   };
 
   const render = st => {
@@ -366,6 +372,7 @@ function cardUpdates(view) {
     const job = st.job;
     const running = !!(job && job.running);
     busy(running);
+    $('#cuInstallRow').hidden = !running && nothingToInstall(job && job.kind === 'check' && job.result && !job.error ? job.result : st.lastCheck);
     // 2026-12-18 QA m1: an installed update waiting for a restart: nothing to install until then, and the old check
     // result ("15 new, 152 changed") is no longer what is on offer
     if (st.pendingRestart) {
@@ -385,12 +392,12 @@ function cardUpdates(view) {
       else if (job.kind === 'check') $('#cuCheckOut').innerHTML = checkHtml(job.result);
       else { $('#cuCheckOut').innerHTML = ''; $('#cuResult').innerHTML = resultHtml(job.result); }
     }
-    if (!running && job && !lastJob && job.kind === 'update' && job.result && !job.error) $('#cuResult').innerHTML = resultHtml(job.result);
+    if (!running && job && !lastJob && job.kind === 'update' && job.result && !job.error) { $('#cuCheckOut').innerHTML = ''; $('#cuResult').innerHTML = resultHtml(job.result); }
     let note = $('#cuRestartNote');
     const noteHtml = st.inUseAsLooseFiles
       ? `${icon('info')}<div><b>The new cards are in use.</b> <span class="dim">Another Forge window kept the packed card file open, so the update finishes by itself at a later start.</span></div>`
-      : `${icon('hourglass')}<div><b>Installed: restart Proliferate to finish.</b> <span class="dim">The new cards are applied as it starts.</span>
-         <div style="margin-top:8px"><button class="btn primary" id="cuRestartNow">Restart now</button></div></div>`;
+      : `${icon('hourglass')}<div><b>Installed.</b> <span class="dim">The new cards go in by themselves when you don't use Proliferate for a few minutes, or at the next start.</span>
+         <div style="margin-top:8px"><button class="btn primary" id="cuRestartNow">Put them in now</button></div></div>`;
     if (st.pendingRestart && !note) {
       $('#cuResult').insertAdjacentHTML('beforeend', `<div class="notice ${st.inUseAsLooseFiles ? 'info' : 'warn'}" id="cuRestartNote" style="margin:4px 0 10px">${noteHtml}</div>`);
       if ($('#cuRestartNow')) $('#cuRestartNow').onclick = () => restartApp();

@@ -5,7 +5,8 @@ import { el, esc, icon, manaPips, richText, isCreature, shortLabel, priceHtml, r
 import { grantWords, whyCant } from './casting.js';
 import { cachedUrl, imageUrl, largeUrl } from './images.js';
 import { chosenLines } from './cards.js';   // R15 table-prompts2
-import { keywordHtml } from './keywords.js';   // R15 newcomer: Forge's keyword reminders in the details panel
+import { linesHtml, youMeans } from './cardlines.js';   // fork: when each line happens
+import { explainHtml } from './glossary.js';   // fork: what the words on a card do
 
 const HOVER_MS = 450;          // QA #12: long enough that sweeping over cards never pops previews
 const LONG_MS = 430;           // R21 mtable: a finger held still this long on a card shows its preview
@@ -16,6 +17,7 @@ export function createInspector(ctx) {
   const pin = root.querySelector('.tw-pin');
   const viewer = root.querySelector('.tw-viewer');
   let timer = 0, hovered = null, pinnedId = null;
+  let near = false;   // fork: Alt is held, the hovered card shows as a close-up
   let touchPrev = false, lpTimer = 0, lpUpAt = 0;   // R21 mtable: the long-press preview (it stays until the next tap)
   const oracle = new Map();          // name -> lookup answer (or pending promise)
 
@@ -42,12 +44,14 @@ export function createInspector(ctx) {
     const parts = [];
     parts.push(`<div class="tw-ins-head"><b>${esc(c.name || 'Face-down card')}</b>${manaPips(costFor(c))}</div>`);
     parts.push(`<div class="tw-ins-type">${esc(ctx.cards.typeLine(c))}</div>`);
-    if (text) parts.push(`<div class="tw-ins-text">${richText(readableTypes(text))}</div>`);   // 0.3.3 (H-9): "Sacrifice a Card.Self"
+    if (text) parts.push(full ? `<div class="tw-ins-text tw-show-lines">${linesHtml(c, readableTypes(text), richText)}</div>` : `<div class="tw-ins-text">${richText(readableTypes(text))}</div>`);   // 0.3.3 (H-9): "Sacrifice a Card.Self"
     // R15 live-modes: this "else" had come to hang on "if (full)" (the keyword line went in between), so every hover
     // preview read "No rules text." under the card's own rules text
     else if (!c.lostAbilities && !c.lockedDoors) parts.push(`<div class="tw-ins-text tw-dim">${oracle.get(c.name) === null ? 'Rules text loading…' : 'No rules text.'}</div>`);
     if (c.lostAbilities) parts.push(`<div class="tw-ins-text tw-dim">${text ? 'Lost its printed abilities.' : 'No abilities: it lost its printed ones.'}</div>`);
-    if (full) { const kw = keywordHtml(c, text); if (kw) parts.push(kw); }
+    // fork: "populate", "ward", "Treasure"... in plain words. The settings turn it off beside a hovered card; the details always have it
+    if (full) { const who = c.id != null && ctx.controllerOf?.(c.id), y = who && who !== ctx.me && youMeans(text, who); if (y) parts.push(`<div class="tw-show-you">“You” on this card means <b>${esc(y)}</b>.</div>`); }   // fork
+    if (full || ctx.settings.explain !== false) { const kw = explainHtml(c, text, richText, full ? 99 : 8); if (kw) parts.push(kw); }
     // 0.3.3 (G-4): the doors of a Room that are still locked, with what unlocking costs
     for (const d of Array.isArray(c.lockedDoors) ? c.lockedDoors : []) if (d) {
       const line = `Locked door${d.name ? `: ${full ? `<b>${esc(d.name)}</b>` : esc(d.name)}` : ''} ${d.manaCost ? manaPips(d.manaCost, 'tw-inline') : ''}`;
@@ -124,7 +128,7 @@ export function createInspector(ctx) {
       if (quiet(e)) return;
       const aiming = ctx.arrows.aiming && !e.closest('.tw-modal, .tw-pin, .tw-viewer');
       // 2026-12-18 perf: a preview already showing (or just left for this card) switches to this card at once
-      if (!aiming && isWarm()) { show(e); return; }
+      if (near || (!aiming && isWarm())) { show(e); return; }
       timer = setTimeout(() => show(e), aiming ? HOVER_MS * 2.2 : HOVER_MS);
     };
     e.addEventListener('pointerenter', enter);
@@ -207,14 +211,15 @@ export function createInspector(ctx) {
     const c = e._card;
     if (!c || !e.isConnected || quiet(e) || hovered !== e) return;
     fetchOracle(c, () => { if (hovered === e && !preview.hidden) show(e); });
-    if (!cachedUrl(c)) imageUrl(c).then(u => { if (u && hovered === e && !preview.hidden) fill(); });
+    if (!cachedUrl(c)) imageUrl(c).then(u => { if (u && hovered === e && !preview.hidden) { fill(); place(); } });
     const fill = () => {
       preview.innerHTML = `<div class="tw-prev-img ${cachedUrl(c) ? '' : 'tw-noimg'}">${imgHtml(c, true) || `<div class="tw-prev-frame">${esc(c.name)}</div>`}${ctx.foilFor?.(c) ? `<i class="tw-foil tw-foil-${ctx.foilFor(c)}"></i>` : ''}</div><div class="tw-prev-txt">${detailsHtml(c, false)}${touchPrev ? `<button class="tw-prev-more" type="button">${icon('eye')} Details</button>` : ''}</div>${touchPrev ? `<div class="tw-prev-acts"><button class="tw-prev-close" type="button">${icon('close')} Close</button><button class="tw-prev-more tw-prev-more2" type="button">${icon('eye')} Details</button></div>` : ''}`;   // R21 mtable: Details (touch); R22 mobileux: + a Close / Details row (a phone shows the preview full screen)
     };
     fill();
     preview.classList.toggle('tw-prev-touch', touchPrev);   // R21 mtable
     preview.hidden = false;
-    place(e);
+    const place = () => (near && !touchPrev ? placeNear() : placeUsual(e));
+    place();
     preview.classList.remove('tw-in'); void preview.offsetWidth; preview.classList.add('tw-in');
   }
   /**
@@ -223,7 +228,8 @@ export function createInspector(ctx) {
    * being hovered nor over an open question's buttons: only then (e.g. a card of your own battlefield right above the
    * hand) it moves to the second fixed spot, centred under the top bar. Never left/right of the card.
    */
-  function place(e) {
+  function placeUsual(e) {
+    preview.classList.remove('tw-prev-near');
     const R = root.getBoundingClientRect(), r = e.getBoundingClientRect();
     const rel = q => ({ l: q.left - R.left, t: q.top - R.top, r: q.right - R.left, b: q.bottom - R.top });
     const topEl = root.querySelector('.tw-top'), botEl = root.querySelector('.tw-bottom');
@@ -246,7 +252,9 @@ export function createInspector(ctx) {
     // natural size: the image as wide as before, never taller than the band between the top bar and the bottom band
     const natW = Math.round(Math.max(150, Math.min(290, Math.max(220, R.width * .19), (floor - top) * 63 / 88)));
     const size = w => { preview.style.setProperty('--prev-w', Math.round(w) + 'px'); return [preview.offsetWidth, preview.offsetHeight]; };
+    preview.style.removeProperty('--prev-t');
     let [pw, ph] = size(natW);
+    if (!touchPrev && fitWords('Hold Alt for more', Math.min(400, R.width - natW - 16))) [pw, ph] = size(natW);
     const x = Math.max(4, Math.round((R.width - pw) / 2));
     // what it must not cover: the hovered card, an open question's buttons, the dock's buttons
     const obs = [rel(r)];
@@ -265,12 +273,49 @@ export function createInspector(ctx) {
       high = highSpace > lowSpace;
       const room = high ? highSpace : lowSpace;
       if (room >= 200) [pw, ph] = size(Math.max(120, (room - 4) * 63 / 88));
+      if (!touchPrev) { fitWords('Hold Alt for more', 0); [pw, ph] = [preview.offsetWidth, preview.offsetHeight]; }
     }
     const y = high ? top : Math.max(top, floor - ph);
     const x2 = Math.max(4, Math.round((R.width - pw) / 2));
     preview.classList.toggle('tw-prev-high', high);
     preview.style.translate = `${x2}px ${Math.round(y)}px`;
   }
+  /** fork: text that is taller than the picture: a wider box first, then the last explanations go (the best known words)
+   *  and one line says where they are. True when the box got wider. */
+  function fitWords(more, wide) {
+    const txt = preview.querySelector('.tw-prev-txt'), over = () => txt.scrollHeight > txt.clientHeight + 1;
+    const wider = over() && wide > txt.offsetWidth;
+    if (wider) preview.style.setProperty('--prev-t', Math.round(wide) + 'px');
+    const box = txt.querySelector('.tw-ins-kw');
+    if (box && over()) {
+      box.querySelector('.tw-kw-more')?.remove();
+      const why = [...box.children], hint = box.appendChild(document.createElement('i')); hint.className = 'tw-kw-more'; hint.textContent = more;
+      while (over() && why.length) why.pop().remove();
+    }
+    return wider;
+  }
+  /** fork: the close-up (Alt held): as tall as the table, in the middle, its text in large letters beside it. */
+  function placeNear() {
+    preview.classList.remove('tw-prev-high'); preview.classList.add('tw-prev-near');
+    const w = root.clientWidth, h = root.clientHeight, side = Math.min(400, Math.max(240, w * .28));
+    preview.style.setProperty('--prev-t', Math.round(side) + 'px');
+    preview.style.setProperty('--prev-w', Math.round(Math.min((Math.min(h - 24, 980)) * 63 / 88, w - side - 24)) + 'px');
+    fitWords('Right-click the card for more', 0);
+    preview.style.translate = `${Math.round((w - preview.offsetWidth) / 2)}px ${Math.round((h - preview.offsetHeight) / 2)}px`;
+  }
+  /** fork: Alt went down or up. True when a card is there to look at (the key is then ours, not the browser menu's). */
+  function closeUp(on) {
+    if (on === near) return near && !preview.hidden;
+    const e = hovered && hovered.isConnected ? hovered : [...root.querySelectorAll('.tw-card:hover')].filter(x => x._card).pop();
+    if (on && (!e || touchPrev || quiet(e))) return false;
+    near = on;
+    if (on) { clearTimeout(timer); hovered = e; show(e); }
+    else if (hovered && !preview.hidden) show(hovered);
+    return true;
+  }
+  addEventListener('keydown', ev => { if (ev.key === 'Alt' && root.isConnected && !ev.ctrlKey && closeUp(true)) ev.preventDefault(); }, { signal: ctx.signal });
+  addEventListener('keyup', ev => { if (ev.key === 'Alt' && near) { ev.preventDefault(); closeUp(false); } }, { signal: ctx.signal });
+  addEventListener('blur', () => closeUp(false), { signal: ctx.signal });   // Alt+Tab: the key comes up in another window
   function hide() { clearTimeout(timer); preview.hidden = true; if (touchPrev) { touchPrev = false; preview.classList.remove('tw-prev-touch'); } }
   // 2026-12-18 perf: moving from a previewed card to the next one (within WARM_MS) shows the next one without the delay;
   // the first preview still waits HOVER_MS, so sweeping over the table pops nothing
@@ -306,6 +351,7 @@ export function createInspector(ctx) {
     pin.innerHTML = `<button class="tw-x" title="Close (Esc)">${icon('close')}</button>
       <div class="tw-pin-img">${imgHtml(c, true) || `<div class="tw-prev-frame">${esc(c.name)}</div>`}</div>
       <div class="tw-pin-body">${detailsHtml(c, true)}
+        ${ctx.canShow?.(c) ? '<button class="tw-btn tw-pin-show">Show everyone what this does</button>' : ''}
         ${opts.length ? `<h4>Available now</h4><div class="tw-pin-opts">${opts.map(o => `<button data-oid="${o.id}" class="${o.affordable === false ? 'tw-unaff' : ''}">${priceHtml(o)}<span>${optLabel(o)}${[extraWords(o, optLabel(o)), grantWords(o), taxWords(o)].filter(Boolean).map(t => ` <i class="tw-dim">${esc(t)}</i>`).join('')}</span>${o.affordable === false ? `<i>${esc(whyCant(o, opts))}</i>` : ''}</button>`).join('')}</div>` : ''}
         ${related.length ? `<h4>Related</h4><div class="tw-pin-rel"></div>` : ''}
         ${!mine && c.name ? `<h4>Stops</h4><label class="tw-check"><input type="checkbox" class="tw-yield" ${yielded ? 'checked' : ''}> Always let ${esc(c.name)} resolve <i class="tw-dim">(in this game; still stops if it targets you)</i></label>` : ''}
@@ -315,6 +361,7 @@ export function createInspector(ctx) {
     const relBox = pin.querySelector('.tw-pin-rel');
     for (const t of related) relBox.append(ctx.cards.copy(t));
     pin.querySelector('.tw-x').onclick = closePin;
+    { const b = pin.querySelector('.tw-pin-show'); if (b) b.onclick = () => { closePin(); ctx.showToAll(c); }; }   // fork
     pin.querySelectorAll('[data-oid]').forEach(b => b.onclick = () => { closePin(); ctx.pickOption(Number(b.dataset.oid), c.id); });
     pin.querySelectorAll('.tw-chip[data-cid]').forEach(ch => {
       ch.onclick = () => { const x = ctx.findCard(Number(ch.dataset.cid)); if (x) openPin(x); };
@@ -335,6 +382,9 @@ export function createInspector(ctx) {
   }, true);
   root.addEventListener('contextmenu', ev => {
     if (pin.hidden || ev.target.closest?.('.tw-card, .tw-sitem')) return;      // their own handlers open / switch / close
+    // fork: Android sends its own long-press signal a moment after ours opened the panel, and it lands on that panel, which
+    // now lies under the finger: press and hold opened the details and shut them again
+    if (ev.pointerType === 'touch' || Date.now() - (root._lpAt || 0) < 1500) return;
     closePin();
   });
   /** Round 6: right-click toggles: the same card again closes the panel, another card switches to it. */

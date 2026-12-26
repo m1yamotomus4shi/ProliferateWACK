@@ -3,9 +3,6 @@ package mtgar.bridge;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.onvoid.webrtc.*;
-import dev.onvoid.webrtc.media.audio.AudioDeviceModule;
-import dev.onvoid.webrtc.media.audio.AudioLayer;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioEventLoopGroup;
@@ -18,9 +15,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.WebSocket;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
@@ -37,7 +31,7 @@ import java.util.zip.*;
  * answer and the room code). Each socket is one data channel. Message on a channel: one byte (MORE, LAST or CLOSE) and
  * UTF-8 bytes, so a long game message is cut into pieces a data channel takes.
  *
- * Loaded by reflection (OnlineHost.p2p): the Android app is built without this file.
+ * The PC and the Android app share this file; only the WebRTC library differs (Rtc), and the socket to the room (Net).
  */
 final class P2p {
     private P2p() {}
@@ -58,7 +52,7 @@ final class P2p {
         return t;
     });
 
-    private static PeerConnectionFactory factory;
+    private static final Net.Client HTTP = Net.client(Duration.ofSeconds(5), false);
     private static final List<Peer> hostPeers = new ArrayList<>();
     private static String hostRoom = "";
     private static Peer guestPeer;
@@ -118,6 +112,15 @@ final class P2p {
         return true;
     }
 
+    /** The servers that help two devices find a way to each other (also for DeckCopy). */
+    static List<Rtc.Server> servers() {
+        List<Rtc.Server> servers = new ArrayList<>();
+        for (String url : STUN.split(",")) if (!url.isBlank()) servers.add(new Rtc.Server(List.of(url.trim()), null, null));
+        Turn t = turn;
+        if (t != null) servers.add(new Rtc.Server(t.urls(), t.user(), t.password()));
+        return servers;
+    }
+
     private static String field(JsonObject o, String key) {
         return o != null && o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString().trim() : "";
     }
@@ -127,7 +130,7 @@ final class P2p {
         if (turn == null) throw new IOException("No TURN server is set.");
         Peer p = new Peer(false, true);
         try {
-            p.pc.createDataChannel("test", new RTCDataChannelInit());
+            p.pc.open("test");
             if (!p.describe(true).contains(" typ relay"))
                 throw new IOException("The TURN server didn't accept this. Check the address, user name and password.");
         } finally {
@@ -150,7 +153,7 @@ final class P2p {
         Peer p = new Peer(false);
         guestPeer = p;
         // a first channel, so that the offer asks for data channels at all
-        p.pc.createDataChannel("hello", new RTCDataChannelInit());
+        p.pc.open("hello");
         JsonObject o = new JsonObject();
         o.addProperty("t", "offer");
         o.addProperty("sdp", p.describe(true));
@@ -171,7 +174,7 @@ final class P2p {
         Peer p = new Peer(true);
         p.target = URI.create("ws://127.0.0.1:" + lan.get("port").getAsInt() + "/r/" + room);
         try {
-            p.remote(RTCSdpType.OFFER, in.get("sdp").getAsString());
+            p.remote(true, in.get("sdp").getAsString());
             JsonObject o = new JsonObject();
             o.addProperty("t", "answer");
             o.addProperty("room", room);
@@ -191,7 +194,7 @@ final class P2p {
             throw new IOException("That reply doesn't fit any more. Make a new code and send it to your host.");
         String room = in.get("room").getAsString();
         if (!room.matches("[A-Z0-9]{4,12}")) throw new IOException("That code is damaged.");
-        guestPeer.remote(RTCSdpType.ANSWER, in.get("sdp").getAsString());
+        guestPeer.remote(false, in.get("sdp").getAsString());
         guestPeer.answered = true;
         guestRoom = room;
         return guestInvite();
@@ -221,7 +224,7 @@ final class P2p {
         if (!s.startsWith(PREFIX) || s.length() > 12_000) throw new IOException("That isn't a whole code. It starts with " + PREFIX + ".");
         JsonObject o;
         try (InflaterInputStream z = new InflaterInputStream(new java.io.ByteArrayInputStream(Base64.getUrlDecoder().decode(s.substring(PREFIX.length()))))) {
-            byte[] b = z.readNBytes(64 * 1024);
+            byte[] b = IoCompat.readUpTo(z, 64 * 1024);
             o = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (RuntimeException | IOException e) {
             throw new IOException("That code is damaged or cut off. Copy the whole code again.");
@@ -233,100 +236,61 @@ final class P2p {
 
     // ------------------------------------------------------------------ one WebRTC connection
 
-    private static final class Peer implements PeerConnectionObserver {
+    private static final class Peer implements Rtc.PeerEvents {
         final boolean host;
-        final RTCPeerConnection pc;
+        final Rtc.Peer pc;
         final CompletableFuture<Void> gathered = new CompletableFuture<>();
         final Set<Link> links = ConcurrentHashMap.newKeySet();
-        volatile RTCPeerConnectionState connection = RTCPeerConnectionState.NEW;
+        volatile Rtc.State connection = Rtc.State.WAITING;
         volatile boolean closed, answered;
         URI target;
 
-        Peer(boolean host) {
+        Peer(boolean host) throws IOException {
             this(host, "relay".equals(System.getProperty("proliferate.ice." + (host ? "host" : "friend"))));   // tests: only TURN
         }
 
-        Peer(boolean host, boolean onlyTurn) {
+        Peer(boolean host, boolean onlyTurn) throws IOException {
             this.host = host;
-            if (factory == null) factory = new PeerConnectionFactory(new AudioDeviceModule(AudioLayer.kDummyAudio));   // only data: a PC without a sound device can connect too
-            RTCConfiguration c = new RTCConfiguration();
-            for (String url : STUN.split(",")) {
-                if (url.isBlank()) continue;
-                RTCIceServer s = new RTCIceServer();
-                s.urls.add(url.trim());
-                c.iceServers.add(s);
-            }
-            if (turn != null) {
-                RTCIceServer s = new RTCIceServer();
-                s.urls.addAll(turn.urls());
-                s.username = turn.user();
-                s.password = turn.password();
-                c.iceServers.add(s);
-            }
-            if (onlyTurn) c.iceTransportPolicy = RTCIceTransportPolicy.RELAY;
-            pc = factory.createPeerConnection(c, this);
+            pc = Platform.rtc().connect(servers(), onlyTurn, this);
         }
 
         boolean dead() {
-            return closed || connection == RTCPeerConnectionState.FAILED || connection == RTCPeerConnectionState.CLOSED;
+            return closed || connection == Rtc.State.FAILED || connection == Rtc.State.CLOSED;
         }
 
         String state() {
-            return dead() ? "failed" : connection == RTCPeerConnectionState.CONNECTED ? "connected" : "waiting";
+            return dead() ? "failed" : connection == Rtc.State.CONNECTED ? "connected" : "waiting";
         }
 
         String describe(boolean offer) throws Exception {
-            CompletableFuture<RTCSessionDescription> d = new CompletableFuture<>();
-            CreateSessionDescriptionObserver o = new CreateSessionDescriptionObserver() {
-                @Override public void onSuccess(RTCSessionDescription s) { d.complete(s); }
-                @Override public void onFailure(String e) { d.completeExceptionally(new IOException(e)); }
-            };
-            if (offer) pc.createOffer(new RTCOfferOptions(), o);
-            else pc.createAnswer(new RTCAnswerOptions(), o);
-            RTCSessionDescription local = d.get(10, TimeUnit.SECONDS);
-            CompletableFuture<Void> f = new CompletableFuture<>();
-            pc.setLocalDescription(local, done(f));
-            f.get(10, TimeUnit.SECONDS);
+            pc.describe(offer).get(15, TimeUnit.SECONDS);
             try {
                 gathered.get(6, TimeUnit.SECONDS);
             } catch (TimeoutException e) {
                 // many network cards: the addresses found so far are in the description
             }
-            return pc.getLocalDescription().sdp;
+            return pc.local();
         }
 
-        void remote(RTCSdpType type, String sdp) throws Exception {
-            CompletableFuture<Void> f = new CompletableFuture<>();
-            pc.setRemoteDescription(new RTCSessionDescription(type, sdp), done(f));
+        void remote(boolean offer, String sdp) throws Exception {
             try {
-                f.get(10, TimeUnit.SECONDS);
+                pc.remote(offer, sdp).get(10, TimeUnit.SECONDS);
             } catch (ExecutionException e) {
                 throw new IOException("That code is damaged or too old.");
             }
         }
 
-        private static SetSessionDescriptionObserver done(CompletableFuture<Void> f) {
-            return new SetSessionDescriptionObserver() {
-                @Override public void onSuccess() { f.complete(null); }
-                @Override public void onFailure(String e) { f.completeExceptionally(new IOException(e)); }
-            };
-        }
+        @Override public void gathered() { gathered.complete(null); }
 
-        @Override public void onIceCandidate(RTCIceCandidate candidate) {}
-
-        @Override public void onIceGatheringChange(RTCIceGatheringState state) {
-            if (state == RTCIceGatheringState.COMPLETE) gathered.complete(null);
-        }
-
-        @Override public void onConnectionChange(RTCPeerConnectionState state) {
+        @Override public void state(Rtc.State state) {
             connection = state;
-            if (state == RTCPeerConnectionState.FAILED || state == RTCPeerConnectionState.CLOSED)
+            if (state == Rtc.State.FAILED || state == Rtc.State.CLOSED)
                 LOOP.execute(() -> links.forEach(l -> l.end(1001, "The direct connection was lost.")));
         }
 
         /** Host only: each data channel the friend opens is one socket to the friends' port. */
-        @Override public void onDataChannel(RTCDataChannel channel) {
-            if (!host || !"ws".equals(channel.getLabel())) return;
+        @Override public void channel(Rtc.Channel channel) {
+            if (!host || !"ws".equals(channel.label())) return;
             if (links.size() >= MAX_LINKS_PER_PEER) {
                 LOOP.execute(channel::close);
                 return;
@@ -353,29 +317,27 @@ final class P2p {
         void close(int code, String reason);
     }
 
-    private static final class Link implements RTCDataChannelObserver {
+    private static final class Link implements Rtc.ChannelEvents {
         final Peer peer;
-        final RTCDataChannel channel;
+        final Rtc.Channel channel;
         final int max;
         private final ByteArrayOutputStream in = new ByteArrayOutputStream();
         private final List<byte[]> waiting = new ArrayList<>();   // sent before the channel opened
         private End end;
         private boolean open, done;
 
-        Link(Peer peer, RTCDataChannel channel, int max) {
+        Link(Peer peer, Rtc.Channel channel, int max) {
             this.peer = peer;
             this.channel = channel;
             this.max = max;
             peer.links.add(this);
-            channel.registerObserver(this);
+            channel.listen(this);
             LOOP.execute(this::checkState);
         }
 
         void connectHost(URI target) {
             LOOP.execute(() -> {
-                CompletableFuture<WebSocket> ws = HttpClient.newHttpClient().newWebSocketBuilder()
-                        .connectTimeout(Duration.ofSeconds(5)).buildAsync(target, new HostSocket(this));
-                end = new HostEnd(this, ws);
+                end = new HostEnd(this, HTTP.webSocket(target, Duration.ofSeconds(5), new HostSocket(this)));
             });
         }
 
@@ -416,7 +378,7 @@ final class P2p {
             done = true;
             peer.links.remove(this);
             // only after the other side had time to read the close message
-            LOOP.schedule(() -> { if (channel.getState() == RTCDataChannelState.OPEN) channel.close(); }, 2, TimeUnit.SECONDS);
+            LOOP.schedule(() -> { if (channel.isOpen()) channel.close(); }, 2, TimeUnit.SECONDS);
         }
 
         private void put(byte[] part) {
@@ -425,33 +387,28 @@ final class P2p {
                 return;
             }
             try {
-                channel.send(new RTCDataChannelBuffer(ByteBuffer.wrap(part), true));
+                channel.send(part);
             } catch (Exception e) {
                 end(1001, "The direct connection was lost.");
             }
         }
 
         private void checkState() {
-            RTCDataChannelState s = channel.getState();
-            if (s == RTCDataChannelState.OPEN && !open) {
+            if (!open && channel.isOpen()) {
                 open = true;
                 List<byte[]> queued = new ArrayList<>(waiting);
                 waiting.clear();
                 queued.forEach(this::put);
-            } else if (s == RTCDataChannelState.CLOSED) {
+            } else if (channel.isClosed()) {
                 end(1001, "The direct connection was closed.");
             }
         }
 
-        @Override public void onBufferedAmountChange(long previous) {}
-
-        @Override public void onStateChange() {
+        @Override public void changed() {
             LOOP.execute(this::checkState);
         }
 
-        @Override public void onMessage(RTCDataChannelBuffer buffer) {
-            byte[] part = new byte[buffer.data.remaining()];   // the buffer is only good during this call
-            buffer.data.get(part);
+        @Override public void message(byte[] part) {
             LOOP.execute(() -> received(part));
         }
 
@@ -472,7 +429,7 @@ final class P2p {
             }
             in.write(part, 1, part.length - 1);
             if (part[0] != LAST) return;
-            String text = in.toString(StandardCharsets.UTF_8);
+            String text = new String(in.toByteArray(), StandardCharsets.UTF_8);   // Android's stream has no toString(Charset) before 13
             in.reset();
             if (end != null) end.text(text);
         }
@@ -493,48 +450,27 @@ final class P2p {
 
     private static final class HostEnd implements End {
         final Link link;
-        private CompletableFuture<WebSocket> chain;   // one send at a time, in order
+        private CompletableFuture<Net.WebSocket> chain;   // one send at a time, in order
 
-        HostEnd(Link link, CompletableFuture<WebSocket> socket) {
+        HostEnd(Link link, CompletableFuture<Net.WebSocket> socket) {
             this.link = link;
             this.chain = socket;
             socket.whenComplete((w, e) -> { if (e != null) LOOP.execute(() -> link.closedHere(1001, "The room isn't open.")); });
         }
 
         @Override public void text(String s) {
-            chain = chain.thenCompose(w -> w.sendText(s, true));
+            chain = chain.thenCompose(w -> w.sendText(s).thenApply(x -> w));
         }
 
         @Override public void close(int code, String reason) {
-            chain = chain.thenCompose(w -> w.sendClose(sendable(code), shortReason(reason)));
+            chain = chain.thenCompose(w -> w.sendClose(sendable(code), shortReason(reason)).thenApply(x -> w));
         }
     }
 
-    private static final class HostSocket implements WebSocket.Listener {
-        final Link link;
-        private final StringBuilder text = new StringBuilder();
-
-        HostSocket(Link link) { this.link = link; }
-
-        @Override public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
-            text.append(data);
-            if (last) {
-                String s = text.toString();
-                text.setLength(0);
-                LOOP.execute(() -> link.send(s));
-            }
-            w.request(1);
-            return null;
-        }
-
-        @Override public CompletionStage<?> onClose(WebSocket w, int code, String reason) {
-            LOOP.execute(() -> link.closedHere(code, reason));
-            return null;
-        }
-
-        @Override public void onError(WebSocket w, Throwable error) {
-            LOOP.execute(() -> link.closedHere(1001, "The connection to the room broke."));
-        }
+    private record HostSocket(Link link) implements Net.WsListener {
+        @Override public void onText(Net.WebSocket w, String text) { LOOP.execute(() -> link.send(text)); }
+        @Override public void onClose(Net.WebSocket w, int code, String reason) { LOOP.execute(() -> link.closedHere(code, reason)); }
+        @Override public void onError(Net.WebSocket w, Throwable error) { LOOP.execute(() -> link.closedHere(1001, "The connection to the room broke.")); }
     }
 
     // ------------------------------------------------------------------ friend end: a WebSocket on this computer only
@@ -608,7 +544,7 @@ final class P2p {
                 end.close(1001, "No direct connection. Swap new codes with your host.");
                 return;
             }
-            Link l = new Link(p, p.pc.createDataChannel("ws", new RTCDataChannelInit()), MAX_FROM_HOST);
+            Link l = new Link(p, p.pc.open("ws"), MAX_FROM_HOST);
             l.end = end;
             link = l;
         }

@@ -7,7 +7,7 @@
 //   packContent              assets: forge-res.zip (engine/forge/forge-run/res minus music, skins, sound, card-name
 //                            translations), web.zip (bridge/web minus the table's test fixtures), decks-seed/, content.properties
 // Signing: a release build is signed when %USERPROFILE%\.proliferate-release\android-signing.properties exists
-// (storeFile, storePassword, keyAlias, keyPassword; outside the repository). Otherwise assembleRelease is unsigned.
+// (fork: android-signing-wack.properties; storeFile, storePassword, keyAlias, keyPassword; outside the repository). Otherwise assembleRelease is unsigned.
 // Build flavour (2026-12-17): gradlew assembleRelease = the public build (release.properties online=off in bridge.jar:
 // Play with friends says "Coming soon", no online networking, invite links not registered). gradlew assembleRelease
 // -Pfriends=true = the friends build: online=on in bridge.jar's release.properties, BuildConfig.ONLINE = true, the invite
@@ -18,6 +18,7 @@ import java.security.MessageDigest
 import java.util.Properties
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 plugins {
@@ -37,10 +38,12 @@ fun versionCodeOf(v: String): Int {
     return p[0] * 10000 + p[1] * 100 + p[2]
 }
 
-val signingProps = File(System.getProperty("user.home"), ".proliferate-release/android-signing.properties")
+// fork: its own key and file, never the original author's
+val signingProps = File(System.getProperty("user.home"), ".proliferate-release/android-signing-wack.properties")
 
 /** 2026-12-17: -Pfriends=true = the friends build (online play on); anything else = the public build. */
-val friends: Boolean = (findProperty("friends") as String?)?.trim()?.lowercase() in setOf("true", "on", "yes", "1")
+// fork: on unless -Pfriends=false: this version is for playing with friends
+val friends: Boolean = (findProperty("friends") as String?)?.trim()?.lowercase() !in setOf("false", "off", "no", "0")
 
 android {
     namespace = "app.proliferate"
@@ -48,12 +51,13 @@ android {
     buildToolsVersion = "36.0.0"   // the SDK set in docs/ANDROID-PLAN.md 5.1 (AGP would fetch its own default otherwise)
 
     defaultConfig {
-        applicationId = "app.proliferate"
+        applicationId = "app.proliferate.wack"   // fork: its own app, beside the original's
         minSdk = 26
         targetSdk = 36
         versionCode = versionCodeOf(appVersionText)
         versionName = appVersionText
         buildConfigField("boolean", "ONLINE", friends.toString())   // 2026-12-17: the friends build (MainActivity: invite links)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }   // fork: phones, and a test phone on a PC (WebRTC is native)
         manifestPlaceholders["onlineLinks"] = friends.toString()      // AndroidManifest.xml: the invite-link alias
     }
 
@@ -118,7 +122,7 @@ if (friends) {
         val debugSuffix = if (buildType.name == "release") "" else "-" + buildType.name
         outputs.all {
             (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
-                "Proliferate-$appVersionText-android-friends$debugSuffix.apk"
+                "Proliferate-WACK-$appVersionText-android$debugSuffix.apk"
         }
     }
 }
@@ -130,9 +134,10 @@ val compileBridge = tasks.register<JavaCompile>("compileBridge") {
     description = "Compiles bridge/src for the app (without the desktop-only command-line tools)."
     source = fileTree(File(repo, "bridge/src")) {
         include("**/*.java")
-        exclude("mtgar/bridge/ProliferateMain.java", "mtgar/bridge/ScriptedGame.java",
+        // ProliferateMain is in: Notices, AppUpdate and TesterServer use its small helpers (diskFull, cannotWriteText)
+        exclude("mtgar/bridge/ScriptedGame.java",
             "mtgar/bridge/SnapshotGame.java", "mtgar/bridge/Client.java",
-            "mtgar/bridge/P2p.java", "mtgar/bridge/Meet.java")   // fork: WebRTC is desktop only
+            "mtgar/bridge/DesktopRtc.java")   // fork: the PC's WebRTC library; the phone has AndroidRtc
     }
     // the desktop jar only to compile (LiveGame names forge.GuiDesktop, never used on the phone: Platform.setForgeGui)
     classpath = files(forgeDesktopJar)
@@ -170,7 +175,8 @@ val bridgeJar = tasks.register<Jar>("bridgeJar") {
 // R22 artsweep: Forge sources fixed for Android (calls a phone does not have, e.g. Matcher.replaceAll(Function), API 34)
 // are compiled here and replace their classes in forge-game's jar for the APK. The PC keeps Forge's jars; they get the
 // same source at their next Forge build (the fix is the same behaviour on the PC).
-val forgePatchSources = listOf("forge-game/src/main/java/forge/game/ability/effects/SacrificeEffect.java")
+// 0.7.0: none: the newest Forge has no such call any more (SacrificeEffect was fixed there)
+val forgePatchSources = listOf<String>()
 val compileForgePatches = tasks.register<JavaCompile>("compileForgePatches") {
     description = "Compiles the Forge sources patched for Android (R22 artsweep)."
     source = files(forgePatchSources.map { File(forgeDir, it) }).asFileTree
@@ -197,6 +203,50 @@ val forgeGamePatched = tasks.register<Jar>("forgeGamePatched") {
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
 }
+
+// fork, 0.7.0: a method reference like mapToLong(Pair<Integer, Integer>::getLeft) works on a PC (Integer, widened to long), but
+// D8 casts the value to Long and the phone's game ends with a ClassCastException. javac and lint don't see it, so the
+// build looks through Forge and the bridge and stops at one. (Use a lambda: p -> p.getLeft().)
+val checkNumberRefs = tasks.register("checkNumberRefs") {
+    description = "Stops the build at a method reference that D8 would give the wrong number type."
+    dependsOn(bridgeJar, forgeGamePatched)
+    val jars = files(bridgeJar.flatMap { it.archiveFile }, forgeGamePatched.flatMap { it.archiveFile },
+        forgeJar("forge-core"), forgeJar("forge-ai"), forgeJar("forge-gui"))
+    inputs.files(jars)
+    val done = layout.buildDirectory.file("forge-patches/number-refs.txt")
+    outputs.file(done)
+    doLast {
+        // looked at by hand: these maps hold Doubles
+        val fine = setOf("forge/deck/DeckgenUtil prepareWeightedRandomizedCardPool", "forge/gamemodes/rogue/RogueCustomDeckGenerator getWeightedSynergyCards")
+        val found = mutableListOf<String>()
+        var seen = 0
+        for (jar in jars) ZipFile(jar).use { z ->
+            for (e in z.entries()) {
+                if (!e.name.endsWith(".class") || e.name.startsWith("META-INF")) continue
+                val cls = e.name.removeSuffix(".class")
+                org.objectweb.asm.ClassReader(z.getInputStream(e).readBytes()).accept(object : org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                    override fun visitMethod(a: Int, method: String, d: String, s: String?, x: Array<String>?) =
+                        object : org.objectweb.asm.MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                            override fun visitInvokeDynamicInsn(n: String, desc: String, boot: org.objectweb.asm.Handle, vararg g: Any) {
+                                if (boot.owner != "java/lang/invoke/LambdaMetafactory") return
+                                seen++
+                                val wanted = (g[0] as org.objectweb.asm.Type).returnType.descriptor
+                                val h = g[1] as org.objectweb.asm.Handle
+                                val gives = org.objectweb.asm.Type.getReturnType(h.desc).descriptor
+                                val box = mapOf("J" to "Ljava/lang/Long;", "D" to "Ljava/lang/Double;", "F" to "Ljava/lang/Float;")[wanted]
+                                if (box != null && gives.startsWith("L") && gives != box && "$cls $method" !in fine)
+                                    found += "$cls $method: ${h.owner}.${h.name}"
+                            }
+                        }
+                }, org.objectweb.asm.ClassReader.SKIP_FRAMES or org.objectweb.asm.ClassReader.SKIP_DEBUG)
+            }
+        }
+        if (seen < 1000) throw GradleException("checkNumberRefs saw only $seen lambdas: it no longer looks at the right files")
+        if (found.isNotEmpty()) throw GradleException("Wrong number type on Android, use a lambda instead of the method reference:\n  " + found.joinToString("\n  "))
+        done.get().asFile.writeText("$seen lambdas, none wrong\n")
+    }
+}
+tasks.named("preBuild") { dependsOn(checkNumberRefs) }
 
 // ---------------------------------------------------------------------------------------------------- the content
 
@@ -311,5 +361,7 @@ dependencies {
     // Netty: only the modules the bridge uses (HTTP, WebSocket, TLS client), not netty-all with its native transports
     implementation("io.netty:netty-codec-http:4.1.115.Final")
     implementation("io.netty:netty-handler:4.1.115.Final")
+    // fork: direct connections between friends (AndroidRtc): Google's WebRTC, built by github.com/webrtc-sdk (BSD-3)
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }

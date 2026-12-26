@@ -67,7 +67,7 @@ final class CardSyncTests {
     // ------------------------------------------------------------------ the small world
 
     static final String C = "cardsfolder/", T = "tokenscripts/", E = "editions/";
-    static final String DEAL = C + "d/dark_deal.txt", RACK = C + "s/scroll_rack.txt", WARD = C + "t/timely_ward.txt",
+    static final String DEAL = C + "d/dark_deal.txt", RACK = C + "s/scroll_rack.txt",
             UPCOMING = C + "upcoming/princess_irulan_corrino.txt", MOVED = C + "p/princess_irulan_corrino.txt",
             OLD = C + "z/zz_old_card.txt", NEW = C + "z/zz_new_card.txt", HAND = C + "z/zz_hand_card.txt",
             TOKEN = T + "zz_ours_token.txt", NEW_TOKEN = T + "zz_new_token.txt", EDITION = E + "Zz Ours.txt", LIST = "proliferate-cards.json";
@@ -105,7 +105,7 @@ final class CardSyncTests {
                     ours.put(rel, Files.readString(p));
                 }
             }
-            check(ours.containsKey(DEAL) && ours.containsKey(RACK) && ours.containsKey(WARD) && ours.containsKey(UPCOMING), "the four real cards these tests use are in engine/patches");
+            check(ours.containsKey(DEAL) && ours.containsKey(RACK) && ours.containsKey(UPCOMING), "the three real cards these tests use are in engine/patches");
             ours.put(TOKEN, token("Zz Ours", "2/2"));
             ours.put(EDITION, edition("2026-02-02"));
             for (var e : ours.entrySet()) {
@@ -826,7 +826,9 @@ final class CardSyncTests {
             String refused = C + "z/zz_refused_card.txt", broken = C + "z/zz_broken_card.txt";
             w.forge.put(refused, card("Zz Refused Card", "1/1").replace("Oracle:", "A:AB$ Draw | Cost$ T | ZzNewerWord$ True\nOracle:"));
             JsonObject job = job(w);
-            check(job.has("error") && job.get("error").getAsString().equals("None of these cards could be installed: they need a newer version of Proliferate."), "every card refused: " + job);
+            check(!job.has("error"), "every card waits for a newer engine: nothing went wrong: " + job);
+            JsonObject again = w.sync().summary(w.sync().check(false, new CardSync.Progress()));
+            check(again.getAsJsonObject("later").get("new").getAsInt() == 1 && again.get("new").getAsInt() == 1, "the next check says that it waits: " + again);
             check(job.getAsJsonObject("result").getAsJsonArray("failed").size() == 1, "the list is still there: " + job);
             w.forge.put(broken, "ManaCost:1 G\nTypes:Creature Elf\nPT:1/1\nOracle:\n");
             job = job(w);

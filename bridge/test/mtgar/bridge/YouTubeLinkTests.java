@@ -52,7 +52,7 @@ final class YouTubeLinkTests {
         for (Path p : files) {
             String t = Files.readString(p, StandardCharsets.UTF_8), low = t.toLowerCase();
             LiveTests.check(!low.contains("youtube.com/iframe_api"), "YouTube's code never runs in the app's page: " + p.getFileName());
-            if (!p.getFileName().toString().equals("musicbox.js"))
+            if (!List.of("musicbox.js", "player.html").contains(p.getFileName().toString()))   // "music together", and the page its player sits in
                 LiveTests.check(!low.contains("youtube.com/embed") && !low.contains("youtube-nocookie"), "no embedded YouTube player: " + p.getFileName());
             Matcher m = link.matcher(t);
             while (m.find()) {

@@ -139,6 +139,7 @@ public final class TesterServer {
         t.app.value.setRecords(records == null ? null : records.toPath());
         t.myDecks.mkdirs();
         t.results.mkdirs();
+        if (Platform.ANDROID) AppUpdate.startBackground(0);   // fork: new versions of the Android app
         return t;
     }
 

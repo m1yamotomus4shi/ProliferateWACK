@@ -157,3 +157,26 @@ html.online-off .nav-item[data-route="online"] .label::after { content: "Soon"; 
 .ol-saved p { margin: 0; }
 .ol-resuming > :not(#olGResume):not(.ol-g-row) { display: none; }
 .ol-resuming #olGReady { display: none; }
+/* fork: the host's deck while the room is open; playlists */
+.ol-hdeck { margin-top: 16px; } .ol-hdeck[hidden] { display: none; }
+.mb-list { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; } .mb-list[hidden] { display: none; }
+.mb-reader { position: fixed; left: 0; bottom: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; border: 0; z-index: -1; }
+/* fork 0.7.0: "Good connection · 19 ms" on one line, also on a phone */
+.ol-good, .ol-ok, .ol-warn { white-space: nowrap; }
+/* fork 0.7.0: the mini player: 200 x 200 of video (YouTube's least) and one line */
+.mb-mini .mb-panel { width: 202px; }
+.mb-mini .mb-head { gap: 2px; padding: 2px 2px 2px 8px; font-size: 12px; }
+.mb-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-mini .mb-head b { flex: 1; font-weight: 600; margin-left: 4px; }
+.mb-mini .mb-spacer, .mb-mini .mb-vol, .mb-mini:not(.mb-held) .mb-now, .mb-mini.mb-held .mb-now > :not(.btn) { display: none; }
+.mb-mini .mb-x { min-width: 26px; height: 28px; }
+@media (max-width: 640px) { .mb-mini .mb-x { min-width: 34px; height: 36px; } }
+
+/* fork 0.7.0: copy decks between a PC and a phone (common/deckcopy.js) */
+.dc-mode { margin-bottom: 12px; max-width: 100%; }
+.dc-code { font: 700 clamp(22px, 7vw, 34px)/1.2 ui-monospace, Consolas, monospace; letter-spacing: .04em; text-align: center; padding: 16px 8px; margin: 4px 0; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .28); user-select: all; white-space: nowrap; }
+.dc-in { flex: 1 1 180px; min-width: 0; font-family: ui-monospace, Consolas, monospace; text-transform: uppercase; }
+.dc-in::placeholder { opacity: .45; }
+.dc-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.dc-good { color: var(--good); }
+.dc-bad { color: var(--bad, #ff8a80); }

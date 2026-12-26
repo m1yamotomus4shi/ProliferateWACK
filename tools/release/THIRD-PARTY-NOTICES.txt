@@ -52,6 +52,20 @@ Other (see the project for its licence):
   mp3-wav (com.sipgate)
   Java Servlet API (javax.servlet) - CDDL 1.1 / GPL v2 with Classpath Exception
 
+Direct connections between players (WebRTC)
+-------------------------------------------
+webrtc-java (Windows app) - Copyright Alex Andres - Apache License 2.0 - https://github.com/devopvoid/webrtc-java
+WebRTC for Android (Android app), built by webrtc-sdk - https://github.com/webrtc-sdk/android
+Both contain WebRTC - Copyright (c) 2011, The WebRTC project authors - BSD 3-Clause - https://webrtc.org . Its licence,
+its patent grant and those of the libraries inside it: webrtc.txt (About & Help > Credits and legal).
+
+Android app only
+----------------
+RSS Reader (com.apptasticsoftware) - MIT; tinylog - Apache License 2.0; Sentry for Java - MIT (part of Forge's error
+reports, which this app never starts: nothing is sent); xmlpull - public domain.
+The Android app has no Java runtime of its own and leaves out Jetty, TwelveMonkeys, MiG Layout, java-image-scaling,
+the JLayer family, jUPnP, mp3-wav and the Servlet API.
+
 Java runtime (runtime\)
 -----------------------
 Eclipse Temurin / OpenJDK 17 - GNU GPL v2 with the Classpath Exception. Its licence files are in runtime\legal\.
@@ -66,5 +80,8 @@ Icons, logo and brand art were drawn for Proliferate. No web fonts are bundled (
 Online services used at runtime (not bundled)
 ---------------------------------------------
 Scryfall (card images, card data, prices) - https://scryfall.com
+ntfy.sh (introduces players who use a game code, encrypted) - https://ntfy.sh
+Google and Cloudflare STUN servers (a device's own public address, for direct connections)
+YouTube (music together, only when used) - https://www.youtube.com/t/terms - https://policies.google.com/privacy
 Commander Spellbook (combo data, only when online insights are switched on) - https://commanderspellbook.com
 GitHub (app and card updates) - https://github.com

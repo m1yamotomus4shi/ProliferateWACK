@@ -157,6 +157,37 @@ final class AppUpdate {
         return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac");
     }
 
+    /** Fork 0.7.0: a release without an Android app (its latest.json has no "android" entry) is not offered on a phone. */
+    static final class NoAndroidBuild extends NotAvailable {
+        NoAndroidBuild(String version) { super("latest.json for " + version + " has no Android app"); }
+    }
+
+    /**
+     * Fork 0.7.0: the Android app looks for new versions of the Android app only: latest.json's "android" entry ({url, size,
+     * sha256, signature} of the .apk). It never sees the Windows files, and a PC never sees the .apk. The phone downloads and
+     * checks it, then hands it to Android (Platform.installApp), which asks the player and refuses an app signed with
+     * another key than the installed one.
+     */
+    static boolean phone() {
+        String forced = System.getProperty("proliferate.updatePlatform");
+        return forced != null ? forced.equals("android") : Platform.ANDROID;
+    }
+
+    /** The release key's signature. A phone whose Android doesn't know Ed25519 relies on https, the SHA-256 and Android's own check. */
+    private static boolean signed(String publicKey, Manifest m, String sha) {
+        return Release.verify(publicKey, m.version, sha, m.signature) || phone() && !Release.canVerify() && sha.equalsIgnoreCase(m.sha256);
+    }
+
+    static Path apk(Manifest m) { return Release.updatesDir().resolve("Proliferate-" + m.version + ".apk"); }
+
+    private static boolean apkHere(Manifest m) {
+        try {
+            return m != null && Files.isRegularFile(apk(m)) && Files.size(apk(m)) == m.size;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     /** Where the Mac build sends you for a new version. */
     static final String DOWNLOAD_PAGE = "https://github.com/m1yamotomus4shi/ProliferateWACK/releases/latest";
 
@@ -187,7 +218,10 @@ final class AppUpdate {
         if (!Release.validVersion(version)) throw new IOException("latest.json has no valid version");
         JsonObject src = o;   // 2026-12-17: where this flavour's zip is described
         boolean storedFriends = "friends".equals(str(o, "flavour"));
-        if (friends) {
+        if (phone()) {
+            if (o.has("android") && o.get("android").isJsonObject()) src = o.getAsJsonObject("android");
+            else if (!"android".equals(str(o, "platform"))) throw new NoAndroidBuild(version);
+        } else if (friends) {
             if (o.has("friends") && o.get("friends").isJsonObject()) src = o.getAsJsonObject("friends");
             else if (!storedFriends) throw new NoFriendsBuild(version);
         } else if (storedFriends) {
@@ -251,6 +285,10 @@ final class AppUpdate {
         if (latest != null && Release.isNewer(latest.version, Release.current())) {
             state = "available";
             message = "Proliferate " + latest.version + " is available.";
+            if (phone() && apkHere(latest)) {
+                state = "ready";
+                message = "Proliferate " + latest.version + READY_PHONE;
+            }
             Path root = packagedRoot();
             if (root != null && stagedVersion(root) != null && stagedVersion(root).equals(latest.version)) {
                 state = "ready";
@@ -277,6 +315,8 @@ final class AppUpdate {
 
     /** fb-0185 ("I restart the app and it is still in the older version asking for a restart"): only the button installs it. */
     static final String READY = " is ready. Press \"Restart to update\". Closing and opening Proliferate yourself doesn't install it.";
+
+    static final String READY_PHONE = " is downloaded. Press \"Install\"; your phone asks once more.";
 
     /** The version waiting in <root>/.update-new (complete and newer than this one), or null. */
     static String stagedVersion(Path root) {
@@ -324,7 +364,7 @@ final class AppUpdate {
             } catch (NoFriendsBuild e) {   // 2026-12-17: the friends build never turns into the public one by itself
                 finishCheck("friendsManual", null, e.getMessage());
                 return;
-            } catch (NoMacBuild e) {   // 2026-12-20 Mac app: a Windows-only release: nothing newer for this Mac
+            } catch (NoMacBuild | NoAndroidBuild e) {   // 2026-12-20 Mac app: a Windows-only release: nothing newer for this Mac (or phone)
                 finishCheck("upToDate", null, e.getMessage());
                 return;
             } catch (NotAvailable e) {
@@ -334,14 +374,14 @@ final class AppUpdate {
                 System.out.println("[update] check failed (offline?): " + e);
                 if (latest != null && Release.isNewer(latest.version, Release.current())) {   // keep offering what we already know
                     state = before.equals("ready") ? "ready" : "available";
-                    message = "Proliferate " + latest.version + (state.equals("ready") ? READY : " is available.");
+                    message = "Proliferate " + latest.version + (state.equals("ready") ? phone() ? READY_PHONE : READY : " is available.");
                 } else {
                     state = "offline";
                     message = messageFor("offline");
                 }
                 return;
             }
-            if (!Release.verify(c.publicKey(), m.version, m.sha256, m.signature)) {
+            if (!signed(c.publicKey(), m, m.sha256)) {
                 System.out.println("[update] latest.json for " + m.version + " has a bad signature; ignored.");
                 finishCheck("untrusted", null, null);
                 return;
@@ -363,7 +403,7 @@ final class AppUpdate {
         }
         Manifest waiting = latest;
         if (!state.equals("ready")) return;   // "Restart to update" was pressed meanwhile
-        if (waiting != null && Release.isNewer(m.version, waiting.version) && Release.verify(c.publicKey(), m.version, m.sha256, m.signature)) {
+        if (waiting != null && Release.isNewer(m.version, waiting.version) && signed(c.publicKey(), m, m.sha256)) {
             finishCheck("available", m, null);
             return;
         }
@@ -381,6 +421,7 @@ final class AppUpdate {
         if (m != null) {
             JsonObject stored = m.json();
             if (manualInstall()) stored.addProperty("platform", "mac");   // 2026-12-20 Mac app: read back by parseManifest
+            if (phone()) stored.addProperty("platform", "android");
             s.add("latest", stored);
         }
         else if (!outcome.equals("upToDate")) s.remove("latest");
@@ -390,6 +431,9 @@ final class AppUpdate {
         if (outcome.equals("available") && root != null && m.version.equals(stagedVersion(root))) {
             state = "ready";
             message = "Proliferate " + m.version + READY;
+        } else if (outcome.equals("available") && phone() && apkHere(m)) {
+            state = "ready";
+            message = "Proliferate " + m.version + READY_PHONE;
         } else {
             state = outcome;
             message = outcome.equals("available") ? "Proliferate " + m.version + " is available." : messageFor(outcome);
@@ -450,10 +494,10 @@ final class AppUpdate {
 
     /** Downloads m's zip into dir, checking size, SHA-256 and the signature. Returns the verified zip; deletes it on any mismatch. */
     static Path downloadVerified(Manifest m, String publicKey, Path dir) throws IOException, InterruptedException {
-        if (!Release.verify(publicKey, m.version, m.sha256, m.signature)) throw new IOException("the update's signature is not valid");
+        if (!signed(publicKey, m, m.sha256)) throw new IOException("the update's signature is not valid");
         Files.createDirectories(dir);
-        Path part = dir.resolve("Proliferate-" + m.version + "-windows.zip.part");
-        Path zip = dir.resolve("Proliferate-" + m.version + "-windows.zip");
+        String name = "Proliferate-" + m.version + (phone() ? ".apk" : "-windows.zip");
+        Path part = dir.resolve(name + ".part"), zip = dir.resolve(name);
         Files.deleteIfExists(part);
         downloadDone = 0;
         downloadTotal = m.size;
@@ -484,7 +528,7 @@ final class AppUpdate {
             throw e;
         }
         String sha = Release.hex(md.digest());
-        if (!sha.equalsIgnoreCase(m.sha256) || !Release.verify(publicKey, m.version, sha, m.signature)) {
+        if (!sha.equalsIgnoreCase(m.sha256) || !signed(publicKey, m, sha)) {
             Files.deleteIfExists(part);
             throw new IOException("the downloaded file does not match its signature (SHA-256 " + sha.substring(0, 12) + "...), so it was deleted");
         }
@@ -620,6 +664,11 @@ final class AppUpdate {
             Path zip = null;
             try {
                 zip = downloadVerified(m, c.publicKey(), Release.updatesDir());
+                if (phone()) {
+                    state = "ready";
+                    message = "Proliferate " + m.version + READY_PHONE;
+                    return;
+                }
                 Path root = packagedRoot();
                 if (root == null) {
                     state = "verified";
@@ -658,6 +707,7 @@ final class AppUpdate {
     static synchronized JsonObject apply(Runnable quit) throws IOException {
         if (Release.storeBuild()) return AppServer.error(messageFor("store"));
         if (manualInstall()) return AppServer.error("Get the new version from " + DOWNLOAD_PAGE + ".");
+        if (phone()) return install();
         Path root = packagedRoot();
         if (root == null) return AppServer.error("Installing updates works in the packaged app only.");
         String v = stagedVersion(root);
@@ -722,6 +772,40 @@ final class AppUpdate {
         o.addProperty("restarting", true);
         o.addProperty("version", v);
         return o;
+    }
+
+    /** The phone: hands the checked .apk to Android, which asks the player, ends this app and replaces it. */
+    private static JsonObject install() throws IOException {
+        Manifest m = latest;
+        if (m == null || !apkHere(m)) return AppServer.error("No downloaded update is ready. Download it first.");
+        Path f = apk(m);
+        if (!Release.sha256(f).equalsIgnoreCase(m.sha256)) {
+            Files.deleteIfExists(f);
+            state = "available";
+            message = "Proliferate " + m.version + " is available.";
+            return AppServer.error("The downloaded update was damaged. Download it again.");
+        }
+        Platform.installApp(f.toFile(), why -> {
+            state = "ready";
+            message = "Proliferate " + m.version + (why == null ? READY_PHONE : " could not be installed: " + why);
+            System.out.println("[update] not installed: " + (why == null ? "the player said no" : why));
+        });
+        message = "Your phone asks whether to install Proliferate " + m.version + ".";
+        JsonObject o = new JsonObject();
+        o.addProperty("ok", true);
+        o.addProperty("asking", true);
+        o.addProperty("version", m.version);
+        return o;
+    }
+
+    /** The phone, at a start: the .apk that was installed, or that nobody needs any more. */
+    private static void tidyPhone() {
+        Path keep = latest != null && Release.isNewer(latest.version, Release.current()) ? apk(latest) : null;
+        try (java.nio.file.DirectoryStream<Path> s = Files.isDirectory(Release.updatesDir()) ? Files.newDirectoryStream(Release.updatesDir(), "Proliferate-*.{apk,part}") : null) {
+            if (s != null) for (Path p : s) if (!p.equals(keep)) Files.deleteIfExists(p);
+        } catch (IOException | java.nio.file.DirectoryIteratorException e) {
+            System.out.println("[update] left a download for later: " + e);
+        }
     }
 
     /**
@@ -997,6 +1081,7 @@ final class AppUpdate {
         o.addProperty("state", cardsState);
         o.addProperty("available", commit != null && fresh + changed > 0 && !installed && !pending && !jobRunning);
         o.addProperty("pendingRestart", pending);
+        o.addProperty("inUseAsLooseFiles", st.get("inUseAsLooseFiles").getAsBoolean());   // fork: nothing to start again for (common/cardsin.js)
         if (pending && staged != null && staged.has("lastUpdate")) {
             JsonObject lu = staged.getAsJsonObject("lastUpdate");
             o.addProperty("pendingCommit", stagedCommit);
@@ -1022,6 +1107,7 @@ final class AppUpdate {
         if (started) return;
         started = true;
         loadState();
+        if (phone()) tidyPhone();
         Thread tidy = new Thread(() -> {
             try {
                 Thread.sleep(60_000);   // an updater that just started this version is done by then
@@ -1046,7 +1132,7 @@ final class AppUpdate {
             try {
                 for (long pause = wait * 1000; ; pause = 6 * 3600_000L) {   // fork: an app left open for days keeps looking (once a day each)
                     Thread.sleep(pause);
-                    if (!CardSync.shared().status().get("pendingRestart").getAsBoolean()) checkCards(false);   // cards that wait for the next start: nothing new on top
+                    if (!phone() && !CardSync.shared().status().get("pendingRestart").getAsBoolean()) checkCards(false);   // cards that wait for the next start: nothing new on top
                     if (Release.config().configured() && dueForCheck() && !Release.storeBuild()) check(true);
                 }
             } catch (Throwable e) {
@@ -1074,6 +1160,7 @@ final class AppUpdate {
         o.addProperty("version", Release.current());
         o.addProperty("flavour", Release.flavour());   // 2026-12-17: "public" | "friends"; an update keeps it
         o.addProperty("store", Release.storeBuild());   // 2026-12-18: updates come from the Microsoft Store
+        if (phone()) o.addProperty("phone", true);   // fork: Android installs it
         o.addProperty("manual", manualInstall());   // 2026-12-20 Mac app: a new version comes from the download page
         if (manualInstall()) o.addProperty("downloadPage", DOWNLOAD_PAGE);
         o.addProperty("channel", c.channel());
@@ -1101,7 +1188,11 @@ final class AppUpdate {
             app.addProperty("done", downloadDone);
             app.addProperty("total", downloadTotal);
         }
-        app.addProperty("canApply", state.equals("ready") && root != null);
+        app.addProperty("canApply", state.equals("ready") && (root != null || phone()));
+        if (phone()) {   // the download, Android's own copy of it, the installed app and its unpacked cards
+            app.addProperty("freeBytes", Release.dataDir().toFile().getUsableSpace());
+            app.addProperty("needBytes", 4 * (m == null ? 0 : m.size));
+        }
         if (root != null && !Release.storeBuild() && !manualInstall()) space(app, root, Release.updatesDir(), m == null ? 0 : m.size);
         Properties r = Updater.readProps(Release.resultFile());
         if (r.getProperty("id") != null) {

@@ -1,7 +1,8 @@
 # Privacy
 
 Proliferate has **no account, no analytics, no ads and no tracking**. Your decks, results and settings stay on your
-computer (`Documents\Proliferate`, and `%LOCALAPPDATA%\Proliferate` for the window profile and update files).
+computer (`Documents\Proliferate`, and `%LOCALAPPDATA%\Proliferate` for the window profile and update files) or, with the
+Android app, inside the app on your phone. This is the policy of **Proliferate: WACK Version**, an unofficial modified version.
 
 ## When it uses the network
 
@@ -12,12 +13,26 @@ computer (`Documents\Proliferate`, and `%LOCALAPPDATA%\Proliferate` for the wind
 | Game Changer list refresh | `api.scryfall.com` | when you press refresh in the bracket view | a fixed search |
 | Online deck insights (combos, synergy) | `backend.commanderspellbook.com`, `api.scryfall.com`, `data.scryfall.io` | only when you switch on online insights in the Deck Lab | the deck's card names |
 | App updates | `github.com`, `api.github.com`, GitHub's download servers | a check about once a day, a download only when you choose | nothing but the request (version check) |
-| Card updates | `api.github.com`, `raw.githubusercontent.com` (Forge's public repository) | a check about once a day; new cards install by themselves unless you turn that off in Settings > Card updates | nothing but the requests |
+| App updates (Android) | the same | the same; the phone asks for the Android app only, and Android asks you before it installs it | the same |
+| Card updates (PC) | `api.github.com`, `raw.githubusercontent.com` (Forge's public repository) | a check about once a day; new cards install by themselves unless you turn that off in Settings > Card updates | nothing but the requests |
 | Play with friends | your friends' computers on your home network, the relay set in Online rooms, or (with "Let friends join over the internet") your friends' computers over the internet | only while you host or join a room | the game, room code, player names you typed, the decks used, and your Proliferate version (so both sides can tell when one needs an update) |
 | Direct connections with game codes | `ntfy.sh`; STUN servers of Google and Cloudflare | when you open a room for friends anywhere, or join one with a game code | the connection details, encrypted with the game code; your public internet address (that is what STUN answers) |
 | TURN server (optional) | the server the host typed in Connection settings | only when a direct connection fails | the encrypted game traffic between host and friend |
+| Copy decks between a PC and a phone | your other device directly; `ntfy.sh` and the STUN servers above to find it | only when you press Copy to phone / Copy from PC | your deck lists, encrypted, only to the device that types the code; `ntfy.sh` sees only unreadable connection details |
 | Music together | `www.youtube.com` (a song's title, when you add it), `www.youtube-nocookie.com` (YouTube's player) | only when you add a song or press Listen along | what YouTube receives from any embedded video, including your internet address |
 | Links you click (Scryfall, EDHREC, Commander Spellbook, Ko-fi) | your browser opens the site | only when you click | what the site receives from any visit |
+
+**YouTube.** Music together uses YouTube's own player. By using it you agree to the
+[YouTube Terms of Service](https://www.youtube.com/t/terms), and the [Google Privacy Policy](https://policies.google.com/privacy)
+applies to what YouTube receives. Proliferate itself gets only a video's title and whether it can be played; the queue is kept
+in memory until the room closes. YouTube may set cookies in its player and show ads.
+
+**The Android app.** Its permissions: internet and network state (cards, playing with friends), Wi-Fi state and multicast
+(finding a game on your Wi-Fi), notifications and a foreground service (keeping an open room connected while another app is
+in front), staying awake (the same), vibration (when you're hit), and installing packages (its own updates, each one confirmed by you). It can't read your
+files, contacts, location, camera or microphone. If Android's backup is on, your decks, settings and results are part of
+your phone's backup in your Google account, like those of other apps; you can turn that off in Android's settings.
+Uninstalling the app deletes its data from the phone.
 
 **Online rooms and the relay.** Game messages through a relay are not end-to-end encrypted: whoever runs the relay
 could read what passes through it, including the deck lists sent in the lobby, the player names and each player's

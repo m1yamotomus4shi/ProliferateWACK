@@ -388,6 +388,7 @@ public final class Formats {
                     case "brawl" -> standardBrawlDeck();
                     default -> throw new IllegalArgumentException("no generator for " + spec.format());
                 };
+                if (d != null && !spec.format().equals("brawl100")) paper(d);   // 0.7.0
                 if (d != null && legality(spec.format(), d) == null) {
                     d.setName(seatName + "'s " + spec.label().split(" ·")[0] + " deck (" + d.getCommanders().get(0).getName() + ")");
                     return d;
@@ -398,6 +399,20 @@ public final class Formats {
         }
         throw new IllegalArgumentException(seatName + ": Forge could not generate a legal " + spec.label() + " deck"
                 + (last == null ? "" : " (" + last.getMessage() + ")"));
+    }
+
+    /** 0.7.0: Forge's generator now and then picks a card's digital version ("A-Faceless Haven"): the paper card instead. */
+    static void paper(Deck d) {
+        for (var section : d) {
+            forge.deck.CardPool pool = section.getValue();
+            for (var e : new ArrayList<>(pool.toFlatList())) {
+                if (!e.getName().startsWith("A-")) continue;
+                PaperCard real = FModel.getMagicDb().getCommonCards().getCard(e.getName().substring(2));
+                if (real == null) continue;
+                pool.remove(e, 1);
+                pool.add(real, 1);   // a second copy where only one is allowed: legality() refuses the deck, the next one is made
+            }
+        }
     }
 
     private static GameFormat standard() { return FModel.getFormats().getStandard(); }

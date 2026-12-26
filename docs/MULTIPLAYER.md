@@ -102,6 +102,11 @@ A direct connection for friends in other houses, with no server, port forwarding
 3. **Host:** paste it under **connect with codes**, press **Make reply**, and send the reply back.
 4. **Friend:** paste the reply and press **Connect**. The lobby opens as usual.
 
+PC and phone share `P2p.java` and `Meet.java`. Only the WebRTC library differs (`Rtc`): `DesktopRtc` (webrtc-java) and
+`android/.../AndroidRtc.java` (Google's library for Android), so a phone and a PC can use the same codes. While a room
+is open or joined by code, `RoomService` (a foreground service with a notification, told by `Platform.hold`) keeps the
+app running with another app in front.
+
 How it works (`bridge/src/mtgar/bridge/P2p.java`): a WebRTC data channel carries the friend's ordinary WebSocket to the
 host's friends' port, so room code, seat token, limits and hidden information work exactly as on a home network.
 Traffic is encrypted and goes straight between the two computers. Only STUN servers (Google, Cloudflare) are contacted,
@@ -292,6 +297,7 @@ and the open decision again).
 | `GET /api/online/lobby` | the host's view: `{hosting, code, format, started, lan:{enabled, listening, port, addresses, invite, link, error}, online:{enabled, status:"connecting|ready|error|off", code, relay, error}, seats[] (with "id", "app" and, in the game, "deciding": seconds the game has waited for that friend), chat[]}` |
 | `POST /api/online/start` | `{force}`: start; `{notReady:true}` when friends are not ready (force = AI takes their seats). Answers `{ws, players}` like `/api/game/start` |
 | `POST /api/online/kick` | `{id}`: before the start the friend leaves the room; during the game their seat concedes (`WebSocketServer.forfeit`) and their token can't rejoin |
+| `POST /api/online/away` | (fork) `{seat, do:"ai"\|"remove"}`: a friend's connection is gone during the game. `ai`: Forge's AI plays the seat until they reconnect, then they get it back; `remove`: they concede |
 | `POST /api/online/chat` | `{text}` |
 | `POST /api/online/stop` | close the room (and its game) |
 | `GET /api/online/discover` | R22 p2p: `{ok, games:[{name, code, port, address, invite, link, app, protocol, format, open, started, compatible}]}`, rooms answering on this network (not our own); takes ~1.2 s, the last result is reused for 1 s. `lobby.lan.discovery` = `on|off|error` |
@@ -427,8 +433,12 @@ Check it works: `https://relay.example.org/health` answers `ok`.
 The host's room has a 12-character game code; a friend types it in Join. `Meet.java` carries P2p's offer and reply over
 ntfy.sh (`-Dproliferate.signal=` for another ntfy server). Topic and AES-GCM key come from the code (PBKDF2), so the
 service sees neither codes nor addresses in the clear. ntfy.sh limits how many messages one address may send per day; a
-join uses one from the friend and one from the host. Manual codes work without the service. Desktop only.
+join uses one from the friend and one from the host. Manual codes work without the service. **Your last room** (Home, or Host) opens a room with the same deck, seats and game
+code (`meetCode` in `POST /api/online/host`).
 Test: `java bridge/Launcher.java test gameCode` (`MEET_REAL=1` uses ntfy.sh itself).
+
+**Copy decks** (`DeckCopy.java`, `common/deckcopy.js`) uses the same service and encryption with a code of its own: the
+device that gets the decks sends `{k:"d", id, c:offer}`, and the decks go directly over a data channel. No UPnP or open port.
 
 ## Continue a game (fork)
 
@@ -454,6 +464,15 @@ replaces it, and a game played to its end removes it. Stopping a game or closing
   toss: a `coin` message is ignored. "Flip until you lose" (Okaun, Zndrsplt) shows each flip, with the wins in a row.
 - **Ping.** `{"type":"ping","card":<id>}`, twice a second at most. The server tells the seats that can see that card, so a
   card in a hand is never given away. Middle mouse button by default (Settings > Cards and table), G, or the Ping button.
+- **Staying in the room** (0.7.0, `common/room.js`). A friend's link to the room is kept while they look at another screen; a bar
+  leads back. Opening the deck to edit it says "not ready"; the changed list is sent again on the way back. `POST /api/online/deck`
+  `{deck}` changes the host's own deck while the room is open (refused once the game has started).
+- **Chat at the table** (0.7.0, `table/chat.js`). The host's table talks to the game server directly, so `{"type":"chat","text"}` and
+  `{"type":"chat","log":true}` (answer: `{"type":"chatLog","chat":[...]}`) go through `WebSocketServer` to `OnlineHost.tableChat`; friends'
+  tables send the same over their own link. Invisible characters that turn text around are removed.
+- **Playlists** (0.7.0). `addAll` `{songs:[{id,title}]}` adds up to 100 at once (a friend: 100 waiting songs; the queue: 200), `clear`
+  empties the queue (a friend: only their own songs). YouTube refuses most songs on a page whose address is a number such as
+  `127.0.0.1`, so the player sits in `player.html`, loaded from `http://localhost` (the same server) in a frame.
 - **Music together** (`Music.java`, `common/musicbox.js`). The host's app keeps the queue and the position; each page plays
   the video in YouTube's own player and corrects itself when it is more than 1.2 s off. Nothing contacts YouTube before
   "Listen along" or adding a song. Friends may skip or remove their own songs; the host may allow them everything.
@@ -461,3 +480,9 @@ replaces it, and a game played to its end removes it. Stopping a game or closing
   checked by the host (type, size) and passed on. Kept in memory until the room closes. Settings > Cards and table.
 - **Connection settings > TURN.** For networks where no direct connection works. Only the host enters an address, a user
   name and a password (long-lived ones; providers that hand out short-lived ones don't work here). Friends need nothing.
+
+## Connection check (fork)
+
+While a room is open the host sends each friend `{"type":"rtt","n":7}` every 2.5 s; the lobby page answers with the same
+message. The middle of the last five times is `ms` in the seat list: under 150 ms good, under 400 OK, else slow. The lobby is
+sent again only when that grade changes. An older friend's app doesn't answer, and nothing is shown. Test: `connectionCheck`.

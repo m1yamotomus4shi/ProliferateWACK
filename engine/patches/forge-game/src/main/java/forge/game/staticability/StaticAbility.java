@@ -37,6 +37,7 @@ import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
 import forge.game.card.CardLists;
 import forge.game.card.CardState;
+import forge.game.card.CounterEnumType;
 import forge.game.cost.Cost;
 import forge.game.cost.CostPart;
 import forge.game.phase.PhaseHandler;
@@ -459,6 +460,14 @@ public class StaticAbility extends CardTraitBase implements IIdentifiable, Clone
             }
         }
 
+        if (hasParam("Station")) {
+            final int counters = this.hostCard.getCounters(CounterEnumType.CHARGE);
+            final int station = Integer.parseInt(getParam("Station"));
+            if (counters < station) {
+                return false;
+            }
+        }
+
         if (hasParam("CheckSVar")) {
             final int sVar = AbilityUtils.calculateAmount(this.hostCard, getParam("CheckSVar"), this);
             final String comparator = getParamOrDefault("SVarCompare", "GE1");
@@ -554,6 +563,10 @@ public class StaticAbility extends CardTraitBase implements IIdentifiable, Clone
 
     public int getMayPlayTurn() {
         return mayPlayTurn + (int)this.hostCard.getGame().getStack().getSpellsCastThisTurn().stream().filter(sp -> this.equals(sp.getMayPlay())).count();
+    }
+
+    public int getUsedThisTurn() {
+        return mayPlayTurn;
     }
 
     public void incMayPlayTurn() {

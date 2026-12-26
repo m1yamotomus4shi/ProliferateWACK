@@ -37,6 +37,9 @@ export function createPing(o) {
       p.el.style.transform = `translate(${r.left + r.width / 2 - R.left}px, ${r.top + r.height / 2 - R.top}px)`;
       p.el.style.setProperty('--ps', size + 'px');
       p.el.classList.toggle('tw-ping-low', r.top - R.top < 90);   // no room for the name above it
+      // the words stay whole on the screen beside a card at the edge
+      const x = r.left + r.width / 2 - R.left, half = (p.wide ||= p.el.lastElementChild.offsetWidth) / 2 + 6;
+      p.el.lastElementChild.style.left = `${half * 2 < R.width ? Math.max(half - x, Math.min(R.width - half - x, 0)) : 0}px`;
     }
     if (live.size) frame = requestAnimationFrame(follow);
   }

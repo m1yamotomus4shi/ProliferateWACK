@@ -118,6 +118,11 @@ final class CardPictureTests {
         String list = String.valueOf(DeckImport.parse("list", "1 Moon-Circuit Hacker\n1 Thousand-Faced Shadow (NEO)\n1 A-Satoru Umezawa\n57 Island", false).deck().getMain().toFlatList());
         System.out.println("  a list with two paper names and one A- name: " + list);
         check(!list.contains("A-Moon") && !list.contains("A-Thousand"), "a list gets the version it names: paper");
+        // the generator picks a digital version only now and then: here there is one for certain
+        forge.deck.Deck mixed = DeckImport.parse("list", "1 A-Faceless Haven\n59 Island", false).deck();
+        check(mixed.getMain().toFlatList().toString().contains("A-Faceless Haven"), "the digital version is in the deck");
+        Formats.paper(mixed);
+        check(!mixed.getMain().toFlatList().toString().contains("A-Faceless") && mixed.getMain().toFlatList().toString().contains("Faceless Haven") && mixed.getMain().countAll() == 60, "its paper card instead: " + mixed.getMain().countAll());
         List<String> alchemy = new ArrayList<>();
         for (String format : new String[] { "brawl", "oathbreaker", "brawl100" }) {
             Formats.Spec spec = new Formats.Spec(format, "", 0, "random", "random");

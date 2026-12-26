@@ -1172,7 +1172,16 @@ public class BridgeController extends PlayerControllerHuman {
         try { own = ChoiceWords.digUntil(sa, message); if (own == null) own = ChoiceWords.copyPermanent(sa, message);
             if (own == null) own = ChoiceWords.sacrifice(sa, message); if (own == null) own = ChoiceWords.offered(sa, player, message); } catch (RuntimeException e) { /* Forge's words */ }
         String m = own != null ? own : sa != null && sa.getHostCard() != null ? HeadlessGui.plainer(sa.getHostCard().getName(), asked) : asked;   // 0.3.3 (staples audit #8)
-        return withSource(sa, () -> super.confirmAction(sa, mode, m, options, cardToShow, params));
+        // 0.7.0 (newer Forge): "affected cards" would ask with the ability's own card instead of the one it is about (may-cast offers, reveals)
+        Map<String, Object> plain = params;
+        if (params != null && params.containsKey(AFFECTED_CARDS)) {
+            plain = new java.util.HashMap<>(params);
+            plain.remove(AFFECTED_CARDS);
+            plain.remove(AFFECTED_CARDS_SEEN);
+            if (plain.isEmpty()) plain = null;
+        }
+        Map<String, Object> p = plain;
+        return withSource(sa, () -> super.confirmAction(sa, mode, m, options, cardToShow, p));
     }
 
     // ------------------------------------------------------------------ 0.3.3 checklist: votes, directions, bare choices
@@ -2028,8 +2037,46 @@ public class BridgeController extends PlayerControllerHuman {
 
     /** fb-0168: "discard cards equal to the difference" with fewer cards than that works out below zero: nothing to discard, no question. */
     @Override
-    public CardCollectionView chooseCardsToDiscardFrom(Player p, SpellAbility sa, forge.game.card.CardCollection valid, int min, int max, CardCollectionView visibleToChooser) {
-        return max <= 0 ? forge.game.card.CardCollection.EMPTY : super.chooseCardsToDiscardFrom(p, sa, valid, Math.max(0, min), max, visibleToChooser);
+    public CardCollectionView chooseCardsToDiscardFrom(Player p, SpellAbility sa, forge.game.card.CardCollection valid, int min, int max, forge.game.player.DelayedReveal delayedReveal) {
+        return max <= 0 ? forge.game.card.CardCollection.EMPTY : super.chooseCardsToDiscardFrom(p, sa, valid, Math.max(0, min), max, delayedReveal);
+    }
+
+    /**
+     * 0.7.0 (Forge 2.0.17): Forge now asks surveil with its scry window (top of the library / graveyard piles). Our table keeps
+     * its own two questions, as before the engine update: which cards go to the graveyard, then the order of the rest.
+     */
+    @Override
+    public org.apache.commons.lang3.tuple.ImmutablePair<forge.game.card.CardCollection, forge.game.card.CardCollection> arrangeForSurveil(forge.game.card.CardCollection topN) {
+        getGame().getUndoManager().barrier("Surveil");
+        forge.util.Localizer loc = forge.util.Localizer.getInstance();
+        forge.game.card.CardCollection toGrave = null, toTop = null;
+        tempShowCards(topN);
+        try {
+            if (topN.size() == 1) {
+                forge.game.card.CardView view = topN.getFirst().getView();
+                getGui().setCard(view);
+                boolean keep = forge.gamemodes.match.input.InputConfirm.confirm(this, view,
+                        loc.getMessage("lblPutCardsOnTheTopLibraryOrGraveyard", forge.util.CardTranslation.getTranslatedName(view.getName())),
+                        true, List.of(loc.getMessage("lblLibrary"), loc.getMessage("lblGraveyard")));
+                if (keep) toTop = topN; else toGrave = topN;
+            } else {
+                var cards = forge.game.GameEntityView.getMap(topN);
+                toGrave = new forge.game.card.CardCollection();
+                cards.addToList(getGui().many(loc.getMessage("lblSelectCardsToBePutIntoTheGraveyard"), loc.getMessage("lblCardsToPutInTheGraveyard"),
+                        -1, cards.getTrackableKeys(), null), toGrave);
+                topN.removeAll(toGrave);
+                if (topN.size() == 1) toTop = topN;
+                else if (!topN.isEmpty()) {
+                    var rest = forge.game.GameEntityView.getMap(topN);
+                    toTop = new forge.game.card.CardCollection();
+                    rest.addToList(getGui().order(loc.getMessage("lblArrangeCardsToBePutOnTopOfYourLibrary"), loc.getMessage("lblTopOfLibrary"),
+                            rest.getTrackableKeys(), null), toTop);
+                }
+            }
+        } finally {
+            endTempShowCards();
+        }
+        return org.apache.commons.lang3.tuple.ImmutablePair.of(toTop, toGrave);
     }
 
     /** Choose exactly n of these cards to discard; null when the player pressed Back. */

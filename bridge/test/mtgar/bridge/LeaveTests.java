@@ -270,7 +270,7 @@ final class LeaveTests {
         c.play = d -> cast(d, option);
         c.leaveAt = nth(n);
         if (List.of("Slaughter the Strong", "Izzet Charm", "Selective Adaptation", "Demonic Tutor", "Clone").contains(card)) c.expect = card;
-        else if (card.equals("Adorable Kitten")) c.expect = n == 1 ? "roll to modify" : lines[0].indexOf("Night Shift") == lines[0].lastIndexOf("Night Shift") ? "pay 1 life" : "modify die result";
+        else if (card.equals("Adorable Kitten")) c.expect = n == 1 ? "modify die result" : "choose rolls";   // newer Forge: which card, then which dice, then its cost
         else if (card.equals("Order of Succession")) c.expect = n == 1 ? "choose a direction" : card;
         return c;
     }
@@ -1361,7 +1361,9 @@ final class LeaveTests {
             }
             g.join(30000);
             LiveTests.check(!g.isAlive() && result[0] != null && error[0] == null, what + "the first game ends, " + error[0]);
-            if (!atHers) LiveTests.check(!result[0].get("eliminated").toString().contains("Ashling"), what + "she wasn't out in the first game: " + result[0].get("eliminated"));
+            // 0.7.0: who concedes or is removed is out at once, also while you are asked; whose connection is gone still has time
+            boolean atOnce = b == Before.CONCEDED || b == Before.REMOVED;
+            if (!atHers) LiveTests.check(atOnce == result[0].get("eliminated").toString().contains("Ashling"), what + "out in the first game: " + atOnce + ", " + result[0].get("eliminated"));
             until(() -> !first.of("gameOver").isEmpty(), 5000, () -> what + "your result comes");
             if (!out && b != Before.BACK) until(() -> !second.of("gameOver").isEmpty(), 5000, () -> what + "her result comes");
             if (b == Before.CONCEDED_AT_THE_END) she.page.send(BoardsQaTests.concede());

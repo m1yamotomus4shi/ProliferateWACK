@@ -41,7 +41,7 @@
 .tw-foil[hidden] { display: none; }
 .tw-face:has(> .tw-foil), .tw-prev-img:has(> .tw-foil), .lk-card { isolation: isolate; }
 
-dialog.lk { width: min(680px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid rgba(226, 195, 138, .35); border-radius: 16px; background: #10172a; color: #e9edf7; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; overflow: auto; }
+dialog.lk { width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid rgba(226, 195, 138, .35); border-radius: 16px; background: #10172a; color: #e9edf7; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; overflow: auto; }
 dialog.lk::backdrop { background: rgba(3, 5, 12, .66); }
 .lk header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 8px; }
 .lk h2 { margin: 0; font-size: 20px; }
@@ -76,3 +76,47 @@ dialog.lk::backdrop { background: rgba(3, 5, 12, .66); }
 .lk-crop canvas.lk-sleeve { width: 190px; } .lk-crop canvas.lk-mat { width: min(100%, 520px); }
 .lk-crop .lk-row { grid-auto-flow: column; align-items: center; } .lk-crop input[type=range] { width: 240px; accent-color: #f4b860; }
 @media (max-width: 560px) { .lk-two { grid-template-columns: 1fr; } .lk-show { min-height: 0; } }
+/* fork: you are hit (table/hurt.js). The layer lies over the table, not in what moves: the edge and the number stand still */
+.tw-hurt, .tw-blow, .tw-blow-edge, .tw-blow-cracks, .tw-blow-cracks > svg { position: absolute; inset: 0; pointer-events: none; }
+.tw-hurt { z-index: 60; overflow: hidden; } .tw-hurt.tw-hurt-last { z-index: 100; }
+.tw-blow-cracks > svg { width: 100%; height: 100%; }
+.tw-blow-edge { opacity: 0; background: radial-gradient(ellipse 72% 72% at 50% 50%, transparent 66%, color-mix(in srgb, var(--c) 45%, transparent) 88%, color-mix(in srgb, var(--c) 88%, #200) 100%); }
+.tw-blow-burst { position: absolute; margin: 0; translate: -50% -50%; border-radius: 50%; mix-blend-mode: screen; background: radial-gradient(circle closest-side, #fff0cf 0, var(--c) 32%, transparent 100%); }
+.tw-blow-chip { position: absolute; opacity: 0; background: var(--c); clip-path: polygon(50% 0, 100% 80%, 0 100%); } .tw-blow-chip:nth-of-type(2n) { background: #ffd98a; }
+.tw-crack-dark, .tw-crack-light, .tw-crack-thick { fill: none; stroke-linejoin: bevel; stroke-linecap: round; }
+.tw-crack-dark { stroke: rgba(0, 0, 0, .8); stroke-width: 5; } .tw-crack-thick { stroke: #ffe3a8; stroke-width: 2.6; } .tw-crack-light { stroke: #ffd98a; stroke-width: 1.1; }
+.tw-blow > b { position: absolute; translate: -50% -50%; opacity: 0; line-height: 1; font-weight: 900; white-space: nowrap; color: var(--c); -webkit-text-stroke: 3px #180306; paint-order: stroke fill; }
+/* the Look window: a small table that shows every choice at once */
+.lk-all { display: grid; grid-template-columns: 340px 1fr; gap: 24px; align-items: start; }
+.lk-all .lk-side { display: grid; gap: 14px; min-width: 0; }
+.lk-mini { position: relative; height: 330px; overflow: hidden; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); background: radial-gradient(ellipse at 50% 30%, #1c2745, #0b1020); }
+.lk-mini-mat { position: absolute; inset: 27% 0 0; background-size: cover; background-position: center; border-top: 1px solid rgba(255, 255, 255, .14); }
+.lk-mini[data-mat="soft"] .lk-mini-mat { opacity: .45; } .lk-mini[data-mat="normal"] .lk-mini-mat { opacity: .7; } .lk-mini[data-mat="bright"] .lk-mini-mat { opacity: .95; }
+.lk-mini .lk-card { position: absolute; left: 26px; top: 82px; width: 158px; font-size: 13px; z-index: 1; }
+.lk-back { position: absolute; right: 34px; top: 126px; width: 96px; aspect-ratio: 366 / 512; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .25); background: radial-gradient(ellipse, #8a5a2b 0 34%, #2a1a0c 36%) center / cover; box-shadow: 3px 3px 0 #0008, 6px 6px 0 #0005; }
+.lk-foe { position: absolute; left: 50%; top: 14px; translate: -50% 0; padding: 5px 14px; border-radius: 99px; background: rgba(0, 0, 0, .45); font-size: 12.5px; color: #c4cde0; z-index: 1; }
+.lk-under { margin: 8px 0 0; text-align: center; color: #a5b0c6; font-size: 12.5px; }
+@media (max-width: 480px) { .lk-tabs { padding: 0 10px; } .lk-tabs button { padding: 9px 9px; font-size: 14px; } }
+@media (max-width: 760px) { .lk-all { grid-template-columns: 1fr; } .lk-mini { height: 250px; } .lk-mini .lk-card { top: 40px; width: 140px; font-size: 11.5px; } .lk-back { top: 74px; } }
+
+/* fork: a card somebody else plays, with what it does (table/showcard.js) */
+.tw-show { position: absolute; left: 12px; bottom: calc(var(--tw-bottom-h, 180px) + 12px); z-index: 58; width: min(400px, 36vw); box-sizing: border-box; padding: 8px 12px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--t-accent) 55%, transparent); background: linear-gradient(var(--t-panel), var(--t-panel)), var(--t-bg1, #0e1524); box-shadow: 0 14px 40px rgba(0, 0, 0, .55); cursor: pointer; font-size: 14px; line-height: 1.42; }
+.tw-show.tw-in { animation: tw-zoomin var(--t-med) var(--t-ease); }
+.tw-show > header { display: flex; align-items: center; gap: 2px; min-height: 32px; } .tw-show > header > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-dim); } .tw-show > header b { color: var(--t-accent); }
+.tw-show > header button { flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--t-ink); font-size: 20px; line-height: 1; cursor: pointer; display: grid; place-items: center; } .tw-show > header button:hover { background: rgba(255, 255, 255, .09); } .tw-show > header button:disabled { opacity: .25; }
+.tw-show-main { display: flex; gap: 12px; align-items: flex-start; } .tw-show-pic { flex: none; width: 112px; } .tw-show-pic img { width: 100%; display: block; border-radius: 7px; } .tw-show-pic:empty { display: none; }
+.tw-show-txt { flex: 1; min-width: 0; max-height: min(340px, 40vh); overflow: hidden; display: flex; flex-direction: column; gap: 6px; } .tw-show-txt.tw-more { -webkit-mask: linear-gradient(#000 84%, transparent); mask: linear-gradient(#000 84%, transparent); }
+.tw-show-txt > * { flex: none; } .tw-show-name { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; }
+.tw-show-lines { display: grid; gap: 6px; } .tw-show-lines p { margin: 0; } .tw-cl > b:first-child { display: inline-block; margin-right: 4px; padding: 0 7px; border-radius: 5px; background: color-mix(in srgb, var(--t-accent) 20%, transparent); color: var(--t-accent); font-size: .86em; font-weight: 650; }
+.tw-show-to { padding: 3px 8px; border-radius: 6px; background: rgba(255, 90, 70, .16); } .tw-show-you { color: var(--t-dim); font-size: .92em; } .tw-show-you b { color: var(--t-ink); }
+.tw-pin-show { align-self: flex-start; min-height: 40px; }
+.tw-table.tw-m .tw-show { left: 6px; right: 6px; width: auto; bottom: auto; top: calc(var(--m-st, 0px) + 92px); padding: 4px 10px 10px; font-size: 13.5px; } .tw-table.tw-m .tw-show > header button { width: 42px; height: 40px; }
+.tw-table.tw-m .tw-show-pic { width: 88px; } .tw-table.tw-m .tw-show-txt { max-height: 30vh; }
+.tw-table.tw-m-land .tw-show { right: auto; width: min(440px, 58vw); top: calc(var(--m-st, 0px) + 46px); } .tw-table.tw-m-land .tw-show-txt { max-height: 48vh; }
+
+/* fork: the log in short (table/logstory.js) */
+.tw-log .tw-logturn { display: flex; align-items: center; gap: 8px; } .tw-log .tw-logturn:has(.tw-logmore) { cursor: pointer; }
+.tw-logwho { flex: 1; min-width: 0; } .tw-logland { margin-left: 6px; font-weight: 500; color: var(--t-dim); } .tw-logland .tw-logcard { color: inherit; font-weight: 500; }
+.tw-log .tw-logmore { flex: none; min-height: 0; padding: 1px 9px; border: 1px solid var(--t-line); border-radius: 999px; background: none; color: var(--t-dim); font-size: 11.5px; font-weight: 650; cursor: pointer; } .tw-log .tw-logmore:hover, .tw-log .tw-logmore[aria-expanded="true"] { color: var(--t-ink); border-color: var(--t-accent); }
+.tw-logline.tw-logme { border-left-color: var(--t-accent); background: color-mix(in srgb, var(--t-accent) 8%, transparent); }
+.tw-table.tw-m .tw-log .tw-logturn { min-height: 38px; } .tw-table.tw-m .tw-log .tw-loglines button.tw-logmore { min-height: 30px; min-width: 0; height: 30px; padding: 0 14px; font-size: 13px; }   /* the whole heading takes the tap */

@@ -1,5 +1,10 @@
 # Proliferate for Android: technical plan (R21 arch)
 
+> **Fork, 0.7.0:** built and run on Google's emulator (Android 14). App id `app.proliferate.wack`, signed with the fork's
+> own key (`~/.proliferate-release/android-signing-wack.properties`). Build: `ANDROID_HOME=<sdk> android/gradlew
+> assembleRelease` (friends on by default). Run `tools/android/DexScan.java` on every APK: one `NEWER api35` line there
+> was a game that ended with an error on phones (`StringBuilder.isEmpty()`).
+
 Status: plan + groundwork done on the PC (no Android SDK yet). Written so a build worker can execute it in one sitting
 once the SDK is installed on `E:\Android`. Evidence is file:line in this repository (lines as of 2026-12-11).
 
@@ -495,3 +500,9 @@ justification.
 
 Open questions for the owner: keep undo on phones (memory) or a lighter undo; foreground service while hosting (Play
 justification); is the owner's phone 8 GB+ (largeMemoryClass) - ask him to install a debug APK early to read it.
+
+## Number types (0.7.0)
+A phone's game ended with "Integer cannot be cast to Long" at the first +X/+X effect: D8 casts what `mapToLong(Pair::getLeft)` gets
+to Long, where a PC widens it. Fixed in `engine/patches/.../card/Card.java`. The build task `checkNumberRefs` looks through Forge and
+the bridge for others and stops the build, also after an engine update. Emulator matches with one precon did not find it: before a
+release, let the phone play AI games with many different decks (Deck Lab > Test vs AI) and look for "errors" in the results.

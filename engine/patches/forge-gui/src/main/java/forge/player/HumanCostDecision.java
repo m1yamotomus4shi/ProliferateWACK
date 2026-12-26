@@ -10,6 +10,7 @@ import forge.card.ColorSet;
 import forge.card.MagicColor;
 import forge.game.*;
 import forge.game.ability.AbilityUtils;
+import forge.game.ability.effects.RollDiceEffect;
 import forge.game.card.*;
 import forge.game.cost.*;
 import forge.game.player.*;
@@ -30,11 +31,11 @@ public class HumanCostDecision extends CostDecisionMakerBase {
     private final String orString;
     private boolean mandatory;
 
-    public HumanCostDecision(final PlayerControllerHuman controller, final Player p, final SpellAbility sa, final boolean effect, String prompt) {
+    public HumanCostDecision(final PlayerControllerHuman controller, final Player p, final SpellAbility sa, final boolean effect, String orString) {
         super(p, effect, sa, sa.getHostCard());
         this.controller = controller;
         mandatory = sa.getPayCosts().isMandatory();
-        this.orString = PlaySpellAbility.getOrStringFromCost(ability, prompt);
+        this.orString = orString;
     }
 
     @Override
@@ -204,11 +205,11 @@ public class HumanCostDecision extends CostDecisionMakerBase {
 
         String message;
         if (orString != null && !orString.isEmpty()) {
-            // Proliferate (0.3.3, staples audit #8): "let that player draw" was asked when YOU are the one drawing (Sylvan Library)
-            if (!(res.size() == 1 && res.contains(player))) {
-                message = Localizer.getInstance().getMessage("lblDoYouWantLetThatPlayerDrawNCardOrDoAction", c, orString);
-            } else {
+            // res = players who would draw; player = the one deciding whether to pay
+            if (res.contains(player)) {
                 message = Localizer.getInstance().getMessage("lblDoYouWantDrawNCardOrDoAction", c, orString);
+            } else {
+                message = Localizer.getInstance().getMessage("lblDoYouWantLetThatPlayerDrawNCardOrDoAction", c, orString);
             }
         } else {
             message = Localizer.getInstance().getMessage("lblDrawNCardsConfirm", c);
@@ -287,7 +288,8 @@ public class HumanCostDecision extends CostDecisionMakerBase {
         }
 
         if (type.equals("All")) {
-            if (controller.confirmPayment(cost, Localizer.getInstance().getMessage("lblExileNCardsFromYourZone", list.size(), cost.from.get(0).getTranslatedName()), ability)) {
+            final String question = Localizer.getInstance().getMessage("lblExileNCardsFromYourZone", list.size(), cost.from.get(0).getTranslatedName());
+            if (controller.confirmPayment(cost, question, ability)   /* Proliferate: asked like every other payment */) {
                 return PaymentDecision.card(list);
             }
             return null;
@@ -680,6 +682,40 @@ public class HumanCostDecision extends CostDecisionMakerBase {
         }
 
         return PaymentDecision.number(c);
+    }
+
+    @Override
+    public PaymentDecision visit(final CostRemoveStoredRoll cost) {
+        if (!cost.canPay(ability, player, isEffect())) {
+            return null;
+        }
+        if (cost.getAmount().equals("All")) {
+            return PaymentDecision.number(1);
+        }
+        Card hostCard = ability.getHostCard();
+        Player controller = hostCard.getController();
+        List<Integer> storedRolls = hostCard.getStoredRolls();
+        if (storedRolls == null || storedRolls.isEmpty()) {
+            return null;
+        }
+        if (cost.getValidResult() != null) {
+            int valid = Integer.parseInt(cost.getValidResult());
+            if (storedRolls.contains(valid)) {
+                return PaymentDecision.number(valid);
+            } else {
+                return null;
+            }
+        }
+        if (storedRolls.size() == 1) {
+            PaymentDecision.number(storedRolls.get(0));
+        }
+        List<RollDiceEffect.DieRollResult> storedResults = RollDiceEffect.getResultsList(storedRolls, 6, controller);
+        RollDiceEffect.DieRollResult toReroll = player.getController().chooseRollToModify(storedResults);
+        if (toReroll == null) {
+            return null;
+        }
+
+        return PaymentDecision.number(toReroll.getModifiedValue());
     }
 
     @Override
@@ -1290,7 +1326,7 @@ public class HumanCostDecision extends CostDecisionMakerBase {
                 }
             }
             if (cMap.isEmpty()) return counterTable;
-            if (cMap.size() == 1) {
+            if (cMap.elementSet().size() == 1) {
                 counterTable.put(null, c, cMap.elementSet().iterator().next(), cntToRemove);
             } else while (cntToRemove > 0) {
                 final PlayerController pc = c.getController().getController();

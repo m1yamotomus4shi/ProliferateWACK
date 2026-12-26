@@ -15,6 +15,8 @@ It stays under the GPL-3.0-or-later (see `LICENSE`).
 
 ## Credits
 
+- **WebRTC for Android** (direct connections in the Android app), BSD-3-Clause, by Google and the WebRTC project; built by
+  github.com/webrtc-sdk.
 - **webrtc-java** (direct connections between friends), Apache-2.0, by Alex Andres; it contains Google's WebRTC
   (BSD-3-Clause). Downloaded at build time.
 - **Proliferate** (the app, its table, Deck Lab, website, logo, icons and music): Smiles. Sound design by Smiles,

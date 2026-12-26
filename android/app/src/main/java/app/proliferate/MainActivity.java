@@ -54,6 +54,8 @@ public class MainActivity extends Activity implements Engine.Listener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Object backCallback;
     private boolean pageLoaded;
+    private long lastGone = -60_000;   // when the page's process last ended, and how often in a row
+    private int pageGone;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -74,6 +76,12 @@ public class MainActivity extends Activity implements Engine.Listener {
         showSplash();
         engine = Engine.get(this);
         engine.setExitHook(code -> finishAndRemoveTask());
+        // fork: Android 13+ asks before a notification shows; without it the room still stays open
+        engine.setRoomHook(() -> {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 42);
+        });
+        mtgar.bridge.Platform.setInstaller((apk, notDone) -> AppInstaller.install(this, apk, notDone));   // fork: updates of this app
         engine.addListener(this);
         engine.start();
         registerBack();
@@ -153,6 +161,32 @@ public class MainActivity extends Activity implements Engine.Listener {
         s.setUserAgentString(s.getUserAgentString() + " Proliferate-Android/" + BuildConfig.VERSION_NAME);
         web.addJavascriptInterface(new HostBridge(), "ProliferateHost");
         web.setWebViewClient(new WebViewClient() {
+            // 0.7.0: Android may end the page's own process (little memory, a crash). Without this it ends the whole app
+            // and the match in it; the engine is not touched by it, so the page is just opened again where it was
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                Log.w(Engine.TAG, "The page's process ended (" + (d.didCrash() ? "crash" : "memory") + "), opening it again");
+                String at = view.getUrl();
+                closeReport();
+                root.removeView(view);
+                view.destroy();
+                if (web != view) return true;
+                web = null;
+                pageLoaded = false;
+                immersive = false;
+                applyImmersive();
+                long now = android.os.SystemClock.elapsedRealtime();
+                pageGone = now - lastGone < 60_000 ? pageGone + 1 : 0;
+                lastGone = now;
+                main.postDelayed(() -> {
+                    if (web != null || isFinishing() || isDestroyed()) return;
+                    openWeb();
+                    // a screen that ends it again and again is left for Home
+                    if (pageGone < 3 && at != null && isLocal(Uri.parse(at))) web.loadUrl(at);
+                }, 300L + 1000L * Math.min(pageGone, 10));
+                return true;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (isReport(request.getUrl())) {   // R24 final: a report link without a new window: the report view too
@@ -186,6 +220,9 @@ public class MainActivity extends Activity implements Engine.Listener {
                 WebView probe = new WebView(MainActivity.this);
                 probe.setWebViewClient(new WebViewClient() {
                     private boolean routed;
+
+                    @Override
+                    public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { return true; }
 
                     private void route(WebView v, Uri u) {
                         if (routed) return;
@@ -303,6 +340,12 @@ public class MainActivity extends Activity implements Engine.Listener {
         s.setTextZoom(100);
         report.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                if (view == report) closeReport();
+                return true;
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return openOutside(request.getUrl());
             }
@@ -376,6 +419,9 @@ public class MainActivity extends Activity implements Engine.Listener {
             main.post(() -> {
                 immersive = on;
                 applyImmersive();
+                // fork: the screen stays on at the table, also while the others think
+                if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
         }
     }
@@ -564,6 +610,13 @@ public class MainActivity extends Activity implements Engine.Listener {
         });
     }
 
+    /** fork: allowed just now: Android shows only notifications posted from here on, so the room's is posted again. */
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == 42 && results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) RoomService.again(this);
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
@@ -583,6 +636,7 @@ public class MainActivity extends Activity implements Engine.Listener {
     protected void onDestroy() {
         engine.removeListener(this);
         engine.setExitHook(null);
+        engine.setRoomHook(null);
         if (Build.VERSION.SDK_INT >= 33 && backCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
         }

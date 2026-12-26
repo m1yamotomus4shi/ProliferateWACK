@@ -38,6 +38,15 @@ export function videoId(text) {
   return /^[\w-]{11}$/.test(id) ? id : '';
 }
 
+/** The playlist of a YouTube link; '' when there is none. */
+export function playlistId(text) {
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(String(text || '').trim()) ? String(text).trim() : 'https://' + String(text || '').trim()); } catch { return ''; }
+  if (!/^((www|m|music)\.)?(youtube(-nocookie)?\.com|youtu\.be)$/i.test(u.hostname)) return '';
+  const id = u.searchParams.get('list') || '';
+  return /^[\w-]{10,64}$/.test(id) && !/^(WL|LL)$/.test(id) ? id : '';
+}
+
 /** Where the room is in the song, in seconds. `at` = performance.now() when the state arrived. */
 export const roomPosition = (state, at, now) => (state.pos + (state.playing ? now - at : 0)) / 1000;
 
@@ -45,21 +54,58 @@ const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Ma
 
 // ------------------------------------------------------------------ YouTube's player, over postMessage
 
-function youtubePlayer(box, id, start, volume, on) {
+// YouTube plays next to nothing on a page whose address is a number: the app's own (127.0.0.1) and a friend's plain browser
+// on the home network. The app's player therefore sits in player.html on "localhost", the same server (see there).
+const ownPc = () => /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+function playerFrame(what) {
   const frame = document.createElement('iframe');
+  frame.title = 'YouTube player';
+  frame.allow = 'autoplay; encrypted-media';
+  const base = `http://localhost:${location.port}`;
+  frame.src = `${base}/app/player.html?${new URLSearchParams({ ...what, app: location.origin })}`;
+  return { frame, origin: base };
+}
+
+/** The songs of a playlist, in its order: YouTube's own player reads it (nothing plays). Rejects in words for the player. */
+function readPlaylist(list) {
+  return new Promise((done, fail) => {
+    const { frame, origin } = playerFrame({ list });
+    frame.className = 'mb-reader';
+    frame.setAttribute('aria-hidden', 'true');
+    const say = m => { try { frame.contentWindow.postMessage(JSON.stringify({ ...m, id: 'list', channel: 'widget' }), origin); } catch { /* not loaded yet */ } };
+    const ask = setInterval(() => say({ event: 'listening' }), 300);
+    const end = (f, v) => { clearInterval(ask); clearTimeout(late); window.removeEventListener('message', heard); frame.remove(); f(v); };
+    const heard = e => {
+      if (e.source !== frame.contentWindow || e.origin !== origin) return;
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      const ids = m.info && Array.isArray(m.info.playlist) ? m.info.playlist.filter(x => /^[\w-]{11}$/.test(x)) : [];
+      if (ids.length) end(done, [...new Set(ids)]);
+    };
+    const late = setTimeout(() => end(fail, new Error("YouTube didn't open that playlist. Private playlists can't be read: set it to Unlisted or Public.")), 12000);
+    window.addEventListener('message', heard);
+    document.body.append(frame);
+  });
+}
+
+function youtubePlayer(box, id, start, volume, on) {
+  let frame, from = PLAYER;
+  if (ownPc()) ({ frame, origin: from } = playerFrame({ v: id, start: Math.max(0, Math.floor(start)) }));
+  else {
+  frame = document.createElement('iframe');
   frame.title = 'YouTube player';
   frame.allow = 'autoplay; encrypted-media';
   frame.referrerPolicy = 'strict-origin-when-cross-origin';   // YouTube refuses to play without it (error 153)
   const q = new URLSearchParams({ enablejsapi: 1, autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, rel: 0, iv_load_policy: 3,
     start: Math.max(0, Math.floor(start)), origin: location.origin });
   frame.src = `${PLAYER}/embed/${id}?${q}`;
+  }
   const p = { time: 0, timeAt: 0, state: -1, length: 0, live: false, ready: false };
-  const post = m => { try { frame.contentWindow.postMessage(JSON.stringify({ ...m, id: 'music', channel: 'widget' }), PLAYER); } catch { /* not loaded yet */ } };
+  const post = m => { try { frame.contentWindow.postMessage(JSON.stringify({ ...m, id: 'music', channel: 'widget' }), from); } catch { /* not loaded yet */ } };
   p.call = (func, ...args) => post({ event: 'command', func, args });
   // the player answers once it has loaded; until then it is asked again
   const hello = setInterval(() => post({ event: 'listening' }), 300);
   const heard = e => {
-    if (e.source !== frame.contentWindow || e.origin !== PLAYER) return;
+    if (e.source !== frame.contentWindow || e.origin !== from) return;
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (!p.ready) {
       p.ready = true;
@@ -100,12 +146,7 @@ export function showMusic(next, sendOp) {
   state = next;
   stateAt = performance.now();
   if (!el) build();
-  const table = !!document.querySelector('.tw-table');
-  if (table !== atTable) {   // the game starts: only the video and its name; the queue is behind "+"
-    atTable = table;
-    el.classList.toggle('mb-folded', table);
-    place();
-  }
+  seeTable();
   paint();
   follow();
 }
@@ -116,7 +157,19 @@ export function endMusic() {
   if (!el) return;
   stopListening();
   el.remove();
+  clearInterval(watch); watch = 0;
   el = null; state = null; send = null; expanded = false; trouble = ''; atTable = false;
+}
+
+/** The game starts: the mini player (the video and one line); everything else is behind "+". */
+let watch = 0;
+function seeTable() {
+  const table = !!document.querySelector('.tw-table');
+  if (!el || table === atTable) return;
+  atTable = table;
+  el.classList.toggle('mb-folded', table);
+  if (state) paint();
+  place();
 }
 
 export function musicTrouble(text) {
@@ -131,7 +184,7 @@ function build() {
   el.innerHTML = `
     <button type="button" class="mb-pill" data-open><span class="mb-note" aria-hidden="true">♫</span> <span data-pilltext>Music</span></button>
     <div class="mb-panel" hidden>
-      <div class="mb-head"><span class="mb-note" aria-hidden="true">♫</span><b>Music</b><span class="mb-spacer"></span>
+      <div class="mb-head"><span class="mb-note" aria-hidden="true">♫</span><b data-name>Music</b><span class="mb-spacer"></span><span class="mb-skip"></span>
         <button type="button" class="mb-x" data-fold aria-label="Hide the queue"></button>
         <button type="button" class="mb-x" data-close aria-label="Close">×</button></div>
       <div class="mb-player" hidden></div>
@@ -139,8 +192,9 @@ function build() {
       <label class="mb-vol" hidden><span>Volume</span><input type="range" min="0" max="100" step="1" aria-label="Music volume, only for you"></label>
       <div class="mb-more">
         <div class="mb-buttons"></div>
-        <form class="mb-add"><input type="text" maxlength="300" placeholder="Paste a YouTube link" aria-label="YouTube link" spellcheck="false" autocomplete="off"><button type="submit" class="btn sm">Add</button></form>
+        <form class="mb-add"><input type="text" maxlength="300" placeholder="Paste a YouTube song or playlist" aria-label="YouTube song or playlist link" spellcheck="false" autocomplete="off"><button type="submit" class="btn sm">Add</button></form>
         <p class="mb-say" aria-live="polite"></p>
+        <div class="mb-list" hidden></div>
         <ol class="mb-queue"></ol>
         <label class="mb-open" hidden><input type="checkbox"> Friends may pause and skip everything</label>
       </div>
@@ -164,12 +218,14 @@ function build() {
   });
   drag();
   place();
+  watch = setInterval(seeTable, 1000);   // the table opens without a word from the room
 }
 
 async function add() {
   const input = $('.mb-add input'), button = $('.mb-add button');
-  const id = videoId(input.value);
-  if (!id) { musicTrouble(/[?&]list=/.test(input.value) ? 'That is a whole playlist. Open a song in it and paste that link.' : 'That is not a YouTube link.'); return; }
+  const id = videoId(input.value), list = playlistId(input.value);
+  if (!id && list) { addPlaylist(list); return; }
+  if (!id) { musicTrouble(/[?&]list=(WL|LL)\b/.test(input.value) ? "That list is private to you, so YouTube doesn't share it. Make a playlist that is Unlisted or Public." : 'That is not a YouTube link.'); return; }
   button.disabled = true;
   let title = '';
   try {
@@ -181,6 +237,55 @@ async function add() {
   button.disabled = false;
   input.value = '';
   send({ op: 'add', id, title });
+  if (list) offerPlaylist(list);
+}
+
+/** A song's link out of a playlist: the song is added, the rest is one press away. */
+function offerPlaylist(list) {
+  const box = $('.mb-list');
+  box.hidden = false;
+  box.innerHTML = '<button type="button" class="btn sm" data-all>Add its whole playlist too</button><button type="button" class="mb-x" data-no aria-label="No, only the song">×</button>';
+  box.querySelector('[data-all]').onclick = () => addPlaylist(list);
+  box.querySelector('[data-no]').onclick = () => { box.hidden = true; };
+}
+
+const LIST_MAX = 100;   // Music.MAX_AT_ONCE
+async function addPlaylist(list) {
+  if (!ownPc()) { musicTrouble('A playlist can only be added in the Proliferate app.'); return; }
+  const box = $('.mb-list'), button = $('.mb-add button');
+  box.hidden = false; box.innerHTML = '<span class="spinner"></span> <span>Reading the playlist…</span>';
+  button.disabled = true;
+  try {
+    const all = await readPlaylist(list);
+    if (!el || !send) return;
+    const have = new Set([state.now, ...state.queue].filter(Boolean).map(s => s.id));
+    const songs = all.filter(id => !have.has(id)).slice(0, LIST_MAX).map(id => ({ id, title: '' }));
+    if (!songs.length) { musicTrouble('All of its songs are in the queue already.'); return; }
+    // the names: a few at a time; a song without one still plays, one YouTube refuses to other apps is left out
+    let next = 0, done = 0;
+    const names = async () => {
+      while (next < songs.length) {
+        const s = songs[next++];
+        try {
+          const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + s.id), { referrerPolicy: 'no-referrer', credentials: 'omit', signal: AbortSignal.timeout(6000) });
+          if (r.ok) s.title = String((await r.json()).title || '').slice(0, 100);
+          else if ([400, 401, 403, 404].includes(r.status)) s.off = true;
+        } catch { /* no name */ }
+        done++;
+        if (el) { const t = box.querySelector('span:last-child'); if (t) t.textContent = `Reading the playlist… ${done} of ${songs.length}`; }
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, names));
+    if (!el || !send) return;
+    const good = songs.filter(s => !s.off).map(({ id, title }) => ({ id, title }));
+    if (!good.length) { musicTrouble("YouTube doesn't let other apps play the songs of that playlist."); return; }
+    send({ op: 'addAll', songs: good });
+    $('.mb-add input').value = '';
+    const left = all.length - good.length;
+    musicTrouble(`Added ${good.length} song${good.length === 1 ? '' : 's'}${left > 0 ? ` of ${all.length}` : ''}.`);
+  } catch (e) { musicTrouble(e.message); } finally {
+    if (el) { box.hidden = true; box.innerHTML = ''; button.disabled = false; }
+  }
 }
 
 function paint() {
@@ -192,16 +297,24 @@ function paint() {
   const folded = el.classList.contains('mb-folded');
   $('[data-fold]').textContent = folded ? '+' : '–';
   $('[data-fold]').setAttribute('aria-label', folded ? 'Show the queue' : 'Hide the queue');
+  // the mini player: the video as small as YouTube allows (200 x 200, in sight) and one line with the song, Skip, + and ×
+  const mini = folded && listening && !!now;
+  el.classList.toggle('mb-mini', mini);
+  el.classList.toggle('mb-held', held);
+  $('[data-name]').textContent = mini ? now.title || 'YouTube video' : 'Music';
+  $('[data-name]').title = mini ? `${now.title || 'YouTube video'} · added by ${now.by}${s.playing ? '' : ' · paused'}` : '';
+  html('.mb-skip', mini && (s.control || now.mine) ? `<button type="button" class="mb-x" data-op="skip" data-n="${now.n}" aria-label="Skip this song" title="Skip">»</button>` : '');
   $('.mb-player').hidden = !player;
   $('.mb-vol').hidden = !listening;
   html('.mb-now', !now ? `<p class="mb-dim">${listening ? 'Nothing is playing. Add a song below.' : 'Add a song and everyone in the room can listen along.'}</p>`
     : `<div class="mb-title">${esc(now.title || 'YouTube video')}</div><div class="mb-dim">Added by ${esc(now.by)}${s.playing ? '' : ' · paused'}</div>`
       + (listening ? (held ? '<button type="button" class="btn sm primary" data-resume>Back in time with the others</button>' : '')
         : `<button type="button" class="btn sm primary" data-listen>Listen along</button>
-           <p class="mb-dim mb-small">Plays in YouTube's player, which may show ads. YouTube sees your internet address.</p>`));
+           <p class="mb-dim mb-small">Plays in YouTube's player, which may show ads. YouTube sees your internet address. Its <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">terms</a> and Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacy policy</a> apply.</p>`));
   html('.mb-buttons', !now ? '' : [
     s.control ? `<button type="button" class="btn sm" data-op="${s.playing ? 'pause' : 'play'}">${s.playing ? 'Pause for everyone' : 'Play for everyone'}</button>` : '',
-    s.control || now.mine ? `<button type="button" class="btn sm" data-op="skip" data-n="${now.n}">Skip</button>` : ''].join(''));
+    s.control || now.mine ? `<button type="button" class="btn sm" data-op="skip" data-n="${now.n}">Skip</button>` : '',
+    s.queue.length > 2 && (s.control || s.queue.some(q => q.mine)) ? `<button type="button" class="btn sm" data-op="clear">${s.control ? 'Clear the queue' : 'Remove my songs'}</button>` : ''].join(''));
   html('.mb-queue', s.queue.map(q => `<li><span title="${esc(q.title)}">${esc(q.title || 'YouTube video')}</span><span class="mb-dim">${esc(q.by)}</span>${
     s.control || q.mine ? `<button type="button" class="mb-x" data-op="remove" data-n="${q.n}" aria-label="Remove ${esc(q.title || 'this song')}">×</button>` : ''}</li>`).join(''));
   $('.mb-say').textContent = trouble || s.note || '';
@@ -247,6 +360,7 @@ function follow() {
       state: heardState,
       error: code => {
         if (![2, 5, 100, 101, 150].includes(code)) { musicTrouble(`YouTube can't play this here (error ${code}).`); return; }
+        if (!ownPc()) { musicTrouble('YouTube only plays this in the Proliferate app, not in a plain browser. The others can hear it.'); return; }   // says nothing about the song
         musicTrouble("YouTube doesn't let this video play here.");
         send({ op: 'failed', n: now.n });   // skipped for everyone when it is the host's or your own song
       },
@@ -288,9 +402,11 @@ window.addEventListener('blur', () => setTimeout(() => {
 let moved = false, atTable = false;
 function place(at) {
   if (!el) return;
-  // on the left: at the table the settings, the log and the stack are on the right; in the menus it is below the menu
-  const p = at || load(PLACE_KEY, null) || (atTable ? { x: 0, y: 0.45 } : { x: 0, y: 0.72 });   // parts of the free room, so it stays on a smaller window
   const w = Math.max(0, innerWidth - el.offsetWidth - 16), h = Math.max(0, innerHeight - el.offsetHeight - 16);
+  // on the left: at the table the settings, the log and the stack are on the right; in the menus it is below the menu
+  // a phone: off the hand and the life totals; sideways left of the table's two buttons in the top corner (108 px)
+  const p = at || load(PLACE_KEY, null) || (!document.documentElement.classList.contains('phone') ? { x: 0, y: atTable ? 0.45 : 0.72 }
+    : !atTable ? { x: 1, y: 0.8 } : innerWidth > innerHeight ? { x: w ? (w - 108) / w : 0, y: 0 } : { x: 1, y: 0.3 });   // parts of the free room, so it stays on a smaller window
   el.style.left = 8 + w * Math.min(1, Math.max(0, p.x)) + 'px';
   el.style.top = 8 + h * Math.min(1, Math.max(0, p.y)) + 'px';
 }

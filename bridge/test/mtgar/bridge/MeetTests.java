@@ -94,6 +94,12 @@ final class MeetTests {
             check("failed".equals(state()), "a wrong code says so: " + Meet.guestState());
             on.stopHosting("test over");
             check(Meet.hostState() == null, "closing the room ends the game code");
+
+            // 0.7.0: "Your last room": the same game code again, but never one that isn't a code
+            String same = "{'name':'Hana','format':'commander','deck':{'random':true},'seats':[{'kind':'friend'}],'lan':true,'online':false,'meet':true,'meetCode':'";
+            check(game.equals(on.host(OnlineTests.obj(same + game + "'}")).getAsJsonObject("meet").get("code").getAsString()), "the last room keeps its game code");
+            on.stopHosting("test over");
+            check(on.host(OnlineTests.obj(same + "AAAA'}")).getAsJsonObject("meet").get("code").getAsString().length() == 14, "a damaged code: a new one");
         } finally {
             Meet.leave();
             on.stopHosting("test over");

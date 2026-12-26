@@ -107,6 +107,8 @@ final class OnlineHost {
     private final SecureRandom rnd = new SecureRandom();
     private final Net.Client http = Net.client(Duration.ofSeconds(8), false);   // R21 android: Net (was java.net.http; JDK or Netty WebSockets)
     private volatile Room room;   // null = not hosting
+    /** Is a room open (fork: AppServer never starts the engine again by itself then)? */
+    boolean hosting() { return room != null; }
     /** R16 upnp: asks the home router to forward the friends' port ("Let friends join over the internet"). */
     final Upnp upnp = new Upnp();
 
@@ -236,6 +238,54 @@ final class OnlineHost {
         String app = "";
         /** R15 live-friends (M4): since when the game waits for this friend's answer (0 = it doesn't). */
         volatile long decisionSince;
+        /** 0.7.0: how long a message takes there and back (ms), the middle one of the last five; -1 = not measured yet. */
+        volatile int ms = -1;
+        private final int[] took = new int[5];
+        private int measured;
+        private long askedAt, askedN;
+
+        /** The question goes out; the number comes back with the answer. */
+        synchronized long ask(long now) { askedAt = now; return ++askedN; }
+
+        /** An answer; true when the connection now counts as better or worse than before. */
+        synchronized boolean answered(long n, long now) {
+            if (n != askedN || askedAt == 0) return false;
+            took[measured++ % took.length] = (int) Math.min(60000, now - askedAt);
+            askedAt = 0;
+            int[] s = java.util.Arrays.copyOf(took, Math.min(measured, took.length));
+            java.util.Arrays.sort(s);
+            int was = ms;
+            ms = s[s.length / 2];
+            return was < 0 || grade(was) != grade(ms);
+        }
+    }
+
+    /** 0.7.0: 0 = good, 1 = all right, 2 = slow (the same limits in views/online.js). */
+    static int grade(int ms) { return ms < 150 ? 0 : ms < 400 ? 1 : 2; }
+
+    /** 0.7.0: while the room is open, every friend in it is asked for a sign of life now and then (lobby.js answers "rtt"). */
+    private void measure(Room r) {
+        Thread t = new Thread(() -> {
+            try {
+                while (room == r) {
+                    for (Guest g : new ArrayList<>(r.guests.values())) {
+                        Session s = g.lobby;
+                        if (s == null || g.inGame) continue;
+                        JsonObject m = new JsonObject();
+                        m.addProperty("type", "rtt");
+                        m.addProperty("n", g.ask(System.currentTimeMillis()));
+                        s.sendJson(m);
+                    }
+                    Thread.sleep(2500);
+                }
+            } catch (InterruptedException e) {
+                // the app ends
+            } catch (RuntimeException e) {
+                System.err.println("Online: the connection check stopped: " + e);
+            }
+        }, "online-rtt");
+        t.setDaemon(true);
+        t.start();
     }
 
     final class Room {
@@ -338,10 +388,12 @@ final class OnlineHost {
                 return stopped;
             }
             case "/api/online/kick": return post ? kick(str(body(ex), "id")) : null;
+            case "/api/online/away": return post ? away(body(ex)) : null;   // 0.7.0: a friend's connection is gone
             case "/api/online/chat": return post ? hostChat(str(body(ex), "text")) : null;
             case "/api/online/internet": return post ? internet(bool(body(ex), "on", false)) : null;   // R16 upnp
             case "/api/online/saved": return post ? forgetSaved() : savedInfo();   // fork: continue a game (SavedRoom.java)
             case "/api/online/resume": return post ? resume(body(ex)) : null;
+            case "/api/online/deck": return post ? hostDeck(body(ex)) : null;   // 0.7.0: the host's deck, while the room is open
             case "/api/online/bracket": return post ? hostBracket(body(ex)) : null;   // fork: the table's bracket
             case "/api/online/music": return post ? hostMusic(body(ex)) : musicView(null);   // fork: music together (Music.java)
             case "/api/online/looks": return post ? hostLook(body(ex)) : hostLooks();   // fork: sleeves, playmats, foils (Looks.java)
@@ -517,7 +569,11 @@ final class OnlineHost {
         String relayUrl = cleanRelay(req.has("relay") && !str(req, "relay").isBlank() ? str(req, "relay") : defaultRelay());
         boolean wantOnline = bool(req, "online", relayUrl != null) && relayUrl != null;
         room = r;
+        if (fresh) measure(r);   // 0.7.0
+        String again = str(req, "meetCode").toUpperCase(java.util.Locale.ROOT);   // 0.7.0: the last room again: friends keep their code
+        if (fresh && r.meetCode == null && again.matches("([A-HJKMNP-TV-Z2-9]{4}-?){3}")) r.meetCode = again;
         Awake.start();   // fork: a sleeping host ends the game for everyone
+        Platform.hold("host", true);
         // home-network listener (R16 upnp: also for internet friends: the router forwards them to it)
         if ((wantLan || wantNet) && r.listener == null) {
             try {
@@ -577,6 +633,7 @@ final class OnlineHost {
         }
         room = null;
         Awake.stop();   // fork
+        Platform.hold("host", false);
         try { meet("stopHost"); } catch (IOException e) { /* no game codes in this build */ }
         List<Session> all;
         synchronized (r.sessions) { all = new ArrayList<>(r.sessions); }
@@ -599,6 +656,22 @@ final class OnlineHost {
         o.addProperty("ok", true);
         o.addProperty("hosting", false);
         return o;
+    }
+
+    /** 0.7.0: {"seat":2,"do":"ai"|"remove"}: what the host chose at the table while the game waits for a friend to come back. */
+    JsonObject away(JsonObject b) {
+        int seat = b.has("seat") && b.get("seat").isJsonPrimitive() ? b.get("seat").getAsInt() : 0;
+        if ("ai".equals(str(b, "do"))) {
+            String why = app.standIn(seat);
+            if (why != null) return error(why);
+            JsonObject o = new JsonObject();
+            o.addProperty("ok", true);
+            return o;
+        }
+        Room r = room;
+        String token = app.seatToken(seat);
+        if (r != null && token != null) for (Map.Entry<String, Guest> e : r.guests.entrySet()) if (token.equals(e.getValue().token)) return kick(e.getKey());
+        return error("No such player at the table.");
     }
 
     synchronized JsonObject kick(String id) {
@@ -791,6 +864,33 @@ final class OnlineHost {
     }
 
     /** POST /api/online/bracket {"bracket":3} (0 = any). */
+    /** 0.7.0: the host brings another deck, or an edited one. The answer is hostView, with "changed" = its name if it differs. */
+    synchronized JsonObject hostDeck(JsonObject req) {
+        Room r = room;
+        if (r == null) return error("You are not hosting a room.");
+        if (r.started || r.resume != null) return error("The game has started: change your deck before the next one.");
+        Deck d;
+        try {
+            d = app.resolveDeck(req.get("deck"), r.commander, new Random(), r.hostName);
+        } catch (Exception e) {
+            return error(e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+        List<String> banned = HouseRules.banned(r.commander ? "commander" : "constructed", d);
+        if (!banned.isEmpty() && !r.houseRules) return error(HouseRules.refusal("Your deck", banned));
+        boolean same = d.getName().equals(r.hostDeckName) && SavedRoom.deck(d).equals(SavedRoom.deck(r.hostDeck));
+        if (!same) {
+            r.hostDeck = d;
+            r.hostDeckName = d.getName();
+            r.hostCommander = commanderNames(d);
+            r.hostBannedNote = banned.isEmpty() ? null : HouseRules.warning(banned);
+            r.hostBracket = r.commander ? app.value.briefOf(d) : null;
+            broadcastLobby();
+        }
+        JsonObject o = hostView();
+        if (!same) o.addProperty("changed", d.getName());
+        return o;
+    }
+
     synchronized JsonObject hostBracket(JsonObject req) {
         Room r = room;
         if (r == null) return error("You are not hosting a room.");
@@ -1185,6 +1285,7 @@ final class OnlineHost {
                     s.addProperty("ready", g.ready);
                     s.addProperty("connected", g.lobby != null);
                     s.addProperty("via", g.via);
+                    if (g.ms >= 0 && g.lobby != null) s.addProperty("ms", g.ms);   // 0.7.0
                     if (g.legality != null) s.addProperty("legality", g.legality);
                     if (g.bannedNote != null) s.addProperty("banned", g.bannedNote);   // 2026-12-17
                     if (g.bracket != null) s.add("bracket", g.bracket);   // fork
@@ -1308,7 +1409,7 @@ final class OnlineHost {
     }
 
     private void addChat(Room r, String from, String text) {
-        String t = text == null ? "" : text.replaceAll("\\p{Cntrl}", " ").trim();
+        String t = text == null ? "" : text.replaceAll("[\\p{Cntrl}\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]", " ").trim();
         if (t.isEmpty()) return;
         if (t.length() > MAX_CHAT) t = t.substring(0, MAX_CHAT);
         JsonObject c = new JsonObject();
@@ -1323,6 +1424,23 @@ final class OnlineHost {
         List<Session> all;
         synchronized (r.sessions) { all = new ArrayList<>(r.sessions); }
         for (Session s : all) if (s.kind != null) s.sendJson(c);   // lobby pages and friends' tables
+        app.tellHostTable(c);
+    }
+
+    private JsonObject chatLog(Room r) {
+        JsonObject o = new JsonObject();
+        o.addProperty("type", "chatLog");
+        o.add("chat", chatJson(r));
+        return o;
+    }
+
+    /** 0.7.0: the host writes at the game table (WebSocketServer), or asks what was said before. Returns the answer, or null. */
+    JsonObject tableChat(JsonObject msg) {   // not synchronized: the game's network thread never waits for a room that is starting
+        Room r = room;
+        if (r == null) return null;
+        if (bool(msg, "log", false)) return chatLog(r);
+        addChat(r, r.hostName, str(msg, "text"));
+        return null;
     }
 
     static JsonObject simple(String type, String text) {
@@ -1366,7 +1484,7 @@ final class OnlineHost {
         volatile String kind;
         Guest guest;
         Upstream up;
-        final Bucket messages = new Bucket(20, 60), lookups = new Bucket(3, 10), chats = new Bucket(0.5, 4), decks = new Bucket(0.2, 3),
+        final Bucket messages = new Bucket(20, 60), lookups = new Bucket(3, 10), chats = new Bucket(1.5, 10), decks = new Bucket(0.2, 3),
                 songs = new Bucket(2, 15), looks = new Bucket(2, 60);
         /**
          * R15 live-friends: a seat's answers come as fast as the game asks (a mana payment or a long chain of quick
@@ -1511,7 +1629,10 @@ final class OnlineHost {
                         broadcastLobby();
                     }
                 }
-                case "chat" -> { if (chats.take()) synchronized (OnlineHost.this) { addChat(r, g.name, str(msg, "text")); } }
+                case "chat" -> {
+                    if (chats.take()) synchronized (OnlineHost.this) { addChat(r, g.name, str(msg, "text")); }
+                    else sendJson(simple("notice", "That was a lot of messages at once: the last one was not sent."));
+                }
                 case "music" -> {   // fork
                     String problem = songs.take() ? r.music.apply(listener(g), msg) : "One moment, please.";
                     if (problem != null) sendJson(simple("musicError", problem));
@@ -1530,6 +1651,10 @@ final class OnlineHost {
                     conn.close(1000, "left");
                 }
                 case "ping" -> sendJson(simple("pong", ""));
+                case "rtt" -> {   // 0.7.0
+                    long n = msg.has("n") && msg.get("n").isJsonPrimitive() && msg.get("n").getAsJsonPrimitive().isNumber() ? msg.get("n").getAsLong() : -1;
+                    if (g.answered(n, System.currentTimeMillis())) synchronized (OnlineHost.this) { broadcastLobby(); }
+                }
                 default -> sendJson(simple("error", "unknown lobby message"));
             }
         }
@@ -1554,7 +1679,11 @@ final class OnlineHost {
                     j.addProperty("card", id.getAsInt());
                     up.send(j.toString());
                 }
-                case "chat" -> { if (chats.take()) synchronized (OnlineHost.this) { addChat(r, guest.name, str(msg, "text")); } }
+                case "chat" -> {
+                    if (!chats.take()) sendJson(simple("info", "That was a lot of messages at once: the last one was not sent."));
+                    else if (bool(msg, "log", false)) sendJson(chatLog(r));
+                    else synchronized (OnlineHost.this) { addChat(r, guest.name, str(msg, "text")); }
+                }
                 default -> { /* "newGame" and anything else: the host decides; dropped */ }
             }
         }

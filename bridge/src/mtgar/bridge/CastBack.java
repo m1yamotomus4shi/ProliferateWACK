@@ -502,6 +502,7 @@ final class CastBack {
         @Override public PaymentDecision visit(forge.game.cost.CostFlipCoin c) { return null; }
         @Override public PaymentDecision visit(forge.game.cost.CostForage c) { return null; }
         @Override public PaymentDecision visit(forge.game.cost.CostRollDice c) { return null; }
+        @Override public PaymentDecision visit(forge.game.cost.CostRemoveStoredRoll c) { return null; }
         @Override public PaymentDecision visit(forge.game.cost.CostMill c) { return null; }
         @Override public PaymentDecision visit(forge.game.cost.CostAddMana c) { return null; }
         @Override public PaymentDecision visit(forge.game.cost.CostPayLife c) { return null; }

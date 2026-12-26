@@ -202,6 +202,7 @@ final class RowsEngineTests {
         try {
             if (System.getenv("ROWS_UNPATCHED") == null) for (String f : files) {
                 Path p = LiveTests.bridge.toAbsolutePath().resolveSibling("engine/patches/forge-gui/res/cardsfolder/" + f + ".txt");
+                if (!Files.isRegularFile(p)) continue;   // Forge has our fix by now (0.7.0: engine/patches/README.md): its own card is tested
                 List<String> script = Files.readAllLines(p);
                 CardRules live = rulesOf(script.get(0).substring("Name:".length()).trim());
                 before.put(live, packedCopy(live));
@@ -753,7 +754,9 @@ final class RowsEngineTests {
         patched(() -> {
             List<String> bad = new ArrayList<>();
             Map<String, String> names = new HashMap<>();
-            for (String[] c : cards) names.put(c[0], Files.readAllLines(LiveTests.bridge.toAbsolutePath().resolveSibling("engine/patches/forge-gui/res/cardsfolder/" + c[0] + ".txt")).get(0).substring("Name:".length()).trim());
+            for (String[] c : cards) if (Files.isRegularFile(LiveTests.bridge.toAbsolutePath().resolveSibling("engine/patches/forge-gui/res/cardsfolder/" + c[0] + ".txt"))) names.put(c[0], Files.readAllLines(LiveTests.bridge.toAbsolutePath().resolveSibling("engine/patches/forge-gui/res/cardsfolder/" + c[0] + ".txt")).get(0).substring("Name:".length()).trim());
+            names.putIfAbsent("l/leatherhead_swamp_stalker", "Leatherhead, Swamp Stalker");   // Forge has these fixes itself by now
+            names.putIfAbsent("r/revival_of_the_ancestors", "Revival of the Ancestors");
             Map<String, String> said = new HashMap<>();   // read in a game, at your first question
             SafeBot[] self = { null };
             SafeBot you = self[0] = new SafeBot(d -> {

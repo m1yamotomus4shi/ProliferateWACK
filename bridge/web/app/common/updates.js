@@ -3,7 +3,9 @@
 import { get, post, askAgainIn } from './api.js';
 import { esc, icon, toast, dialog, confirmDialog, announce } from './ui.js';
 import { gameMounted } from './game.js';
+import { androidApp } from './platform.js';
 import { allowLeave } from './leaveguard.js';
+import { cardsIn, cardsCameIn, sayCardsIn, watchUse } from './cardsin.js';
 import { sessionCount, YOUTUBE_CHANNEL_URL } from './store.js';   // 2026-12-20: + the channel (What's new)   // R15 shell-polish: no card reminder in a stranger's first minutes
 
 const SEEN_KEY = 'updates.dismissed';   // notice keys the player closed ("Later"): shown again only for something newer
@@ -69,7 +71,7 @@ export async function downloadUpdate() {
     const st = await getUpdateStatus();
     if (st.manual && st.downloadPage) { window.open(st.downloadPage, '_blank', 'noopener'); toast('Opening the download page…'); return null; }
     const space = updateSpace(st.app);   // 0.3.3 (hunt): said before the download, not when unpacking fails
-    if (space.short) { toast(`Not enough disk space: the update ${space.text}, and this drive has ${space.freeText}. Free some space, then try again.`, 'bad', 10000); return null; }
+    if (space.short) { toast(`Not enough disk space: the update ${space.text}, and this ${androidApp ? 'phone' : 'drive'} has ${space.freeText}. Free some space, then try again.`, 'bad', 10000); return null; }
   } catch { /* the server answers below */ }
   const r = await post('/api/update/download', {});
   if (r.ok === false) { toast(r.error, 'bad'); return null; }
@@ -120,6 +122,12 @@ export async function checkAndUpdate(button) {
 
 export async function applyUpdate(version) {
   const ends = await endsNow();
+  if (androidApp) {   // fork: Android asks by itself, then ends the app and replaces it
+    if (ends && !(await confirmDialog(`Install ${version}?`, ends + 'Proliferate closes. Your decks, results and settings are kept.', 'Install'))) return;
+    const r = await post('/api/update/apply', {});
+    toast(r.ok === false ? r.error : 'Your phone asks you to confirm. Open Proliferate again when it\'s done.', r.ok === false ? 'bad' : '', 9000);
+    return;
+  }
   const ok = await confirmDialog(`Restart to update to ${version}?`,
     ends + 'Proliferate closes, installs the new version (your decks, results and settings are kept) and opens again. This takes up to a minute.',
     'Restart to update');
@@ -141,12 +149,23 @@ export async function restartApp() {
     ends + 'Proliferate restarts and installs the new cards. Your decks, results and settings are kept. This takes about a minute.',
     'Restart now');
   if (!ok) return;
-  const r = await post('/api/app/restart', {});
-  if (r.ok === false) { toast(r.error, 'warn', 8000); return; }
+  await restartNow('/api/app/restart', 'Restarting Proliferate…', "Installing the new cards. This window reloads by itself when it's ready.", !!ends);
+}
+
+/** Fork: nobody uses the app and nothing runs: the engine starts again with the new cards, without a question (cardsin.js). */
+async function restartQuietly(n, sure) {
+  if (await endsNow() || !sure()) return false;
+  return restartNow('/api/app/restart?quiet=1', n === 1 ? 'Adding 1 new card…' : n ? `Adding ${n} new cards…` : 'Adding new cards…', 'You can keep this window open: it comes back by itself in a moment.', false, () => cardsCameIn(n));
+}
+
+async function restartNow(path, title, text, ends, then) {
+  const r = await post(path, {});
+  if (r.ok === false) { if (!then) toast(r.error, 'warn', 8000); return false; }
+  if (then) then();
   allowLeave();
   document.body.insertAdjacentHTML('beforeend', `<div id="restartVeil" style="position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(8,10,16,.88)">
-    <div class="panel" style="max-width:440px;text-align:center"><h2>Restarting Proliferate…</h2>
-    <p class="dim">Installing the new cards. This window reloads by itself when it's ready.</p></div></div>`);
+    <div class="panel" style="max-width:440px;text-align:center"><h2>${esc(title)}</h2>
+    <p class="dim">${esc(text)}</p></div></div>`);
   const started = Date.now();
   let wentDown = false;
   const tick = async () => {
@@ -161,6 +180,7 @@ export async function restartApp() {
     setTimeout(tick, 1000);
   };
   setTimeout(tick, 1500);
+  return true;
 }
 
 // ------------------------------------------------------------------ things the player must hear (0.3.3)
@@ -195,7 +215,7 @@ export function updateNotice(chip, version, now, manual) {
   if (!chip || !version || !/^app:/.test(chip.key) || !(chip.actions || []).some(a => !a.dim)) return null;
   const ready = /:ready$/.test(chip.key);
   return { id: chip.key, kind: chip.kind === 'warn' ? 'warn' : 'info', title: chip.kind === 'warn' ? chip.line : ready ? `Proliferate ${version} is ready to install` : `Proliferate ${version} is out`,
-    text: `${now ? `You have ${now}. ` : ''}${chip.kind === 'warn' ? chip.tip : ready ? 'Press Restart here: closing and opening Proliferate yourself doesn\'t install it. It opens again by itself in about a minute. Your decks, results and settings stay.' : `The update is free and keeps your decks, results and settings.${manual ? ' It opens the download page.' : ''}`}`,
+    text: `${now ? `You have ${now}. ` : ''}${chip.kind === 'warn' ? chip.tip : ready ? androidApp ? 'Press Install; your phone asks once more. Your decks and settings are kept.' : 'Press Restart here: closing and opening Proliferate yourself doesn\'t install it. It opens again by itself in about a minute. Your decks, results and settings stay.' : `The update is free and keeps your decks, results and settings.${manual ? ' It opens the download page.' : ''}`}`,
     actions: chip.actions };
 }
 function drawNotices() {
@@ -345,7 +365,7 @@ function render(st) {
     } else if (!done.includes(k)) {
       if (app.state === 'ready') {
         items.push({ key: k, kind: 'good', line: `Proliferate ${v} is ready`, tip: `Proliferate ${v} is downloaded. Press Restart to install it: closing and opening Proliferate yourself doesn't. Decks, results and settings are kept.`,
-          actions: [{ label: 'Restart', run: async () => { await applyUpdate(v); poll(); } }, { label: "What's new", run: () => showNotes(app.latest) }, later(k)] });
+          actions: [{ label: androidApp ? 'Install' : 'Restart', run: async () => { await applyUpdate(v); poll(); } }, { label: "What's new", run: () => showNotes(app.latest) }, later(k)] });
       } else if (app.state === 'verified') {
         items.push({ key: k, line: `Proliferate ${v} downloaded`, tip: `Proliferate ${v} was downloaded and verified. ${app.message || ''}`, actions: [later(k)] });
       } else if (app.state === 'error') {
@@ -365,7 +385,7 @@ function render(st) {
   } else if (cards.pendingRestart && cards.pendingCommit) {
     const k = 'cards-restart:' + cards.pendingCommit;
     const n = cards.pendingNewCards || cards.pendingCards || 0;
-    if (!done.includes(k)) items.push({ key: k, kind: 'good', line: 'New cards ready at the next start', tip: `Installed ${plural(n, cards.pendingNewCards ? 'new card' : 'card')}. Restart Proliferate to use them; the cards go in as it starts.`, actions: [{ label: 'Restart now', run: restartApp }, ok(k)] });
+    if (!done.includes(k)) items.push({ key: k, kind: 'good', line: cards.autoInstall && !cards.inUseAsLooseFiles ? 'New cards are ready' : 'New cards ready at the next start', tip: `Installed ${plural(n, cards.pendingNewCards ? 'new card' : 'card')}. ${cards.autoInstall ? 'They go in by themselves when you take a break, or at the next start.' : 'Restart Proliferate to use them; the cards go in as it starts.'}`, actions: [{ label: 'Restart now', run: restartApp }, ok(k)] });
   } else if (failedCardsKey(cards.job) && !done.includes(failedCardsKey(cards.job))) {
     // 0.3.3: the offer simply came back, and nothing said why. "Later" hides this failure only; the offer is there again then
     const k = failedCardsKey(cards.job), why = cardFailText(cards.job.error);
@@ -428,7 +448,7 @@ async function poll() {
   let st = null;
   await noteRecords();
   try { st = await getUpdateStatus(); } catch { /* server offline or older: no notices */ }
-  if (st && st.ok !== false) { missed = 0; takeNotices(st); render(st); } else missed++;
+  if (st && st.ok !== false) { missed = 0; takeNotices(st); render(st); if (await cardsIn(st.cards, restartQuietly).catch(() => false)) return; } else missed++;
   clearTimeout(timer);   // 0.3.3: a screen change can start a second look while this one waits: never two loops
   timer = setTimeout(poll, !busyKey ? 60000 : missed ? askAgainIn(missed - 1) : 2000);
 }
@@ -436,6 +456,7 @@ async function poll() {
 /** Started once by the shell. First look a few seconds after start; the server's own checks run ~45 s after start. */
 export function startUpdateNotices() {
   setTimeout(poll, 6000);
+  watchUse(); setTimeout(() => sayCardsIn(toast), 1500);
   fetch(new URL('../version.json', import.meta.url), { cache: 'no-store' }).then(r => r.ok && r.json()).then(v => { pagesVersion = v && v.version; }).catch(() => { /* not known: no notice */ });
   getUpdateStatus().then(st => { if (st && st.ok !== false) takeNotices(st); }).catch(() => { /* an older server, or none yet: poll looks again */ });
   window.addEventListener('hashchange', () => { if (noticeBox) drawNotices(); });
@@ -458,15 +479,15 @@ export function mountAppUpdates(el) {
     if (!st.store) btn.push(`<button class="btn" id="auCheck" ${notSetUp || app.state === 'checking' || app.state === 'downloading' ? 'disabled' : ''}>${icon('search', 'sm')} Check now</button>`);
     if (v && app.state === 'available') btn.push(`<button class="btn primary" id="auDownload">${icon('import', 'sm')} ${st.manual ? 'Get' : 'Download'} ${esc(v)}</button>`);
     if (v && app.state === 'error') btn.push(`<button class="btn primary" id="auDownload">Try again</button>`);
-    if (app.canApply) btn.push(`<button class="btn primary" id="auApply">Restart to update</button>`);
+    if (app.canApply) btn.push(`<button class="btn primary" id="auApply">${androidApp ? 'Install' : 'Restart to update'}</button>`);
     if (v && ['available', 'ready', 'verified', 'downloading', 'error'].includes(app.state)) btn.push(`<button class="btn" id="auNotes">What's new</button>`);
     const pct = app.state === 'downloading' && app.total ? Math.round(100 * app.done / app.total) : null;
     const res = updateResult(app), space = updateSpace(app);   // 0.3.3 (hunt)
     const room = v && !st.manual && !st.store && ['available', 'error'].includes(app.state)
-      ? `<br><span class="small${space.short ? '' : ' dim'}"${space.short ? ' style="color:var(--bad)"' : ''}>The update ${space.text}${space.short ? `; this drive has ${space.freeText}` : ' on this drive'}.</span>` : '';
+      ? `<br><span class="small${space.short ? '' : ' dim'}"${space.short ? ' style="color:var(--bad)"' : ''}>The update ${space.text}${space.short ? `; this ${androidApp ? 'phone' : 'drive'} has ${space.freeText}` : ` on this ${androidApp ? 'phone' : 'drive'}`}.</span>` : '';
     el.innerHTML = `
       ${res ? `<div class="notice ${res.ok ? 'good' : 'bad'}" role="status" style="margin:4px 0 10px">${icon(res.ok ? 'check' : 'warn')}<div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(res.title)}</b><div class="small">${esc(res.text)}</div></div><button type="button" class="btn sm" id="auResultOk">OK</button></div>` : ''}
-      <div class="set-row"><div class="lbl"><b>Version</b><span>Proliferate ${esc(st.version)} · ${esc(st.channel)} channel${st.packaged ? '' : ' · running from the project'}</span></div></div>
+      <div class="set-row"><div class="lbl"><b>Version</b><span>Proliferate ${esc(st.version)} · ${esc(st.channel)} channel${st.packaged || androidApp ? '' : ' · running from the project'}</span></div></div>
       <div class="set-row"><div class="lbl"><b>Updates</b><span>${esc(state)}${app.lastCheck ? ` <span class="dim">Last checked ${esc(day(app.lastCheck))}.</span>` : ''}${room}
         ${notSetUp && st.notConfiguredReason ? `<br><span class="dim small">${esc(st.notConfiguredReason)}</span>` : ''}
         ${app.state === 'notAvailable' ? `<br><span class="dim small">Nothing has been released for everyone yet.${st.releasesPage ? '' : ' Proliferate keeps looking once a day.'}</span>` : ''}</span></div>

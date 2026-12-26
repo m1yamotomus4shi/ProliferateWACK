@@ -281,6 +281,7 @@ public class LiveTests {
         run("choosePile", only, TablePackTests::choosePile);
         run("autoPaySmart", only, TablePackTests::autoPaySmart);
         // R26 mana (HoldUpTests.java): auto-pay keeps instant-speed cards / pinned cards castable, and says when it can't
+        run("counterCant", only, CounterCantTests::cant);   // fork 0.7.0
         run("holdUpCounterspell", only, HoldUpTests::counterspell);
         run("holdUpSwords", only, HoldUpTests::swords);
         run("holdUpWarning", only, HoldUpTests::warning);
@@ -307,6 +308,7 @@ public class LiveTests {
         run("onlineRelayLimits", only, OnlineTests::relayLimits);   // R15 live-friends: relay traffic budget, addresses
         run("p2pTunnel", only, P2pTests::tunnel);
         run("gameCode", only, MeetTests::gameCode);
+        run("copyDecks", only, DeckCopyTests::copyDecks);  // fork: decks between a PC and a phone
         run("musicQueue", only, MusicTests::queue);        // fork: music together (MusicTests)
         run("musicRoom", only, MusicTests::room);
         run("turnSettings", only, MusicTests::turnSettings);
@@ -319,6 +321,9 @@ public class LiveTests {
         run("roomAgain", only, SavedGameTests::again);
         run("coinToss", only, CoinTossTests::everyoneSees);
         run("coinOkaun", only, CoinTossTests::okaun);
+        run("aiStandsIn", only, StandInTests::aiStandsIn);
+        run("concedeAtOnce", only, StandInTests::concedeAtOnce);
+        run("connectionCheck", only, StandInTests::connectionCheck);
         run("coinCard", only, CoinTossTests::cardFlip);   // fork: connect with codes (P2pTests.java)
         run("lanDiscovery", only, DiscoveryTests::lanDiscovery);    // R22 p2p: "Games on your Wi-Fi" answers only while hosting (DiscoveryTests.java)
         run("upnpRouter", only, UpnpTests::router);                   // R16 upnp: router client against a mock router (UpnpTests.java)
@@ -1000,7 +1005,7 @@ public class LiveTests {
             JsonObject err = heard(ch);
             check("error".equals(ScriptPolicy.str(err, "type")), "unknown deck -> error: " + err);
             check(proc.isAlive(), "the server is still running");
-            long loads = Files.readAllLines(log).stream().filter(l -> l.startsWith("Read cards") && !l.contains(" 864 ")).count();
+            long loads = Files.readAllLines(log).stream().filter(l -> l.startsWith("Read cards") && !l.matches("Read cards: \\d{1,4} .*")).count();   // not the tokens
             check(loads == 1, "cards were loaded once for both games (" + loads + ")");
             System.out.println("  rematch: game 2's first state " + took + " ms after newGame; cards loaded " + loads + " time(s)");
             ch.abort();

@@ -70,6 +70,7 @@ public final class ForgeHeadlessGui implements IGuiBase {
     @Override public boolean isLibgdxPort() { return false; }
     @Override public String getCurrentVersion() { return BuildInfo.getVersionString(); }
     @Override public String getUserAgent() { return "Forge/" + getCurrentVersion() + " (proliferate-headless)"; }
+    @Override public String getGuiName() { return "Proliferate"; }
     @Override public String getAssetsDir() { return assetsDir; }
 
     // ------------------------------------------------------------------ Forge's UI thread

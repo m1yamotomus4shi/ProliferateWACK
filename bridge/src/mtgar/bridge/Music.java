@@ -20,7 +20,7 @@ import java.util.function.LongSupplier;
  * Everyone may add songs and skip or remove their own. The host may do everything, and so may friends while "open" is on.
  */
 final class Music {
-    static final int MAX_QUEUE = 50, MAX_PER_FRIEND = 15, MAX_TITLE = 100;
+    static final int MAX_QUEUE = 200, MAX_PER_FRIEND = 100, MAX_AT_ONCE = 100, MAX_TITLE = 100;
     private static final long MAX_LENGTH_MS = 6 * 3600_000L;
     /** The next song starts this long after the end of the last one: players run a little behind each other. */
     private static final long GAP_MS = 1000;
@@ -91,6 +91,26 @@ final class Music {
                 if (now == null) startNext();
                 return null;
             }
+            case "addAll": {   // a playlist: as many of its songs as still fit
+                JsonArray songs = m.getAsJsonArray("songs");
+                long mine = queue.stream().filter(s -> s.by.id().equals(who.id())).count();
+                int added = 0;
+                for (int i = 0; i < songs.size() && i < MAX_AT_ONCE; i++) {
+                    JsonObject s = songs.get(i).getAsJsonObject();
+                    String id = s.has("id") ? s.get("id").getAsString() : "";
+                    if (!id.matches("[A-Za-z0-9_-]{11}")) continue;
+                    if (queue.size() >= MAX_QUEUE || !who.host() && mine + added >= MAX_PER_FRIEND) break;
+                    queue.add(new Song(next++, id, cleanTitle(s.has("title") ? s.get("title").getAsString() : ""), who));
+                    added++;
+                }
+                if (added == 0) return "The queue is full.";
+                note = "";
+                if (now == null) startNext();
+                return null;
+            }
+            case "clear":   // the host: everything that waits; a friend: their own songs
+                queue.removeIf(s -> control || s.by.id().equals(who.id()));
+                return null;
             case "skip":
                 if (now == null || now.n != n) return null;   // somebody else was faster: don't skip the next song too
                 if (!control && !now.by.id().equals(who.id())) return "Only the host can skip other players' songs.";

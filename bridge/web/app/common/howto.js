@@ -54,7 +54,7 @@ export const TABLE_KEYS_HTML = `
 <div class="howto-keys">
   <span>Click</span><span>Play a glowing card, pick a target, choose an attacker or blocker</span>
   <span>Drag</span><span>Drag a card from your hand onto the battlefield to play it</span>
-  <span>Hover</span><span>Shows the card large above your hand; hold <kbd>Space</kbd> over a card for its details</span>
+  <span>Hover</span><span>Shows the card large above your hand; hold <kbd>Space</kbd> over a card for its details, <kbd>Alt</kbd> for a close-up</span>
   <span>Middle click</span><span>With friends: ping a card, so everyone sees which one you mean (also <kbd>G</kbd> over it, or the Ping button)</span>
   <span>Right-click</span><span>Card details (rules text, counters, what is attached); click elsewhere to close</span>
   <span>Portraits</span><span>Click a player's round portrait to target them or aim your attackers at them</span>

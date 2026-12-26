@@ -578,6 +578,14 @@ public final class CardSync {
         o.addProperty("moved", plan.moves.size());
         o.addProperty("unchanged", plan.same);
         o.addProperty("upToDate", plan.count(plan.added) + plan.count(plan.changed) == 0);
+        // fork: how many of these an earlier update could not use, because they need a newer engine: they come with a new version
+        Set<String> later = AppUpdate.needsNewerEngine(manifest());
+        JsonObject wait = new JsonObject();
+        wait.addProperty("new", plan.added.get(Kind.CARD).stream().filter(later::contains).count());
+        wait.addProperty("changed", plan.changed.get(Kind.CARD).stream().filter(later::contains).count());
+        wait.addProperty("other", later.stream().filter(k -> !plan.added.get(Kind.CARD).contains(k) && !plan.changed.get(Kind.CARD).contains(k)
+                && (plan.added.values().stream().anyMatch(l -> l.contains(k)) || plan.changed.values().stream().anyMatch(l -> l.contains(k)))).count());
+        o.add("later", wait);
         o.add("sampleNew", names(plan.added.get(Kind.CARD), plan));
         o.add("sampleChanged", names(plan.changed.get(Kind.CARD), plan));
         o.add("newEditions", names(plan.added.get(Kind.EDITION), plan));
@@ -1755,7 +1763,7 @@ public final class CardSync {
             JsonObject f = e.getAsJsonObject();
             if (!f.get("newerEngine").getAsBoolean()) return "None of these cards could be installed. The first: " + str(f, "name") + " (" + str(f, "error") + ").";
         }
-        return "None of these cards could be installed: they need a newer version of Proliferate.";
+        return null;   // fork: all of them wait for a newer engine. Nothing went wrong: Settings says how many
     }
 
     /** 0.3.3: why a job failed. A full disk is said in fixed words: Windows says it in the PC's own language, which the page can't read. */

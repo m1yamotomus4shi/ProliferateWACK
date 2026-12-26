@@ -321,8 +321,11 @@ public final class HeadlessGui implements InvocationHandler {
                 // QA R2-8: targets on the stack (Counterspell): "Cancel" as a cancel button, not a "None" row
                 boolean stackItems = choices.stream().anyMatch(c -> c instanceof StackItemView);
                 int none = stackItems ? o.add("Cancel", button("cancel")) : o.add("None");
-                int id = decider.askOne("choose", question, o);
-                return id == none ? null : choices.get(id);
+                while (true) {
+                    int id = decider.askOne("choose", question, o);
+                    if (id == none) return null;
+                    if (!stackItems || counterAnyway(choices.get(id))) return choices.get(id);   // fork: else the question again
+                }
             }
             case "many": {         // (title, topCaption, min, max, source, dest, card): "choose some of these"
                 // Same mapping as Forge's AbstractGuiGame.many: min/max chosen = how many may stay behind
@@ -482,9 +485,9 @@ public final class HeadlessGui implements InvocationHandler {
                 result.add(id, a[1]);
                 return result;
             }
-            case "manipulateCardList":     // (title, cards, manipulable, toTop, toBottom, toAnywhere): scry etc.
+            case "manipulateCardList":     // (title, cards, manipulable, secondPile): scry etc.; surveil has its own question (BridgeController.arrangeForSurveil)
                 return manipulateCardList(str(a[0]), (Iterable<CardView>) a[1], (Iterable<CardView>) a[2],
-                        (Boolean) a[3], (Boolean) a[4], (Boolean) a[5]);
+                        true, a[3] == forge.game.zone.ZoneType.Library, false);
             default:
                 decider.autoDecided("gui:" + name, "Not handled by the bridge; returned a default");
                 return defaultValue(returnType);
@@ -1167,6 +1170,36 @@ public final class HeadlessGui implements InvocationHandler {
         } catch (RuntimeException e) {
             return null;   // only a hint: never let it break the question
         }
+    }
+
+    /**
+     * Fork: a counterspell aimed at a spell that can't be countered (Lier, Disciple of the Drowned; the spell itself) is spent
+     * for nothing, so say it first. The cast is legal, and its other effects still happen: the player decides.
+     */
+    private boolean counterAnyway(Object choice) {
+        String ask;
+        JsonObject about;
+        try {
+            if (!(choice instanceof StackItemView sv)) return true;
+            SpellAbility by = null, target = null;
+            for (SpellAbility s = controller.currentSource(); s != null && by == null; s = s.getSubAbility()) if (s.getApi() == forge.game.ability.ApiType.Counter) by = s;
+            for (forge.game.spellability.SpellAbilityStackInstance si : game().getStack()) if (si.getId() == sv.getId()) target = si.getSpellAbility();
+            if (by == null || target == null || !target.isSpell()) return true;
+            Card stops = forge.game.ability.effects.CounterEffect.whatStopsCounter(target, by);
+            if (stops == null) return true;
+            String spell = target.getHostCard().isFaceDown() ? "That spell" : target.getHostCard().getName();
+            ask = spell + " can't be countered" + (stops.equals(target.getHostCard()) ? "" : " (" + stops.getName() + ")") + ". "
+                    + by.getHostCard().getName() + " won't stop it. Go ahead?";   // (not "Cast ... anyway?": the table draws that as an offer to cast)
+            about = new JsonObject();
+            about.add("card", ViewJson.card(stops, me()));
+            about.addProperty("important", true);
+        } catch (RuntimeException e) {
+            return true;   // only a warning: never let it stop a cast
+        }
+        Decider.Options o = new Decider.Options();
+        o.add("Go ahead");
+        o.add("Go back");
+        return decider.askOne("confirm", ask, o, defaultNo(about, false)) == 0;
     }
 
     private JsonObject extraOf(Object o) {
@@ -3008,7 +3041,7 @@ public final class HeadlessGui implements InvocationHandler {
         if (host == null || ask == null) return ask;
         String a = ask.trim();
         if (host.equals("Sylvan Library")) {
-            if (a.startsWith("Do you want to let that player draw 2 card") || a.startsWith("Do you want to draw 2 card"))
+            if (a.startsWith("Do you want to let that player draw 2 card") || a.startsWith("Do you want to draw 2 card") || a.startsWith("Draw 2 Card"))
                 return "Sylvan Library: draw two extra cards? (Then choose two cards drawn this turn: for each, pay 4 life to keep it or put it back on top of your library.)";
             if (a.endsWith("Choose a card")) return "Sylvan Library: choose two cards in your hand drawn this turn (for each: pay 4 life to keep it, or it goes back on top).";
             if (a.equals("Do you want to pay 4 life?")) return "Sylvan Library: pay 4 life to keep one of the chosen cards? (No: it goes back on top of your library.)";

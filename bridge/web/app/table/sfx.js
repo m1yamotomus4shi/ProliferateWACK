@@ -236,6 +236,7 @@ export function createSfx(ctx, signal) {
         if (a <= 0) break;
         if (u.target) recentDamage.set(u.target, now());
         const onMe = u.target === me;
+        if (onMe && u.targetId == null && !ctx.watching) break;   // fork: with the hit itself (hit, below)
         const myCreature = u.targetId != null && ctx.controllerOf?.(u.targetId) === me;
         const fromMe = u.source != null && ctx.controllerOf?.(u.source) === me;
         // R9: opponents hitting each other sound too (quieter); one hit per combat damage step
@@ -306,5 +307,14 @@ export function createSfx(ctx, signal) {
     settingsCleanup = mountAudioControls(host, { btnClass: 'tw-btn', selectClass: '' });
   }
 
-  return { state, decision, notice, gameOver, settings };
+  /** fork: damage to you lands now: n in all, power 0..1 (hurt.js). */
+  let hitAt = -1e9, hitPower = 0;
+  function hit(n, power) {
+    if (now() - hitAt < 420 && power < hitPower + .25) return;   // the same blow, a little more
+    hitAt = now(); hitPower = power;
+    const heavy = power >= .5;
+    play(power < .16 ? 'hit_light' : heavy ? 'hit_heavy' : 'hit_medium', { prio: 8, gain: heavy ? 1 : 0, rate: heavy ? 1.02 - .22 * power : 1, duck: heavy ? 4 : 0 });
+  }
+
+  return { state, decision, notice, gameOver, settings, hit };
 }

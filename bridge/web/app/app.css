@@ -150,6 +150,8 @@ kbd {
   background: var(--accent); box-shadow: 0 0 12px var(--accent-glow);
 }
 .nav a.nav-item[aria-current="page"] .ico { color: var(--accent); }
+.nav .nav-item .label { white-space: nowrap; }
+.nav .nav-group { padding: 14px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
 .nav .nav-sep { height: 1px; background: var(--line); margin: 10px 8px; }
 .nav .nav-foot { margin-top: auto; padding: 12px 10px 0; font-size: 12px; color: var(--ink-dim); }
 .nav .server-dot { display: inline-flex; align-items: center; gap: 7px; }
@@ -702,7 +704,7 @@ dialog.modal.wide { width: min(760px, calc(100vw / var(--a11y-zoom, 1) - 40px));
 
 /* ---------------------------------------------------------------- responsiveness */
 @media (max-width: 1360px) {
-  :root { --nav-w: 208px; }
+  :root { --nav-w: 226px; }
   .view { padding: 28px 30px 56px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { padding: 34px 34px; }
@@ -722,6 +724,7 @@ dialog.modal.wide { width: min(760px, calc(100vw / var(--a11y-zoom, 1) - 40px));
   :root { --nav-w: 64px; }
   .app { grid-template-columns: 64px 1fr; }
   .nav .label, .brand span, .nav .nav-foot { display: none; }
+  .nav .nav-group { height: 1px; padding: 0; margin: 8px; overflow: hidden; background: var(--line); }
   .nav a.nav-item { justify-content: center; }
 }
 
@@ -950,7 +953,7 @@ a.mode:hover .go { transform: translateX(3px); color: var(--ink); }
 .dtile.sel .dtile-main { background: rgba(244, 184, 96, .1); box-shadow: 0 0 0 2px #e2c38a, 0 12px 30px -14px var(--accent-glow); }
 .dtile.sel::after { content: "✓"; position: absolute; left: 14px; top: 14px; z-index: 4; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #e2c38a; color: #1b1204; font-weight: 900; font-size: 13px; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); pointer-events: none; }
 .dtile-art {
-  position: relative; display: block; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.4%; overflow: visible;
+  position: relative; display: block; width: 100%; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.4%; overflow: visible;
 }
 .dtile-ph {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px;
@@ -1570,3 +1573,28 @@ html:not(.phone) #s-stops:not(.m-adv-open) .m-adv { display: none; }
 .setup2 .opp-min :is(.opp-head > .seg, .opp-sub, [data-o], .ai-skips) { display: none !important; }
 /* Play with friends: the two rarely needed connection panels in one */
 #olConn > .ol-settings { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+
+/* fork: a room is open while you look at something else (common/room.js) */
+.room-bar { position: fixed; z-index: 40; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 9px 10px 9px 16px; border: 1px solid var(--accent); border-radius: 14px; background: var(--panel-solid); color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.room-bar p { margin: 0; font-size: 14px; line-height: 1.35; } .room-bar p span { color: var(--ink-dim); margin-left: 6px; }
+.room-bar .btn { white-space: nowrap; } .room-bar > svg { flex: none; color: var(--accent); }
+body:has(.room-bar) .main { padding-bottom: 92px; }
+.phone .room-bar { left: 8px; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom)); transform: none; max-width: none; justify-content: space-between; } .phone .room-bar p span { display: block; margin: 0; }
+
+/* fork: Home: your sleeve, playmat and foils (views/home.js looksRow) */
+.looks-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 26px; }
+.look-tile { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.look-tile:hover, .look-tile:focus-visible { border-color: var(--accent); }
+.look-tile > span { flex: 1; min-width: 0; } .look-tile b { display: block; } .look-tile small { color: var(--ink-dim); font-size: 13px; }
+.look-tile em { display: block; margin-top: 2px; font-style: normal; font-size: 13px; font-weight: 600; color: var(--accent); }
+.look-pic { flex: none; height: 64px; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); background: linear-gradient(135deg, #3a2c18, #1c1510); }
+.look-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.look-fx { width: 64px; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 22px; color: #ff4b3e; background: radial-gradient(ellipse, #1b1420 35%, #8c0a14 100%); }
+.look-pic.none { display: grid; place-items: center; box-sizing: border-box; border: 1.5px dashed var(--ink-dim); background: rgba(0, 0, 0, .2); box-shadow: none; color: var(--ink-dim); font-style: normal; font-size: 22px; }
+.look-sleeve, .look-foil { width: 46px; } .look-mat { width: 92px; }
+.look-foil:not(.none) { background: linear-gradient(125deg, #ff9ab5, #ffe28a 28%, #8af0c4 50%, #8ac4ff 72%, #d5a0ff); }
+
+/* fork: the name at the top left */
+.brand span.brand-wack { font: 700 19px/1.2 var(--font-display); letter-spacing: .01em; color: var(--accent); }
+.brand-wack i { display: block; font-style: normal; font-size: 15.5px; color: var(--ink); white-space: nowrap; }
+#lastSlot, #savedSlot { display: contents; }   /* fork: they line up with the other buttons on Home */

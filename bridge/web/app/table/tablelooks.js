@@ -39,7 +39,7 @@ export function createTableLooks(ctx, { root, signal, still }) {
     const s = ctx.state;
     if (!s) return;
     root.dataset.mat = lookSettings().mat;
-    if (isHosting()) root.querySelector('.tw-b-ping').hidden = false;
+    if (isHosting()) { root.querySelector('.tw-b-ping').hidden = false; ctx.friendsHere?.(); }
     for (const p of s.players || []) {
       const l = look(p.name), mine = p.name === ctx.me;
       const panel = mine ? root.querySelector('.tw-myfield') : root.querySelector(`.tw-opp[data-name="${CSS.escape(p.name)}"]`);

@@ -17,6 +17,8 @@
 // Load it as early as possible (index.html has it as the first module, before shell.js; table pages import it first).
 // Testing: "?device=phone|tablet|desktop" in the page address forces a layout for the tab ("?device=auto" undoes it).
 
+import { androidApp } from './platform.js';   // fork
+
 const PHONE_W = 760, PHONE_H = 500, SMALL_W = 1000;
 
 function create() {
@@ -30,13 +32,16 @@ function create() {
     } catch { /* storage blocked */ }
     return /^(phone|tablet|desktop)$/.test(f) ? f : '';
   };
+  // fork: the phone app is a touch app, also on a device that says nothing about its pointer (some phones, the test phone):
+  // it got the PC's texts ("P to play") and clicks. With a mouse that hovers (a dock, DeX) it stays as the device says
+  const finger = () => coarse.matches || androidApp && navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches;
   const measure = () => {
     const w = window.innerWidth || document.documentElement.clientWidth || 1280;
     const h = window.innerHeight || document.documentElement.clientHeight || 800;
     const f = forced();
     const small = w <= PHONE_W || (h <= PHONE_H && w <= SMALL_W);   // a phone upright or on its side (915x412)
-    const kind = f || (small ? 'phone' : coarse.matches ? 'tablet' : 'desktop');
-    return { kind, touch: f === 'desktop' ? false : f ? true : !!coarse.matches, landscape: w > h };   // forced desktop = the plain PC look
+    const kind = f || (small ? 'phone' : finger() ? 'tablet' : 'desktop');
+    return { kind, touch: f === 'desktop' ? false : f ? true : !!finger(), landscape: w > h };   // forced desktop = the plain PC look
   };
   let state = measure();
   const subs = new Set();

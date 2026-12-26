@@ -54,6 +54,7 @@ const isCompanionAsk = d => /^\s*choose a companion\b/i.test(String(d.prompt || 
 /** R2-22: a title that says what the question is about ("Discard", "Sacrifice") instead of "Select". */
 function titleFor(d) {
   let p = String(d.prompt || '');
+  if (d.kind === 'confirm' && / can't be countered\b.* won't stop it\. Go ahead\?$/.test(p)) return "This won't be countered";   // fork (HeadlessGui counterAnyway)
   // R15 live-practice: a target question's prompt can carry the whole card text (Reconstruct History: "... Exile Reconstruct
   // History. Select up to one target artifact card ..."): the title follows Forge's closing instruction, not the rules text
   if (d.kind === 'target') { p = p.replace(PARENT_TARGETED, ''); const m = /(?:^|[.!?]\s+|\n)\s*((?:Select|Choose)\b[^\n]*?)\s*$/i.exec(p); if (m) p = m[1]; }

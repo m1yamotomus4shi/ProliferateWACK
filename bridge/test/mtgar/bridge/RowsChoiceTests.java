@@ -1653,7 +1653,7 @@ final class RowsChoiceTests {
             check(you.count("How many times") == 0, "no number is asked first");
             // an AI holding it: not cast while you have cards to draw, cast when two cards run you out
             for (int cards : new int[] { 12, 2 }) {
-                Seat s = new Seat(1, null);
+                Seat s = new Seat(1, d -> prompt(d).contains("repeat") ? pick(d, opt(d, "No")) : null);   // Yes for ever never ends
                 play(board(2, "activeplayer=p1", "p0library=" + many("Island", cards), "p1library=" + many("Island", 30), "p1hand=Trade Secrets", "p1battlefield=Island;Island;Island"), 60,
                         new S("You", s), new S("Alice", null));
                 boolean cast = count(s.lastState, "Alice", "graveyard", "Trade Secrets") == 1;

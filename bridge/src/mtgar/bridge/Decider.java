@@ -240,7 +240,36 @@ public class Decider {
      * ask a player who lost, e.g. for a trigger of a card that was theirs). No decision is ever sent to them
      * after that; every question gets its default answer at once, while updates keep flowing so they can watch.
      */
-    public boolean hasConceded() { return conceded || (player != null && player.hasLost()); }
+    public boolean hasConceded() { return away || out(); }
+    /** ... and this is it without the AI stand-in: really out of the game. */
+    private boolean out() { return conceded || (player != null && player.hasLost()); }
+
+    /**
+     * 0.7.0: this player's connection is gone and the host lets the AI play for them. What was being asked gets its default answer
+     * (as for somebody who left); from the next priority on Forge's AI has the seat (standIn). Back = the same the other way round.
+     */
+    private volatile boolean away = false;
+    private forge.game.player.PlayerController own;   // this player's own controller while the AI has the seat
+
+    /** Before anybody gets priority, on the game's thread: gives the seat to the AI, or back to its player. */
+    static void standIns(List<Decider> seats) { for (Decider d : seats) d.standIn(); }
+
+    private void standIn() {
+        if (game == null || player == null || watch != null || out() || game.getAge() == forge.game.GameStage.GameOver) return;
+        boolean want = channel.standIn();
+        if (want == (own != null)) { away = want; return; }
+        if (player.getControllingPlayer() != null) return;   // somebody controls them this turn (Mindslaver): after it
+        if (want) {
+            own = player.getController();
+            var ai = new forge.ai.PlayerControllerAi(game, player, forge.player.GamePlayerUtil.createAiPlayer(player.getName(), 0));
+            player.dangerouslySetController(ai);
+        } else {
+            player.dangerouslySetController(own);
+            own = null;
+        }
+        away = want;
+        UndoSupport.barrier(game, want ? "The AI took over a seat" : "A player came back");
+    }
     private final GoneSeat goneSeat = new GoneSeat();
     /** 0.3.3 (E-1): before every question on the game's thread: stops an effect that asks for ever with nobody there (GoneSeat). */
     void checkGone() { goneSeat.check(game, hasConceded()); }
@@ -353,6 +382,7 @@ public class Decider {
      * conceded or disconnected.
      */
     public synchronized JsonObject askRaw(JsonObject question, java.util.function.Function<JsonObject, String> check) {
+        if (channel.standIn()) away = true;   // 0.7.0
         checkGone();   // 0.3.3 (E-1)
         if (!callingFlip) tellFlips();   // 0.3.3 (D44)
         if (hasConceded()) return null;  // out of the game (conceded or lost): never ask, the caller uses its default
@@ -473,6 +503,15 @@ public class Decider {
                 }
                 // QA3 N1: a reply to an OLDER decision (a double click, a reply that crossed a re-sent decision) must
                 // never answer this one: ignore it quietly and keep waiting. A concede always counts.
+                if (Channel.isNudge(reply)) {   // 0.7.0: somebody else conceded while this player thinks
+                    boolean again = sandboxOk && takeOutNow(false);
+                    if (!again) takeOutNow(true);
+                    if (game != null && game.getAge() == forge.game.GameStage.GameOver) return null;
+                    if (again) return SANDBOX_REPLY;   // asked again on the board without them
+                    reply = receiveWaiting();
+                    continue;
+                }
+                if (reply.has("standIn")) { away = true; return null; }
                 boolean concedes = reply.has("concede") && reply.get("concede").getAsBoolean();
                 if (!concedes && reply.has("seq") && reply.get("seq").isJsonPrimitive() && seqOf(reply) != seq) {
                     System.err.println("[decider " + (player == null ? "?" : player.getName()) + "] ignored a reply for seq "
@@ -1041,16 +1080,35 @@ public class Decider {
      */
     static void takeOut(List<Decider> seats) {
         for (Decider d : seats) d.takeOut(false);
-        for (Decider d : seats) if (!d.hasConceded()) d.takeOut(true);
+        for (Decider d : seats) if (!d.out()) d.takeOut(true);
     }
 
     static final java.util.Comparator<Decider> BY_SEAT = java.util.Comparator.comparingInt(d -> d.player == null ? Integer.MAX_VALUE : d.player.getId());
+
+    /**
+     * 0.7.0: this player is being asked something, and others conceded meanwhile. At a priority question they can go at once (it is asked
+     * again); in the middle of an effect only if that ends the game (onlyTheEnd). True = somebody is out.
+     */
+    private boolean takeOutNow(boolean onlyTheEnd) {
+        if (game == null || player == null || game.getAge() == forge.game.GameStage.GameOver) return false;
+        List<Decider> gone = new ArrayList<>();
+        for (Decider d : otherSeats()) if (d.player != null && d.player.getGame() == game && !d.out() && d.channel.saidConcede()) gone.add(d);
+        if (gone.isEmpty()) return false;
+        if (onlyTheEnd) {
+            Set<Integer> teams = new HashSet<>();
+            for (Player p : game.getPlayers()) if (!p.hasLost() && gone.stream().noneMatch(d -> d.player.getSharedTeam().contains(p))) teams.add(p.getTeam());
+            if (teams.size() > 1) return false;   // others play on: at the next priority (takeOut)
+        }
+        gone.sort(BY_SEAT);
+        for (Decider d : gone) d.takeOut(false);
+        return true;
+    }
 
     /** Takes this player out if they conceded, or are gone for good (goneToo), and nobody has read it yet. */
     private void takeOut(boolean goneToo) {
         if (game == null || player == null || watch != null || game.getAge() == forge.game.GameStage.GameOver) return;
         JsonObject m = goneToo ? disconnected ? Channel.gone() : channel.takeConcede() : channel.takeSaid();
-        if (m == null || hasConceded() || game.getAge() == forge.game.GameStage.GameOver) return;
+        if (m == null || out() || game.getAge() == forge.game.GameStage.GameOver) return;
         if (m.has("gone")) disconnected = true;
         concede(m.has("gone") ? "Client disconnected" : "Client conceded", shownTurn(m));
     }
@@ -1061,7 +1119,7 @@ public class Decider {
      * left to takeOut(seats), at a safe moment. Calls no other seat's othersFirst(), so two seats can't call each other for ever.
      */
     private void othersFirst() {
-        if (game == null || player == null || hasConceded() || game.getAge() == forge.game.GameStage.GameOver) return;
+        if (game == null || player == null || out() || game.getAge() == forge.game.GameStage.GameOver) return;
         Set<Integer> teams = new HashSet<>();
         for (Player p : game.getPlayers()) if (!p.hasLost() && !player.getSharedTeam().contains(p)) teams.add(p.getTeam());
         if (teams.size() > 1) return;   // others play on

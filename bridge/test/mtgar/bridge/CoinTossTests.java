@@ -21,12 +21,17 @@ final class CoinTossTests {
         OnlineHost on = app.online();
         OnlineTests.Ws host = null, friend = null, lobby = null;
         try {
-            JsonObject h = on.host(OnlineTests.obj("{'name':'Hana','format':'commander','deck':{'random':true},'seats':[{'kind':'friend'}],'lan':true,'online':false}"));
+            JsonObject h = on.host(OnlineTests.obj("{'name':'Hana','format':'commander','deck':{'precon':'Counter Blitz'},'seats':[{'kind':'friend'}],'lan':true,'online':false}"));
             String url = "ws://127.0.0.1:" + lan + "/r/" + h.get("code").getAsString(), origin = "http://127.0.0.1:7778";
             lobby = OnlineTests.Ws.open(url, "Origin", origin);
             lobby.send(OnlineTests.obj("{'type':'hello','room':'" + h.get("code").getAsString() + "','name':'Gus','v':1}"));
             lobby.send(OnlineTests.obj("{'type':'deck','random':true}"));
             check(lobby.nextOfType("deckOk", 15000) != null, "deck accepted");
+            // 0.7.0: the host's deck can be changed while the room is open
+            JsonObject other = on.hostDeck(OnlineTests.obj("{'deck':{'precon':'Mutant Menace'}}"));
+            check(other.get("ok").getAsBoolean() && other.has("changed") && !on.hostDeck(OnlineTests.obj("{'deck':{'precon':'Mutant Menace'}}")).has("changed"), "another deck for the host: " + other);
+            check(!on.hostDeck(OnlineTests.obj("{'deck':{'precon':'No Such Deck'}}")).get("ok").getAsBoolean(), "a deck that isn't there is refused");
+            lobby.send(OnlineTests.obj("{'type':'chat','text':'hello from the lobby'}"));
             lobby.send(OnlineTests.obj("{'type':'ready','ready':true}"));
             OnlineTests.waitFor(() -> OnlineTests.hostSeat(on, "Gus") != null && OnlineTests.hostSeat(on, "Gus").get("ready").getAsBoolean(), 8000, "ready");
             JsonObject st = on.start(new JsonObject());
@@ -41,6 +46,7 @@ final class CoinTossTests {
             for (OnlineTests.Ws w : new OnlineTests.Ws[] {host, friend}) w.send(OnlineTests.obj("{'type':'coin','result':'heads'}"));
             check(friend.nextOfType("coinToss", 1500) == null && host.nextOfType("coinToss", 300) == null, "no coin without a card that flips one");
             pings(host, friend, board);
+            chat(on, host, friend, lobby);
         } finally {
             for (OnlineTests.Ws w : new OnlineTests.Ws[] {host, friend, lobby}) if (w != null) w.abort();
             on.stopHosting("test over");
@@ -50,12 +56,16 @@ final class CoinTossTests {
     /** Both answer what they are asked until the friend has seen a board with a commander and an opening hand. */
     private static JsonObject deal(OnlineTests.Ws host, OnlineTests.Ws friend) throws Exception {
         RandomPolicy hp = new RandomPolicy(3), fp = new RandomPolicy(4);
+        JsonObject hostBoard = null;
         for (long end = System.currentTimeMillis() + 60000; System.currentTimeMillis() < end; ) {
-            answer(host, hp, host.next(40));
+            String own = host.next(40);
+            // the ping goes to boards that show the card: the host's has to be there too
+            if (own != null && com.google.gson.JsonParser.parseString(own).getAsJsonObject().get("state") instanceof JsonObject s && id(s, true, "command") > 0) hostBoard = s;
+            answer(host, hp, own);
             String text = friend.next(40);
             if (text == null) continue;
             JsonObject m = com.google.gson.JsonParser.parseString(text).getAsJsonObject();
-            if (m.has("state") && id(m.getAsJsonObject("state"), false, "command") > 0 && id(m.getAsJsonObject("state"), true, "hand") > 0) return m.getAsJsonObject("state");
+            if (hostBoard != null && m.has("state") && id(m.getAsJsonObject("state"), false, "command") > 0 && id(m.getAsJsonObject("state"), true, "hand") > 0) return m.getAsJsonObject("state");
             answer(friend, fp, text);
         }
         throw new AssertionError("the friend never saw a board with a commander and a hand");
@@ -63,6 +73,26 @@ final class CoinTossTests {
     private static void answer(OnlineTests.Ws w, RandomPolicy p, String text) {
         JsonObject r = text == null ? null : p.onMessage(com.google.gson.JsonParser.parseString(text).getAsJsonObject());
         if (r != null && !r.has("concede")) w.send(r);
+    }
+
+    /** 0.7.0: what is written at a table reaches the other tables, and what was written before is there to read. */
+    private static void chat(OnlineHost on, OnlineTests.Ws host, OnlineTests.Ws friend, OnlineTests.Ws lobby) throws Exception {
+        host.send(OnlineTests.obj("{'type':'chat','text':'hi Gus'}"));
+        JsonObject f = said(friend, "hi Gus"), h = said(host, "hi Gus");
+        check(f != null && h != null && "Hana".equals(f.get("from").getAsString()), "the friend reads the host: " + f + " " + h);
+        friend.send(OnlineTests.obj("{'type':'chat','text':'hi \u202eHana'}"));
+        h = said(host, "Hana");
+        check(h != null && "Gus".equals(h.get("from").getAsString()) && h.get("text").getAsString().indexOf('\u202e') < 0, "the host reads the friend: " + h);
+        for (OnlineTests.Ws w : new OnlineTests.Ws[] {host, friend}) {
+            w.send(OnlineTests.obj("{'type':'chat','log':true}"));
+            JsonObject log = w.nextOfType("chatLog", 5000);
+            check(log != null && log.toString().contains("hello from the lobby") && log.toString().contains("hi Gus"), "everything said so far, the lobby's too: " + log);
+        }
+        check(!on.hostDeck(OnlineTests.obj("{'deck':{'random':true}}")).get("ok").getAsBoolean() && on.hosting(), "no other deck during the game");
+    }
+    private static JsonObject said(OnlineTests.Ws w, String part) throws Exception {
+        for (int i = 0; i < 6; i++) { JsonObject m = w.nextOfType("chat", 5000); if (m == null || m.get("text").getAsString().contains(part)) return m; }
+        return null;
     }
 
     /** Pointing at a card: both see it, but never a card in the pointing player's hand. */

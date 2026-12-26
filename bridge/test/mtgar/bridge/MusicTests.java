@@ -65,6 +65,22 @@ final class MusicTests {
         check(m.apply(IDA, o("{'op':'open','on':true}")) != null, "only the host hands out control");
         m.apply(HANA, o("{'op':'open','on':true}"));
         check(m.apply(IDA, o("{'op':'pause'}")) == null, "then friends may pause");
+        check(m.apply(GUS, o("{'op':'clear'}")) == null && m.view(HANA).getAsJsonArray("queue").isEmpty(), "with control everything that waits can be taken away");
+        m.apply(HANA, o("{'op':'open','on':false}"));
+        m.apply(IDA, add("eeeeeeeeeee"));
+        JsonObject list = o("{'op':'addAll','songs':[{'id':'no'},{'title':'no id'}]}");
+        for (int i = 0; i < Music.MAX_AT_ONCE + 20; i++) list.getAsJsonArray("songs").add(o("{'id':'fffffffffff','title':'Playlist " + i + "'}"));
+        check(m.apply(GUS, list) == null && m.view(HANA).getAsJsonArray("queue").size() >= Music.MAX_AT_ONCE - 2, "a playlist goes in at once: " + m.view(HANA).getAsJsonArray("queue").size());
+        check(m.apply(GUS, list) == null || m.view(HANA).getAsJsonArray("queue").size() <= Music.MAX_PER_FRIEND + 1, "and stops at a friend's limit");
+        for (int i = 0; i < 4; i++) m.apply(HANA, list);
+        check(m.view(HANA).getAsJsonArray("queue").size() == Music.MAX_QUEUE && m.apply(HANA, list) != null, "and at the queue's: " + m.view(HANA).getAsJsonArray("queue").size());
+        check(m.apply(HANA, o("{'op':'addAll','songs':[]}")) != null, "an empty list is refused");
+        m.apply(GUS, o("{'op':'clear'}"));
+        boolean gus = false;
+        for (var e : m.view(GUS).getAsJsonArray("queue")) gus |= e.getAsJsonObject().get("mine").getAsBoolean();
+        check(!gus && m.view(GUS).getAsJsonArray("queue").size() > 0, "a friend clears only their own songs");
+        m.apply(HANA, o("{'op':'clear'}"));
+        check(m.view(HANA).getAsJsonArray("queue").isEmpty(), "the host clears them all");
         check(Music.cleanTitle("a\n\u202eb  c" + "x".repeat(300)).length() == Music.MAX_TITLE, "titles are short and plain");
         m.close();
     }

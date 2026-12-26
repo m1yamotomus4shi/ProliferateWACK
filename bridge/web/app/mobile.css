@@ -22,7 +22,7 @@ html.phone.portrait .nav {
   border-right: 0; border-top: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(14, 20, 38, 0.97), rgba(8, 11, 22, 0.99));
 }
-html.phone.portrait .nav .brand, html.phone.portrait .nav .nav-sep, html.phone.portrait .nav .nav-foot,
+html.phone.portrait .nav .brand, html.phone.portrait .nav .nav-group, html.phone.portrait .nav .nav-sep, html.phone.portrait .nav .nav-foot,
 html.phone.portrait .nav a.nav-item[data-route="settings"], html.phone.portrait .nav a.nav-item[data-route="support"],
 html.phone.portrait .nav a.nav-item[data-route="about"] { display: none; }
 html.phone.portrait .nav a.nav-item, html.phone.portrait .nav .nav-more {
@@ -56,6 +56,7 @@ html.phone.landscape .nav .brand img { width: 30px; height: 30px; }
 html.phone.landscape .nav .brand span, html.phone.landscape .nav .label, html.phone.landscape .nav .nav-foot { display: none; }
 html.phone.landscape .nav a.nav-item { justify-content: center; padding: 9px 0; flex: none; }
 html.phone.landscape .nav a.nav-item[aria-current="page"]::before { left: -6px; }
+html.phone.landscape .nav .nav-group { height: 1px; padding: 0; margin: 4px 8px; overflow: hidden; background: var(--line); flex: none; }
 html.phone.landscape .nav .nav-sep { margin: 4px 8px; flex: none; }
 
 /* ---------------------------------------------------------------- tablet upright (<= 820 px): an icon rail with names */
@@ -63,6 +64,7 @@ html.phone.landscape .nav .nav-sep { margin: 4px 8px; flex: none; }
   html.tablet { --nav-w: 76px; }
   html.tablet .app { grid-template-columns: 76px minmax(0, 1fr); }
   html.tablet .nav { padding: 16px 6px 12px; overflow-y: auto; }
+  html.tablet .nav .nav-group { height: 1px; padding: 0; margin: 6px 8px; overflow: hidden; background: var(--line); flex: none; }
   html.tablet .nav a.nav-item { flex-direction: column; gap: 4px; padding: 9px 2px; font-size: 11px; line-height: 1.1; text-align: center; }
   html.tablet .nav .label-short { display: block; }
   html.tablet .nav a.nav-item:not(:has(.label-short)) .label { display: block; }
@@ -270,8 +272,8 @@ html.phone.landscape .lab .left textarea { height: 60vh; }
 /* R21 android: in the Android app (html.android, common/platform.js) the PC-only items are hidden: the decks live inside
    the app (no file manager to open), and a new APK brings app and card updates (no self-update, no card download). */
 html.android #openFolder,
-html.android #s-cards, html.android #s-updates,
-html.android a[href="#s-cards"], html.android a[href="#s-updates"] { display: none !important; }
+html.android #s-cards,
+html.android a[href="#s-cards"] { display: none !important; }   /* fork: the app's own updates work on a phone (AppUpdate.phone) */
 
 /* ================================================================ R22 mobileux: a native phone app (shell)
    The owner tried the R21 phone layout on a real Samsung and found it clunky ("the windows... everything"). Phones now
@@ -640,12 +642,13 @@ html.phone .view.home { display: flex; flex-direction: column; }
 html.phone .view.home > .hero { order: 1; }
 html.phone .view.home > .section-title:has(#recentTitle) { order: 2; margin-top: 18px; }
 html.phone .view.home > #recent { order: 3; }
-html.phone .view.home > .section-title:not(:has(#recentTitle)) { order: 4; margin-top: 18px; }
-html.phone .view.home > #modes { order: 5; }
+html.phone .view.home > #looksTitle { order: 4; margin-top: 18px; }
+html.phone .view.home > #looksRow { order: 5; margin-bottom: 0; }
+html.phone .view.home > .section-title:not(:has(#recentTitle)):not(#looksTitle) { order: 6; margin-top: 18px; }
+html.phone .view.home > #modes { order: 7; }
 html.phone .home .hero .brand-hero, html.phone .home .hero .page-head, html.phone .home .hero h1, html.phone .home .hero > div > p { display: none; }
 html.phone .home .hero { padding: 14px; }
 html.phone .home .hero .quick { margin-top: 10px; font-size: 13px; overflow-wrap: anywhere; }
-html.phone.landscape .home .hero .cta { flex-wrap: nowrap; }
 html.phone.landscape .home .hero .cta > .btn, html.phone.landscape .home .hero .cta > .resume { flex: 1 1 0; min-width: 0; }
 html.phone.landscape .home .hero .cta .btn { min-height: 50px; padding: 8px 14px; white-space: normal; line-height: 1.2; text-align: center; }
 html.phone.landscape .home .hero .cta .btn.xl { font-size: 17px; }
@@ -1092,3 +1095,7 @@ html.phone.landscape[data-route="play"]:not(.in-game) .m-appbar { display: none;
 html.phone.landscape[data-route="play"]:not(.in-game) .main { grid-row: 1 / -1; }
 html.phone.landscape[data-route="play"] .page-head .back-btn { display: inline-flex; }
 html.phone.landscape[data-route="play"] .page-head h1 { display: block; font-size: 20px; }
+/* fork 0.7.0: sideways, Home's three main buttons share a row; a game to continue and the last room come below them */
+html.phone.landscape .home .hero .cta > .btn { flex: 1 1 28%; }
+html.phone.landscape .home .hero .cta > :not(.btn) .btn { flex: 1 1 40%; }
+html.phone.portrait .home .hero .cta > :not(.btn) .btn { flex: 1 1 100%; }

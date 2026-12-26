@@ -8,6 +8,9 @@
 //        [--notes <notes.md>] [--key-file <private key>]   (or the key itself in env PROLIFERATE_SIGNING_KEY, for CI)
 //        [--public-key <base64>]   (checks the signature against it; default: publicKey from release.properties)
 //        Writes latest.json: version, date, notes, url, size, sha256, signature.
+//   java tools/release/ReleaseTool.java android --manifest <latest.json> --apk <apk> --repo account/name [--key-file <private key>]
+//        Adds the Android app to a latest.json made above: "android": {url, size, sha256, signature}. Phones read only this entry;
+//        PCs never do. A release without it is not offered to phones.
 //   java tools/release/ReleaseTool.java verify --manifest <latest.json> --zip <zip> [--public-key <base64>]
 //
 // The signature covers "proliferate-release-v1\n<version>\n<sha256 hex lowercase>" (UTF-8). The app checks the same
@@ -53,6 +56,7 @@ public class ReleaseTool {
         int code = switch (args[0]) {
             case "keygen" -> keygen(o);
             case "sign" -> sign(o);
+            case "android" -> android(o);
             case "verify" -> verify(o);
             default -> { System.out.println("unknown command " + args[0]); yield 2; }
         };
@@ -180,6 +184,30 @@ public class ReleaseTool {
         System.out.println("Wrote " + out + "  (version " + version + ", " + size + " bytes, sha256 " + sha + ")");
         System.out.println("Download link inside it: " + url);
         System.out.println("Upload BOTH " + name + " and latest.json to the GitHub release tagged v" + version + ".");
+        return 0;
+    }
+
+    // ------------------------------------------------------------------ android (fork 0.7.0)
+
+    static int android(Map<String, String> o) throws Exception {
+        for (String need : new String[] {"manifest", "apk", "repo"}) if (!o.containsKey(need)) { System.out.println("android needs --" + need); return 2; }
+        Path file = Path.of(o.get("manifest")), apk = Path.of(o.get("apk"));
+        String json = Files.readString(file).strip(), version = field(json, "version"), name = apk.getFileName().toString();
+        if (json.contains("\"android\"") || !json.endsWith("}") || version == null) { System.out.println("REFUSED: " + file + " has an Android entry already, or is no latest.json."); return 1; }
+        if (!name.contains(version) || !name.matches("[A-Za-z0-9._-]+\\.apk")) { System.out.println("REFUSED: the .apk's name must contain the version " + version + " and no spaces."); return 1; }
+        String keyText = System.getenv("PROLIFERATE_SIGNING_KEY");
+        if (keyText == null || keyText.isBlank())
+            keyText = Files.readString(Path.of(o.getOrDefault("key-file", Path.of(System.getProperty("user.home"), ".proliferate-release", PRIVATE_FILE).toString())));
+        String sha = sha256(apk);
+        Signature s = Signature.getInstance("Ed25519");
+        s.initSign(KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(keyText.trim()))));
+        s.update(message(version, sha));
+        String sig = Base64.getEncoder().encodeToString(s.sign()), pub = o.containsKey("public-key") ? o.get("public-key") : publicKeyFromProperties();
+        if (pub == null || !check(pub, version, sha, sig)) { System.out.println("REFUSED: this private key does not match the publicKey in release.properties."); return 1; }
+        Files.writeString(file, json.substring(0, json.length() - 1).stripTrailing() + ",\n  \"android\": {\"url\": "
+                + q("https://github.com/" + o.get("repo") + "/releases/download/v" + version + "/" + name) + ", \"size\": " + Files.size(apk)
+                + ", \"sha256\": " + q(sha) + ", \"signature\": " + q(sig) + "}\n}\n");
+        System.out.println("Added " + name + " (" + Files.size(apk) + " bytes) to " + file + ". Upload it to the same release.");
         return 0;
     }
 

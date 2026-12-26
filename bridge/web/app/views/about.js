@@ -1,8 +1,8 @@
 // Proliferate: About & Help (shortcuts, how stops work, credits, legal). Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 import { sectionTabs } from '../common/compact.js';   // fork
-import { icon, esc } from '../common/ui.js';
+import { icon, esc, dialog, toast } from '../common/ui.js';
 import { getUpdateStatus } from '../common/updates.js';
-import { LEGAL_HTML } from '../common/legal.js';
+import { LEGAL_HTML, LICENCES } from '../common/legal.js';
 import { TURN_HTML, BUTTONS_HTML, TABLE_KEYS_HTML } from '../common/howto.js';   // R15 newcomer: the same text as the table's "?" panel
 import { androidApp } from '../common/platform.js';   // R21 android
 import { onlineKnownOff } from '../common/features.js';
@@ -82,6 +82,7 @@ export function render(view) {
       <div class="divider"></div>
       <h3>Legal</h3>
       <div class="legal">${LEGAL_HTML}</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">${LICENCES.map(([f, name]) => `<button type="button" class="btn sm" data-licence="${f}">${name}</button>`).join('')}</div>
     </section>
     </div>`;
   { // fork: one topic at a time
@@ -89,6 +90,14 @@ export function render(view) {
     sectionTabs(view.querySelector('#aboutTabs'), [['Getting started', by(/What you can do|How a turn works/)], ['Keys and mouse', by(/Keyboard|Keys and mouse/)], ['When the game stops', by(/stops work/)],
       ['Test results', by(/test results/)], ['Credits and legal', by(/Credits/)]], 'stackwise.aboutAt');
   }
+  // fork: the licence texts come with the app, also on a phone (a web check keeps them equal to the project's files)
+  view.querySelectorAll('[data-licence]').forEach(b => { b.onclick = async () => {
+    try {
+      const r = await fetch('legal/' + b.dataset.licence);
+      if (!r.ok) throw new Error('This text could not be opened.');
+      dialog({ title: b.textContent, wide: true, body: `<pre class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto;margin:0">${esc(await r.text())}</pre>`, buttons: [{ label: 'Close', value: null }] });
+    } catch (e) { toast(e.message, 'bad'); }
+  }; });
   // version (version.txt, via the server) and update state; Settings → App updates has the buttons
   getUpdateStatus().then(st => {
     const el = view.querySelector('#aboutVersion');

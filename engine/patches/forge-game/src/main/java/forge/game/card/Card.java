@@ -934,6 +934,9 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     public boolean wasTurnedFaceUpThisTurn() {
         return turnedFaceUpThisTurn;
     }
+    public void setTurnedFaceUpThisTurn(final boolean value) {
+        turnedFaceUpThisTurn = value;
+    }
 
     public boolean canTransform(SpellAbility cause) {
         if (isFaceDown()) {
@@ -1598,11 +1601,12 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
         storedRolls.sort(null);
         view.updateStoredRolls(this);
     }
-    public final void replaceStoredRoll(final Map<Integer, Integer> replaceMap) {
-        for (Integer oldValue : replaceMap.keySet()) {
-            storedRolls.remove(oldValue);
-            storedRolls.add(replaceMap.get(oldValue));
+    public final void replaceStoredRoll(final List<Integer> replacement) {
+        if (storedRolls == null) {
+            storedRolls = Lists.newArrayList();
         }
+        storedRolls.clear();
+        storedRolls.addAll(replacement);
         storedRolls.sort(null);
         view.updateStoredRolls(this);
     }
@@ -2966,7 +2970,7 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
             boolean hasMeldEffect = hasSVar("Meld")
                     || state.getNonManaAbilities().anyMatch(SpellAbilityPredicates.isApi(ApiType.Meld));
             String meld = this.getRules().getMeldWith();
-            if (meld != "" && !hasMeldEffect) {
+            if (!"".equals(meld) && !hasMeldEffect) {
                 sb.append("\r\n");
                 sb.append("(Melds with ").append(meld).append(".)");
                 sb.append("\r\n");
@@ -3344,17 +3348,9 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     }
 
     public final boolean canProduceColorMana(final Set<String> colors) {
-        for (final SpellAbility mana : getManaAbilities()) {
-            if (mana.getApi() == ApiType.ManaReflected) {
-                if (!Collections.disjoint(CardUtil.getReflectableManaColors(mana), colors)) {
-                    return true;
-                }
-                continue;
-            }
-            for (String s : colors) {
-                if (mana.canProduce(MagicColor.toShortString(s))) {
-                    return true;
-                }
+        for (final SpellAbility ab : getManaAbilities()) {
+            if (!Collections.disjoint(CardUtil.canProduce(6, ab, new HashSet<>()), colors)) {
+                return true;
             }
         }
         return false;
@@ -3364,11 +3360,7 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     public final Set<String> getProducibleColors() {
         Set<String> colors = new HashSet<>();
         for (final SpellAbility ab : getManaAbilities()) {
-            if (ab.getApi() == ApiType.ManaReflected) {
-                colors.addAll(CardUtil.getReflectableManaColors(ab));
-            } else {
-                colors = CardUtil.canProduce(6, ab, colors);
-            }
+            CardUtil.canProduce(6, ab, colors);
             if (colors.size() == MagicColor.Constant.COLORS_AND_COLORLESS.size()) {
                 break; // nothing left for a further ability to add
             }
@@ -4630,10 +4622,11 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     }
 
     public final int getTempPowerBoost() {
-        return forge.util.BigNum.clamp(boostPT.values().stream().mapToLong(Pair::getLeft).sum());
+        // fork: not Pair::getLeft: Android's compiler (D8) casts that Integer to Long, and every +X/+X ended a phone's game
+        return forge.util.BigNum.clamp(boostPT.values().stream().mapToLong(p -> p.getLeft()).sum());
     }
     public final int getTempToughnessBoost() {
-        return forge.util.BigNum.clamp(boostPT.values().stream().mapToLong(Pair::getRight).sum());
+        return forge.util.BigNum.clamp(boostPT.values().stream().mapToLong(p -> p.getRight()).sum());
     }
 
     public void addPTBoost(final int power, final int toughness, final long timestamp, final long staticId) {
@@ -6323,8 +6316,8 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
         return forge.util.BigNum.clamp(total);
     }
 
-    public final boolean canDamagePrevented(final boolean isCombat) {
-        return !StaticAbilityCantPreventDamage.cantPreventDamage(this, isCombat);
+    public final boolean canDamagePrevented(final GameEntity target, final boolean isCombat) {
+        return !StaticAbilityCantPreventDamage.cantPreventDamage(this, target, isCombat);
     }
 
     // This is used by the AI to forecast an effect (so it must not change the game state)
@@ -6397,6 +6390,8 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
                 if (c.getController().equals(source.getController())) {
                     restDamage = forge.util.BigNum.multiply(restDamage, 2);
                 }
+            } else if (c.getName().equals("Stronghold Furnace")) {
+                restDamage *= 2;
             } else if (c.getName().equals("Mishra")) {
                 if (c.isCreature() && c.getController().equals(source.getController())) {
                     restDamage = forge.util.BigNum.multiply(restDamage, 2);
@@ -7555,7 +7550,8 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     }
 
     public void setSplitStateToPlayAbility(final SpellAbility sa) {
-        if (isInPlay()) {
+        // abilities of a face-down card must not reveal its face
+        if (isInPlay() || (isFaceDown() && !sa.isSpell() && !sa.isLandAbility())) {
             return;
         }
         if (sa.isBestow()) {

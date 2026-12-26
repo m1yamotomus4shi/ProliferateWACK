@@ -239,6 +239,7 @@ public class LiveGame {
         inOrder.sort(Decider.BY_SEAT);
         game.getPhaseHandler().beforePriority = () -> {
             for (Decider d : inOrder) d.leaveSubgame(game, null);   // 0.3.3 (SG-1): a subgame that broke off half-way
+            Decider.standIns(inOrder);   // 0.7.0: the AI plays for a friend whose connection is gone
             Decider.takeOut(inOrder);   // 0.3.3 (J-2)
         };
         pause.bind(game);   // R19 pause

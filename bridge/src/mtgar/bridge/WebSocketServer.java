@@ -43,6 +43,7 @@ import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
  */
 public class WebSocketServer {
     private static final JsonObject DISCONNECTED = new JsonObject();   // marker put in a seat's queue on disconnect
+    private static final JsonObject NUDGE = Channel.nudge();           // 0.7.0: marker: another player conceded
     private static final JsonObject FORFEIT = new JsonObject();        // R15 live-friends: marker: the host removed this seat
 
     private final String host;
@@ -307,6 +308,18 @@ public class WebSocketServer {
         }
     }
 
+    /** 0.7.0: what a friends' room does with a message written at this table (returns the answer, or null). */
+    private volatile java.util.function.Function<JsonObject, JsonObject> chat;
+
+    void setChat(java.util.function.Function<JsonObject, JsonObject> chat) { this.chat = chat; }
+
+    /** A message for one seat's table, if it is connected. */
+    void tell(int seat, JsonObject m) {
+        Seat s = seats.get(seat);
+        io.netty.channel.Channel c = s == null ? null : s.connection;
+        if (c != null) c.writeAndFlush(new TextWebSocketFrame(m.toString()));
+    }
+
     private static final String[] SEEN_ZONES = {"battlefield", "command", "graveyard", "exile", "hand", "phasedOut"};
 
     /** This state shows a card with that id: in a player's zone, or as the source of something on the stack. */
@@ -361,6 +374,7 @@ public class WebSocketServer {
             seat.connection = null;   // its close is not a disconnect any more (channelInactive ignores it)
         }
         seat.incoming.add(FORFEIT);
+        nudgeOthers(seat);
         if (c != null) {
             JsonObject ended = new JsonObject();
             ended.addProperty("type", "ended");
@@ -370,6 +384,41 @@ public class WebSocketServer {
         }
         System.err.println("Seat " + seat.number + " (" + seat.name + ") was removed by the host; it concedes");
         return true;
+    }
+
+    /**
+     * 0.7.0: the friend at this seat has lost the connection; the host lets the AI play for them until they are back. Null = done,
+     * else why not.
+     */
+    public String standIn(int number) {
+        Seat seat = seats.get(number);
+        if (seat == null || !seat.presetToken || seat.forfeited) return "No such player at the table.";
+        synchronized (seat) {
+            if (seat.connection != null) return seat.name + " is back.";
+            seat.standIn = true;   // the game reads it while it waits for them (waitForRejoin), or before the next priority
+        }
+        waitingFor(seat, null, false);
+        tellAll("The AI plays for " + seat.name + " until they're back.");
+        System.err.println("Seat " + seat.number + " (" + seat.name + ") is played by the AI until its player is back");
+        return null;
+    }
+
+    /** 0.7.0: the token of a friend's seat, or null (OnlineHost finds the friend by it). */
+    String seatToken(int number) {
+        Seat s = seats.get(number);
+        return s == null || !s.presetToken ? null : s.token;
+    }
+
+    private void tellAll(String text) {
+        JsonObject m = new JsonObject();
+        m.addProperty("type", "info");
+        m.addProperty("text", text);
+        tellOthers(null, m);
+    }
+
+    /** 0.7.0: somebody conceded: whoever is being asked something looks at the game again (Decider.askRaw), they aren't waited for. */
+    private void nudgeOthers(Seat from) {
+        for (Seat s : seats.values()) if (s != from) synchronized (s) { if (s.pendingDecision != null) s.incoming.add(NUDGE); }
     }
 
     /**
@@ -440,6 +489,7 @@ public class WebSocketServer {
         volatile boolean absent;      // R10: never joined before the game started (see awaitSeats)
         volatile long lastPing;       // fork: pointing at a card
         volatile boolean forfeited;   // R15 live-friends: the host removed this seat (see forfeit)
+        volatile boolean standIn;     // 0.7.0: the AI plays for this seat until its player is back (see standIn)
         final BlockingQueue<JsonObject> incoming = new LinkedBlockingQueue<>();
         final CountDownLatch joined = new CountDownLatch(1);
         volatile String joinKey;      // 0.3.3 (J-38): the "key" of the first join, null = none. Never logged, never sent
@@ -546,6 +596,16 @@ public class WebSocketServer {
         }
 
         @Override
+        public boolean standIn() { return standIn && connection == null && !forfeited; }
+
+        @Override
+        public boolean saidConcede() {
+            if (forfeited) return true;
+            for (JsonObject m : incoming) if (Channel.concedes(m)) return true;
+            return false;
+        }
+
+        @Override
         public JsonObject takeSaid() {   // 0.3.3 (J-1)
             if (forfeited) return concedeReply();
             for (JsonObject m : incoming) if (Channel.concedes(m) && incoming.remove(m)) return m;
@@ -558,6 +618,7 @@ public class WebSocketServer {
                 while (true) {
                     JsonObject m = incoming.take();
                     if (m == FORFEIT || forfeited) return concedeReply();   // R15 live-friends: removed by the host
+                    if (m == NUDGE) return m;   // 0.7.0: the question stays open
                     if (m != DISCONNECTED) {
                         synchronized (this) {
                             // answered (if it was wrong, the game asks again). A reply to an older decision (stale
@@ -569,8 +630,11 @@ public class WebSocketServer {
                         if (pendingDecision == null) waitingFor(this, null, false);
                         return m;
                     }
-                    waitingFor(this, null, true);
+                    if (!standIn) waitingFor(this, null, true);
                     if (!waitForRejoin()) return forfeited ? concedeReply() : null;   // grace time over: the game concedes for this seat
+                    synchronized (this) {
+                        if (standIn && connection == null) { pendingDecision = null; return Channel.standInReply(); }   // 0.7.0
+                    }
                 }
             } catch (InterruptedException e) {
                 return null;
@@ -586,7 +650,7 @@ public class WebSocketServer {
             while (true) {
                 synchronized (this) {   // 0.3.3 (J-18): a rejoin takes this lock too: back in time with the question, or out without it
                     if (forfeited || timedOut) return false;
-                    if (connection != null) return true;
+                    if (connection != null || standIn) return true;
                     if (System.currentTimeMillis() >= disconnectedAt + graceMillis) {   // (read here: lost twice in a row, the last time counts)
                         if (pendingDecision != null) timeIsUp();   // (null: the host's seat between two games, nobody is out)
                         return false;
@@ -659,6 +723,12 @@ public class WebSocketServer {
                 if (mine != null && mine.connection == ctx.channel()) pingCard(mine, msg);
                 return;
             }
+            if ("chat".equals(type(msg))) {   // 0.7.0: the host's own table (friends' messages go through OnlineHost)
+                java.util.function.Function<JsonObject, JsonObject> to = chat;
+                JsonObject answer = to == null || mine == null || mine.connection != ctx.channel() ? null : to.apply(msg);
+                if (answer != null) ctx.channel().writeAndFlush(new TextWebSocketFrame(answer.toString()));
+                return;
+            }
             if ("resend".equals(type(msg))) {
                 // QA3 N1: the client has seen nothing for a while: send the open decision again (same seq). With no
                 // decision open (an AI is playing) the answer is {"type":"noDecision","seq":<last seq sent>}.
@@ -721,9 +791,15 @@ public class WebSocketServer {
                     return;
                 }
                 synchronized (mine) {
-                    if (!mine.betweenGames || type(msg) != null) { mine.incoming.add(msg); return; }
+                    if (!mine.betweenGames || type(msg) != null) {
+                        mine.incoming.add(msg);
+                        msg = Channel.concedes(msg) ? msg : null;
+                    } else {
+                        mine.log("ignored, that game is over: " + describeReply(msg));
+                        return;
+                    }
                 }
-                mine.log("ignored, that game is over: " + describeReply(msg));
+                if (msg != null) nudgeOthers(mine);   // 0.7.0 (not under this seat's lock: two who concede at once)
                 return;
             }
             if (!"join".equals(type(msg))) {
@@ -788,9 +864,12 @@ public class WebSocketServer {
             // seat's lock (Seat.send takes it too): every decision is either in "pending" here or sent after the
             // switch, never written to the old connection in between.
             JsonObject resent;
+            boolean back;
             synchronized (seat) {
                 seat.connection = ctx.channel();
                 seat.connectionNumber = number;
+                back = seat.standIn;
+                seat.standIn = false;   // 0.7.0: the seat is theirs again (Decider.standIn, before the next priority)
                 seat.readsPacked = false;   // 0.3.3 (A143): maybe an older page; it gets every stack in full until it says it reads "same"
                 StackPack.unpackState(seat.lastState);
                 StackPack.unpackAny(seat.pendingDecision);
@@ -809,6 +888,7 @@ public class WebSocketServer {
                 if (rejoin && seat.lastOver != null) ch.writeAndFlush(new TextWebSocketFrame(seat.lastOver.toString()));   // 0.3.3 (J-18): the result, last
             }
             seat.joined.countDown();
+            if (back) tellAll(seat.name + " is back.");
             // R15 live-friends: the others' "Waiting for Gus to reconnect (0:00)…" was never replaced after a rejoin (only an
             // answer cleared it): now they see "Waiting for Gus…" again if a decision is open for him, else nothing
             JsonObject open = seat.pendingDecision;

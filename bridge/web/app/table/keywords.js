@@ -1,11 +1,11 @@
-// Proliferate table: one-line keyword reminders for the card details panel (R15 newcomer). Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
+// Proliferate table: one-line keyword reminders (R15 newcomer; used by glossary.js). Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 // The texts are Forge's own (engine/forge/forge-game/src/main/java/forge/game/keyword/Keyword.java, the reminder text of
 // each keyword), not written by hand. Only keywords whose reminder needs no number, cost or type are listed (Ward {2},
 // Protection from red, Equip {1}... are filled in by Forge's own classes on the server and are left out here), plus
 // Hexproof's plain form from Hexproof.java. CARDNAME reads "this card". To refresh after a Forge update, regenerate this
 // table from Keyword.java with the same rule (skip reminder texts containing "%" or "{n:").
 
-const KW = {
+export const KW = {
   "aftermath": ["Aftermath", "Cast this spell only from your graveyard. Then exile it."],
   "ascend": ["Ascend", "If you control ten or more permanents, you get the city's blessing for the rest of the game."],
   "banding": ["Banding", "Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking."],
@@ -125,27 +125,3 @@ const KW = {
   "warp": ["Warp", "You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn."],
   "wither": ["Wither", "This deals damage to creatures in the form of -1/-1 counters."],
 };
-
-const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
-
-/** The card's plain keywords: Forge's list ("keywords", from the server), else lines of the rules text that are only
- *  keywords ("Flying, vigilance"). Returns [[Name, reminder], ...] in card order, without duplicates. */
-export function keywordReminders(c, text = '') {
-  const seen = new Set(), out = [];
-  const add = k => { const e = KW[String(k || '').trim().toLowerCase()]; if (e && !seen.has(e[0])) { seen.add(e[0]); out.push(e); } };
-  if (Array.isArray(c?.keywords) && c.keywords.length) c.keywords.forEach(add);
-  else for (const line of String(text || '').split('\n')) {
-    const parts = line.replace(/\([^)]*\)/g, '').split(',').map(s => s.trim()).filter(Boolean);
-    if (parts.length && parts.every(p => KW[p.toLowerCase()])) parts.forEach(add);
-  }
-  // the rules text already explains it (reminder text in parentheses): don't say it twice
-  const t = String(text || '');
-  return out.filter(([, r]) => !t.includes(r.slice(0, 40)));
-}
-
-/** HTML for the details panel: one dim line per keyword, or '' when the card has none we can explain. */
-export function keywordHtml(c, text) {
-  const list = keywordReminders(c, text);
-  if (!list.length) return '';
-  return `<div class="tw-ins-kw">${list.map(([n, r]) => `<div><b>${esc(n)}</b> ${esc(r)}</div>`).join('')}</div>`;
-}

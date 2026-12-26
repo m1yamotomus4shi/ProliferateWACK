@@ -108,6 +108,16 @@ POST not json                                                            -> {"ok
 ```
 (The list is saved as typed; check it with /api/check first.)
 
+### POST /api/online/decks/<action>   (fork 0.7.0: copy decks between a PC and a phone, DeckCopy.java)
+```
+send     {}                -> {"ok":true,"state":"connecting","code":"K7QM-4TXP-9RBD","decks":12,"copied":0}   (then ready, sent, expired after 30 min)
+receive  {"code":"..."}    -> {"ok":true,"state":"connecting"}                                             (then copying, found, failed + "error")
+status   {}                -> the same; found: {"found":{"total":12,"new":9,"same":2,"different":["Elves.txt"]}}
+save     {"different":"replace"|"both"|"skip"}  -> {"ok":true,"added":9,"replaced":1,"skipped":0}         (replace: the old list goes to .trash)
+stop     {}                -> {"ok":true,"state":"none"}
+```
+Nothing is saved before `save`.
+
 ### POST /api/deck/compare · /api/deck/update
 A new list for a saved deck. Compare saves nothing; update keeps the old version as a dated copy (never over an existing
 one) and writes the new list under the same file name. Update refuses a list with unknown cards or without a commander.
@@ -481,6 +491,10 @@ How it works:
   `phase` is one of "Asking GitHub for the latest card list", "Reading the installed cards", "Checking cards you
   installed by hand", "Downloading card scripts", "Checking the new scripts against this engine", "Backing up and
   installing", then "Done" or "Failed" (with `error`, e.g. the GitHub rate-limit message with the reset time).
+
+0.7.0: `lastCheck.later` `{new, changed, other}` counts the files an earlier update could not use because they need a newer engine;
+Settings says "Your cards are up to date" when nothing else is left. `POST /api/app/restart?quiet=1` is the page's own request to
+put waiting cards in while nobody uses the app (`common/cardsin.js`); it is refused during a game or with an open room.
 
 ### POST /api/cards/check
 Starts a dry run in the background (nothing is downloaded or changed). Answers `{"ok": true, "started": "check"}`

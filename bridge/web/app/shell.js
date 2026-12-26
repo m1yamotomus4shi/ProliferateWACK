@@ -3,6 +3,7 @@ import { api } from './common/api.js';
 import { loadAppSettings, countSession } from './common/store.js';
 import { installCardPreview, toast, esc, icon, dialog } from './common/ui.js';
 import { startLeaveGuard, allowLeave } from './common/leaveguard.js';
+import { startRoomBar } from './common/room.js';   // fork: the way back to the room you are in
 import { gameMounted, unmountGame, gameState, mountGame, lastWs } from './common/game.js';
 import { scene as musicScene } from './common/audio.js';   // R6 audio: menu music (starts after the first click/key)
 import { startUpdateNotices, noticesRestart } from './common/updates.js';   // quiet notices: new cards from Forge, new app versions
@@ -143,7 +144,7 @@ async function route() {
   main.scrollTop = 0;
   current = name;
   const titles = { home: 'Home', play: 'Play', online: 'Play with friends', decks: 'Deck Library', lab: 'Deck Lab', settings: 'Settings', support: 'Support', about: 'About & Help', tournament: 'Tournament' };
-  document.title = `${titles[name]} · Proliferate`;
+  document.title = `${titles[name]} · Proliferate: WACK Version`;   // fork
   try {
     cleanup = await mod.render(view, params) || null;
   } catch (e) {
@@ -346,6 +347,7 @@ window.addEventListener('pagehide', e => {
 });
 startUpdateNotices();
 startLeaveGuard();
+startRoomBar();   // fork
 // 2026-12-18 QA m4: outside links (Ko-fi, GitHub, Scryfall, EDHREC, stores...) open in the default browser. They opened
 // inside the app window's own browser profile, and a window left open that way also kept the server running after the
 // app closed. The server opens only https links to the sites the app links to (TesterServer.outsideUrl); anything else,

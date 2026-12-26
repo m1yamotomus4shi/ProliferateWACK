@@ -58,6 +58,7 @@ public class UpdateTests {
         run("cardNoticeSkipsFailed", UpdateTests::cardNoticeSkipsFailed);
         run("recoverNoteDuringInstall", () -> recoverNoteDuringInstall(tmp.resolve("note")));   // R15 release (D18)
         run("relaunchFollowsMovedPort", () -> relaunchFollowsMovedPort(tmp.resolve("port")));   // R15 release (D19)
+        run("phoneReadsAndroidEntry", UpdateTests::phoneReadsAndroidEntry);   // fork 0.7.0
         run("macReadsMacEntry", UpdateTests::macReadsMacEntry);   // 2026-12-20 Mac app
         Updater.deleteTree(tmp);
         System.out.println(failures == 0 ? "ALL UPDATE TESTS PASSED (" + passed + ")" : failures + " UPDATE TEST(S) FAILED");
@@ -126,6 +127,35 @@ public class UpdateTests {
             } catch (IOException expected) {
                 // fine
             }
+        }
+    }
+
+    /** Fork 0.7.0: a phone is offered the Android app only, a PC the Windows app only, whatever else the release has. */
+    static void phoneReadsAndroidEntry() throws Exception {
+        String zipSha = "a".repeat(64), apkSha = "c".repeat(64), dl = "https://github.com/a/b/releases/download/v0.8.0/";
+        String friends = "\"friends\":{\"url\":\"" + dl + "P-portable.zip\",\"size\":100,\"sha256\":\"" + zipSha + "\",\"signature\":\"zipsig\"}";
+        String pcOnly = "{\"version\":\"0.8.0\",\"url\":\"" + dl + "P-portable.zip\",\"size\":100,\"sha256\":\"" + zipSha + "\",\"signature\":\"zipsig\"," + friends + "}";
+        String both = pcOnly.substring(0, pcOnly.length() - 1) + ",\"android\":{\"url\":\"" + dl + "P.apk\",\"size\":300,\"sha256\":\"" + apkSha + "\",\"signature\":\"apksig\"}}";
+        try {
+            System.setProperty("proliferate.updatePlatform", "android");
+            for (boolean fr : new boolean[] {true, false}) {
+                AppUpdate.Manifest m = AppUpdate.parseManifest(both, fr);
+                check(m.url().endsWith(".apk") && m.size() == 300 && m.sha256().equals(apkSha) && m.signature().equals("apksig"), "the phone takes the .apk: " + m);
+                com.google.gson.JsonObject stored = m.json();
+                stored.addProperty("platform", "android");
+                check(AppUpdate.parseManifest(stored.toString(), fr).url().endsWith(".apk"), "the stored entry reads back");
+                try {
+                    AppUpdate.parseManifest(pcOnly, fr);
+                    throw new AssertionError("the phone took a release without an Android app");
+                } catch (AppUpdate.NoAndroidBuild expected) {
+                    // fine: "You have the latest version."
+                }
+            }
+            check(AppUpdate.status().get("phone").getAsBoolean() && !AppUpdate.status().get("manual").getAsBoolean(), "status says phone");
+            System.setProperty("proliferate.updatePlatform", "zip");
+            for (boolean fr : new boolean[] {true, false}) check(AppUpdate.parseManifest(both, fr).url().endsWith(".zip"), "a PC never takes the .apk");
+        } finally {
+            System.setProperty("proliferate.updatePlatform", "zip");
         }
     }
 

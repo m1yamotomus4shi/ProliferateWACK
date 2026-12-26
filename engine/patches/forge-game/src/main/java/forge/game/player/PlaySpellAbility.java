@@ -29,6 +29,7 @@ import forge.game.ability.AbilityKey;
 import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
 import forge.game.ability.effects.CharmEffect;
+import forge.game.ability.effects.RollDiceEffect;
 import forge.game.card.*;
 import forge.game.cost.*;
 import forge.game.mana.ManaConversionMatrix;
@@ -183,7 +184,7 @@ public class PlaySpellAbility {
             }
         }
 
-        final CostDecisionMakerBase hcd = controller.getCostDecisionMaker(p, sourceAbility, true, prompt);
+        final CostDecisionMakerBase hcd = controller.getCostDecisionMaker(p, sourceAbility, true, orString);
         boolean mandatory = cost.isMandatory();
 
         //the following costs do not need inputs
@@ -378,6 +379,26 @@ public class PlaySpellAbility {
             else if (part instanceof CostExert) {
                 part.payAsDecided(p, PaymentDecision.card(source), sourceAbility, hcd.isEffect());
             }
+            else if (part instanceof CostRemoveStoredRoll) {
+                if (part.getAmount().equals("All")) {
+                    part.payAsDecided(p, PaymentDecision.number(1), sourceAbility, hcd.isEffect());
+                } else {
+                    List<Integer> storedRolls = source.getStoredRolls();
+                    if (storedRolls == null || storedRolls.isEmpty()) {
+                        return false;
+                    }
+                    if (storedRolls.size() == 1) {
+                        part.payAsDecided(p, PaymentDecision.number(storedRolls.get(0)), sourceAbility, hcd.isEffect());
+                    } else {
+                        List<RollDiceEffect.DieRollResult> storedResults = RollDiceEffect.getResultsList(source.getStoredRolls(), 6, p);
+                        RollDiceEffect.DieRollResult toReroll = p.getController().chooseRollToModify(storedResults);
+                        if (toReroll == null) {
+                            return false;
+                        }
+                        part.payAsDecided(p, PaymentDecision.number(toReroll.getModifiedValue()), sourceAbility, hcd.isEffect());
+                    }
+                }
+            }
 
             else if (part instanceof CostPayShards) {
                 int amount = part.getAbilityAmount(sourceAbility);
@@ -415,11 +436,15 @@ public class PlaySpellAbility {
             prompt = source + "\n" + promptCurrent;
         }
 
+        // a declined payment must only refund the mana abilities activated for it
+        final List<SpellAbility> earlierManaAbilities = new ArrayList<>(sourceAbility.getPayingManaAbilities());
+        sourceAbility.getPayingManaAbilities().clear();
         sourceAbility.clearManaPaid();
         boolean paid = p.getController().payManaCost(cost.getCostMana(), sourceAbility, prompt, null, hcd.isEffect());
         if (!paid) {
             new ManaRefundService(sourceAbility).refundManaPaid();
         }
+        sourceAbility.getPayingManaAbilities().addAll(0, earlierManaAbilities);
         return paid;
     }
 
@@ -698,7 +723,7 @@ public class PlaySpellAbility {
         final boolean prerequisitesMet;
         game.getStack().getPaying().addLast(paidFor);
         try {
-            prerequisitesMet = preCostRequisites && (isFree || payment.payCost(controller.getCostDecisionMaker(player, ability, ability.isTrigger())));
+            prerequisitesMet = preCostRequisites && (isFree || payment.payCost(controller.getCostDecisionMaker(player, ability, ability.isTrigger(), getOrStringFromCost(ability, null))   /* Proliferate: the question still says what you get for it */));
         } finally {
             game.getStack().getPaying().removeLastOccurrence(paidFor);
         }

@@ -1,12 +1,15 @@
 // Proliferate: Home screen. Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 import { api, decks, decksSnapshot } from '../common/api.js';
-import { loadAppSettings, sessionCount, bannerDismissed, dismissBanner, recentDecks, pushRecent, pruneRecent, linkIsSet, KOFI_PLACEHOLDER, saveDraft, loadDraft, loadLobby, saveLobby, recentEditSaved, looseName, WALKTHROUGH_URL, rivalNames } from '../common/store.js';
+import { loadAppSettings, loadPlaySettings, sessionCount, bannerDismissed, dismissBanner, recentDecks, pushRecent, pruneRecent, linkIsSet, KOFI_PLACEHOLDER, saveDraft, loadDraft, loadLobby, saveLobby, recentEditSaved, looseName, WALKTHROUGH_URL, rivalNames } from '../common/store.js';
 import { h, esc, icon, toast, timeAgo, deckTitle, isDeckFile, dialog } from '../common/ui.js';   // 2026-12-18 QA F19: + dialog
 import { fillDeckMeta, deckMeta, saveDeckFlow, fileHolds, belongsTo, sameList, keepPlayBox } from '../common/decksave.js';   // 2026-12-18 QA F19: + saveDeckFlow
 import { textWithCommanders, pickLost } from '../common/deckeditor.js';   // 2026-12-18 QA F19
 import { deckTile, newDeckTile, keepTiles } from '../common/decktile.js';
 import { likelyFormat } from './formats.js';   // 2026-12-18 final QA (P-1)
 import { checkAndUpdate } from '../common/updates.js';   // fork
+import { openLooks } from '../common/looksui.js';   // fork
+import { HURT } from '../table/hurt.js';
+import { FOILS, FINISHES, lookSettings, myPicture } from '../common/looks.js';   // fork
 import { onlineEnabled } from '../common/features.js';   // fork
 import { savedNames } from '../common/lobby.js';   // fork
 import { startGame, mountGame, lastWs, gameState } from '../common/game.js';
@@ -34,6 +37,25 @@ function modeTile(m) {
   return m.soon
     ? `<div class="mode soon" aria-disabled="true" title="Not available yet">${inner}</div>`
     : `<a class="mode" href="${m.href}" data-mode="${m.key}">${inner}</a>`;
+}
+
+/** fork: the room from last time, one press away (views/online.js offerLast). */
+function lastRoom() {
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem('app.online') || '{}') || {}; } catch { /* none */ }
+  if (!o.last || !o.deck || !Array.isArray(o.seats) || !o.seats.includes('friend')) return '';
+  const names = (Array.isArray(o.last.names) ? o.last.names : []).join(', ');
+  return `<a class="btn xl" href="#/online?tab=host&last=1" title="The same deck, seats and game code">${icon('users')} Your last room${names ? ` <small>with ${esc(names)}</small>` : ''}</a>`;
+}
+
+/** fork: your sleeve, playmat and foils, where everybody sees them: one press opens that tab of the window. */
+function looksRow() {
+  const s = lookSettings(), sleeve = myPicture('sleeve'), mat = myPicture('mat'), name = (list, v) => (list.find(x => x[0] === v) || [])[1] || '';
+  const tile = (tab, pic, title, now, add) => `<button type="button" class="look-tile" data-look="${tab}">${pic}<span><b>${title}</b><small>${esc(now)}</small><em>${add ? 'Add yours' : 'Change'}</em></span></button>`;
+  return tile('sleeve', `<i class="look-pic look-sleeve${sleeve ? '' : ' none'}">${sleeve ? `<img src="${sleeve}" alt="">` : '+'}</i>`, 'Sleeve', sleeve ? 'Your picture' : 'Card back', !sleeve)
+    + tile('mat', `<i class="look-pic look-mat${mat ? '' : ' none'}">${mat ? `<img src="${mat}" alt="">` : '+'}</i>`, 'Playmat', mat ? 'Your picture' : 'None yet', !mat)
+    + tile('foil', `<i class="look-pic look-foil${s.foil === 'off' ? ' none' : ''}"></i>`, 'Foils', s.foil === 'off' ? 'Off' : `${name(FOILS, s.foil)} · ${name(FINISHES, s.finish)}`)
+    + tile('fx', '<i class="look-pic look-fx">−8</i>', 'Animations', `Hits: ${name(HURT, loadPlaySettings().hurt || 'full').toLowerCase()}`);
 }
 
 function setStatus(view, key, text) {
@@ -67,7 +89,7 @@ export async function render(view) {
           ${friends ? `<a class="btn xl primary" href="#/online?tab=host">${icon('users')} Host a game</a>
           <a class="btn xl" href="#/online?tab=join">${icon('users')} Join a game</a>
           <a class="btn xl" href="#/play">${icon('play')} Play the AI</a>` : `<a class="btn xl primary" href="#/play">${icon('play')} Play</a>`}
-          <span id="resumeSlot"></span><span id="savedSlot"></span>
+          <span id="resumeSlot"></span><span id="savedSlot"></span><span id="lastSlot">${friends ? lastRoom() : ''}</span>
           <button class="btn lg alive" data-quick ${last ? '' : 'disabled hidden'}>${icon('bolt')} ${quickLabel(last)}</button>
         </div>
         <div class="quick">${last ? `Last deck: <b>${esc(last.name)}</b> · ${timeAgo(last.at)}` : 'Play or test a deck once and it shows up here for one-click games.'}</div>
@@ -81,6 +103,10 @@ export async function render(view) {
       </div>
     </section>
 
+    <!-- fork: the players' own look, not only in Settings -->
+    <div class="section-title" id="looksTitle"><h2>Your look</h2><span class="dim small">${friends ? 'Friends see your sleeve, playmat and foils' : 'How your side of the table looks'}</span></div>
+    <div class="looks-row" id="looksRow">${looksRow()}</div>
+
     <div class="section-title"><h2>${friends ? 'Against the AI' : 'Choose your game'}</h2><span class="dim small home-forge">Rules and AI by <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>, the free open-source engine</span></div>
     <div class="modes${modes.length === 4 ? ' four' : ''}" id="modes">${modes.map(modeTile).join('')}</div>
 
@@ -88,6 +114,10 @@ export async function render(view) {
     <div class="dgrid one-row" id="recent">${'<div class="skeleton"></div>'.repeat(6)}</div>
 `;
 
+  view.querySelector('#looksRow').onclick = e => {   // fork
+    const b = e.target.closest('[data-look]');
+    if (b) openLooks(b.dataset.look).addEventListener('close', () => { const row = view.querySelector('#looksRow'); if (row) { row.innerHTML = looksRow(); row.querySelector(`[data-look="${b.dataset.look}"]`)?.focus(); } });
+  };
   view.querySelector('[data-update]').onclick = e => checkAndUpdate(e.currentTarget);   // fork
   // mode tiles: live status lines (deck counts, the Deck Lab's current draft)
   const draft = loadDraft();

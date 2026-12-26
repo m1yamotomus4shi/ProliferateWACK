@@ -375,7 +375,7 @@ final class RowsLogTests {
         you.show("seven cards");
         check(you.logged("Twisted Image - Switch target creature's power and toughness until end of turn"), "D93");
         check(you.logged("You lose life equal to its mana value") && !you.logged("lose 0 life"), "D166, CO-13: Reanimate");
-        check(you.logged("Life: You") && you.logged("Each player other than its controller creates a token that's a copy of it"), "D70: Fractured Identity");
+        check(you.logged("Life: You") && (you.logged("Each player other than its controller creates a token that's a copy of it") || you.logged("You create a token that's a copy of Sol Ring")), "D70: Fractured Identity");
         check(you.logged("You level up Kargan Dragonlord"), "D40: level up");
         check(you.logged("You unlock the Bottomless Pool door") && you.logged("You unlock the Locker Room door"), "D25: which door");
         String wish = you.log.stream().filter(l -> l.startsWith("Resolved: Wishclaw Talisman")).findFirst().orElse("no line");

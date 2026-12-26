@@ -57,6 +57,7 @@ final class Engine {
     private volatile TesterServer server;
     private volatile AndroidHttpFront front;
     private volatile IntConsumer exitHook;
+    private volatile Runnable roomHook;
     private boolean started;
 
     private Engine(Context ctx) {
@@ -87,6 +88,9 @@ final class Engine {
 
     /** What Quit does (the Activity closes itself); null = nothing. */
     void setExitHook(IntConsumer hook) { exitHook = hook; }
+
+    /** fork: a room was opened or joined (the Activity asks once whether its notification may show); null = nothing. */
+    void setRoomHook(Runnable hook) { roomHook = hook; }
 
     private void set(State s, String d) {
         state = s;
@@ -125,6 +129,12 @@ final class Engine {
             Unpacker.seedDecks(ctx, new File(user, "decks"));
             // 3. Forge without Swing; Quit closes the window (plan A1, A7)
             Platform.setForgeGui(() -> new ForgeHeadlessGui(forge.getAbsolutePath() + File.separator));
+            Platform.setRoomHold(on -> main.post(() -> {
+                RoomService.set(ctx, on);
+                Runnable r = roomHook;
+                if (on && r != null) r.run();
+            }));   // fork: a room survives another app in front
+            Platform.setRtc(() -> new AndroidRtc(ctx));   // fork: game codes, made when the first one is used
             Platform.setExit(code -> {
                 IntConsumer h = exitHook;
                 if (h != null) main.post(() -> h.accept(code));

@@ -1,59 +1,83 @@
 # Proliferate: WACK Version
 
-Play Magic: The Gathering **Commander** (and other formats) with friends or against AI opponents, on Windows.
+**Commander with your friends, on PC and Android.** Send a game code, they type it in, and you play. No account, no server,
+no router settings. Or play against AI opponents and test your decks.
 
-This is a personal, modified version of [Proliferate](https://github.com/cmiles7888/Proliferate) by Smiles, made for
-playing with friends. It is **not the original project and not supported by its author**, so please report problems
-[here](https://github.com/m1yamotomus4shi/ProliferateWACK/issues), not there. The rules and the AI are
-[Forge](https://github.com/Card-Forge/forge).
+![Home on the PC](docs/readme/home.png)
 
-**A free, unofficial fan project. It is not approved or endorsed by Wizards of the Coast.
-Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.**
+| | |
+|---|---|
+| ![A game against the AI](docs/readme/table.png) | ![The same app on a phone](docs/readme/phone.png) |
 
-## What's different here
+**[Download the latest version](https://github.com/m1yamotomus4shi/ProliferateWACK/releases/latest)** ·
+[What's new](docs/release-notes) · [Report a problem](https://github.com/m1yamotomus4shi/ProliferateWACK/issues)
 
-- **Play with friends is on.** Join with a game code, with no port forwarding and no server of your own.
-- **Dropped players keep their seat** until they return, and the host's PC stays awake while a room is open.
-- **Imported printings** show on the deck screen when a line names its set, like `1 Sol Ring (CMM) 703`.
-- **Continue a game** with friends after the host's app closed, from the start of that turn.
-- **After a game, everyone goes back to the room.** Nobody is pulled into a rematch.
-- **Music together.** Paste a YouTube link in a room and everyone who listens hears the same moment of the song.
-- **Ping a card** with the middle mouse button (or G): everyone sees which one you mean.
-- **Your own sleeve and playmat pictures**, and three foil finishes. Everyone at the table sees them.
-- A **3D coin** when a card flips one, like Okaun, Eye of Chaos. Everyone sees the result.
-- **New cards install by themselves**, once a day, for the next start.
-- A **Check for updates** button that downloads and installs new versions of this app.
+> **This is a modified version** of [Proliferate](https://github.com/cmiles7888/Proliferate) by Smiles, changed since
+> December 23, 2026. It is **not the original project and not supported by its author**. The rules and the AI are
+> [Forge](https://github.com/Card-Forge/forge).
+>
+> A free, unofficial fan project. It is not approved or endorsed by Wizards of the Coast.
+> Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
 
-## Download and run (Windows 10/11, 64-bit)
+## What we changed
 
-Get the latest version from this repository's [Releases](https://github.com/m1yamotomus4shi/ProliferateWACK/releases) page.
+**Playing with friends**
 
-- **Installer:** run the `.exe`.
-- **Portable:** extract the `-portable.zip` into a folder of its own (not `C:\Program Files`) and run `Proliferate.exe`.
+- **Game codes.** Players connect directly to each other, with no UPnP and no port forwarding. PCs and phones play together.
+- **Nobody ruins the game by leaving.** A friend who drops out keeps their seat; the AI can play for them until they're back.
+- **Continue a game** after the host's app closed, and open your last room again.
+- **Change your deck in the lobby**, set a bracket for the table, and chat, also during the game.
+- **Music together.** Add YouTube songs or playlists and everyone who listens hears the same moment.
+- **Ping a card** with the middle mouse button (or G), so everyone sees which one you mean.
 
-The app is not code-signed. If Windows shows "Windows protected your PC", press **More info > Run anyway**. Only download
-it from the Releases page above; each release lists the SHA-256 of its files.
+**At the table**
 
-It needs no Java install and uses Microsoft Edge or Google Chrome for its window. 8 GB of RAM is recommended.
-Your decks and results live in `Documents\Proliferate`. Logs are in `home\logs` in the app folder, or
-`%LOCALAPPDATA%\Proliferate\logs`.
+- **Your own sleeves, playmats and foils.** Everyone at the table sees them.
+- **You feel the hits:** the screen shakes and cracks when you take damage.
+- **A 3D coin** when a card flips one, like Okaun, Eye of Chaos.
+- **Hold Alt** for a close-up of a card. The box beside it explains words like "populate".
+- **Clearer attacks:** see who attacks whom, and choose it with fewer clicks.
 
-This version is not on the Microsoft Store, and no Mac or Android builds are released here yet.
+**The app**
+
+- **An Android app**, with your PC's decks copied over by a code.
+- **Updates by itself.** The app and its cards look for new versions once a day; the app asks before it installs one.
+- **The newest Forge engine** and its cards.
+
+## Download
+
+Everything is on the [Releases](https://github.com/m1yamotomus4shi/ProliferateWACK/releases/latest) page. Everyone at a table needs the same version.
+
+| You have | Get | Then |
+|---|---|---|
+| **Windows 10/11**, 64-bit | the `.exe` | Run it. |
+| **Windows**, without installing | the `-portable.zip` | Extract it into a folder of its own (not `C:\Program Files`) and run `Proliferate.exe`. |
+| **Android 8 or newer** (from version 0.7.0) | the `.apk` | Open it on the phone and allow your browser or file app to install it. |
+
+**Windows may warn you**, because the app is not code-signed: press **More info > Run anyway**. **Android may warn you**,
+because the app is not from the Play Store. Only download it from the Releases page above.
+
+The PC and the phone have the same version number but **update separately**: a PC is only offered the Windows app, a phone
+only the Android app. Android always asks you before it installs one.
+
+On a PC it needs no Java and uses Microsoft Edge or Google Chrome for its window; 8 GB of RAM is recommended. Your decks and
+results are in `Documents\Proliferate`, the logs in `home\logs` in the app folder or `%LOCALAPPDATA%\Proliferate\logs`.
+There is no Mac version, and this version is not in the Microsoft Store.
 
 ## Playing with friends
-
-Everyone needs the same version.
 
 1. **Host:** open **Play with friends > Host a game**, pick your deck, open the room and copy the game code.
 2. **Friends:** open **Play with friends > Join a game**, paste the code and press **Join**.
 3. Everyone picks a deck and readies up, then the host starts.
 
-The host's PC runs the game. If the host's app closes or crashes, open it again and press **Continue**: the game
-goes on from the start of that turn. Some networks block direct
-connections; a TURN server (host only, **Connection settings**) or [Tailscale](https://tailscale.com) gets around that. More, including the manual backup:
-[docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
+The host's device runs the game. If the host's app closes, open it again and press **Continue**: the game goes on from the
+start of that turn. Some networks block direct connections; a TURN server (host only, **Connection settings**) or
+[Tailscale](https://tailscale.com) gets around that. More: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
-## Other features
+**Your decks on your phone:** on the PC, open **Deck Library > Copy to phone**. On the phone, open **Copy from PC** and
+type the code.
+
+## Also in the app
 
 - Play against up to three AI opponents: Commander, Brawl, Oathbreaker, Planechase, Archenemy, Team and constructed.
 - **Deck Lab:** import a list (Moxfield, Archidekt, MTGO, Arena or plain names), check it, estimate its bracket and run
@@ -65,12 +89,15 @@ connections; a TURN server (host only, **Connection settings**) or [Tailscale](h
 No account, analytics or tracking. The app connects to Scryfall (card images and prices), GitHub (app and card updates)
 and Commander Spellbook (only with online deck insights on). When you play with friends:
 
-- **ntfy.sh** passes the connection details between host and friend, encrypted with the game code.
-- **Google and Cloudflare STUN servers** tell each PC its own public address.
-- **YouTube** is contacted only by players who press **Listen along** or add a song.
+- **ntfy.sh** passes the connection details between the players, encrypted with the game code.
+- **Google and Cloudflare STUN servers** tell each device its own public address.
+- **YouTube** is contacted only by players who press **Listen along** or add a song. Then
+  [YouTube's Terms of Service](https://www.youtube.com/t/terms) and [Google's Privacy Policy](https://policies.google.com/privacy) apply.
 - **A TURN server** carries the (encrypted) connection only if the host entered one under **Connection settings**.
-- **The other players' PCs** connect to yours directly, so host and friends can learn each other's IP address.
+- **The other players** connect to you directly, so host and friends can learn each other's IP address.
   Only share game codes with people you trust.
+
+Everything it sends, and the Android app's permissions: [PRIVACY.md](PRIVACY.md). Security: [SECURITY.md](SECURITY.md).
 
 ## Credits
 
@@ -78,7 +105,8 @@ and Commander Spellbook (only with online deck insights on). When you play with 
 - [Forge](https://github.com/Card-Forge/forge) and its contributors: the rules engine and AI (GPL-3.0).
 - **RageOfAbyss:** ideas and findings for smarter AI opponents.
 - **Tyler Domingue:** the original bridge between Forge and a web table, Copyright (C) 2026, GPL-3.0-or-later.
-- [webrtc-java](https://github.com/devopvoid/webrtc-java) (Apache-2.0) and WebRTC (BSD-3): direct connections.
+- [webrtc-java](https://github.com/devopvoid/webrtc-java) (Apache-2.0), [WebRTC for Android](https://github.com/webrtc-sdk/android)
+  and WebRTC (BSD-3): direct connections. [ntfy](https://ntfy.sh) introduces the players.
 - [Scryfall](https://scryfall.com) (card images and data) and [Commander Spellbook](https://commanderspellbook.com).
 - Sound effects: CC0 recordings ([tools/audio/SOURCES.md](tools/audio/SOURCES.md)).
 - Other libraries: [tools/release/THIRD-PARTY-NOTICES.txt](tools/release/THIRD-PARTY-NOTICES.txt).
@@ -90,13 +118,15 @@ the commit in `engine/FORGE_COMMIT`. One additional term (GPL section 7(b), in [
 modified versions keep the attribution "Original Proliferate by Smiles".
 
 ## For developers
+
 Architecture: **Forge** (open-source rules engine) → thin **bridge server** (`bridge/`) → the app's web pages
-(`bridge/web/app/`). Releases: `docs/GITHUB-SETUP.md`. Version: `version.txt`. Update location: `release.properties`.
+(`bridge/web/app/`). Android: `docs/ANDROID-PLAN.md`. Releases: `docs/GITHUB-SETUP.md`. Version: `version.txt`. Update
+location: `release.properties`. Everything below here is the original project's developer guide.
 
 ## Quick start (any OS)
 Needs only Temurin JDK 17 and Git. Step-by-step for Windows: **`docs/PC-SETUP.md`**.
 ```
-java bridge/Launcher.java setup     # one time: Maven + Forge (pinned commit 50b6a8fa) + engine/patches + build
+java bridge/Launcher.java setup     # one time: Maven + Forge (pinned commit d5385c38) + engine/patches + build
 java bridge/Launcher.java test      # all Java tests -> "ALL LIVE TESTS PASSED"
 java bridge/Launcher.java live --seat1 ws --port 7777          # game server: you (WebSocket) vs Forge AI
 java bridge/Launcher.java client --url ws://localhost:7777/ --interactive true   # play it in a terminal

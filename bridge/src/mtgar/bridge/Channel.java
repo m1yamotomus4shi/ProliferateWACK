@@ -33,6 +33,28 @@ public interface Channel {
      */
     default JsonObject takeSaid() { return null; }
 
+    /** 0.7.0: this player's connection is gone and the host lets the AI play for them until they are back (Decider.standIn). */
+    default boolean standIn() { return false; }
+
+    /** 0.7.0: the message receive() gives when the AI takes over the seat that was being asked. */
+    static JsonObject standInReply() {
+        JsonObject m = new JsonObject();
+        m.addProperty("standIn", true);
+        return m;
+    }
+
+    /** 0.7.0: the message receive() gives when somebody else conceded meanwhile: look at the game again (Decider.askRaw). */
+    static JsonObject nudge() {
+        JsonObject m = new JsonObject();
+        m.addProperty("type", "nudge");
+        return m;
+    }
+
+    static boolean isNudge(JsonObject m) { return m.has("type") && m.get("type").isJsonPrimitive() && "nudge".equals(m.get("type").getAsString()) && m.size() == 1; }
+
+    /** 0.7.0: this player has conceded (or was removed) and nobody has read it yet. Takes nothing out of the line. */
+    default boolean saidConcede() { return false; }
+
     static boolean concedes(JsonObject m) { return m.has("concede") && m.get("concede").isJsonPrimitive() && m.get("concede").getAsBoolean(); }
 
     static JsonObject gone() {

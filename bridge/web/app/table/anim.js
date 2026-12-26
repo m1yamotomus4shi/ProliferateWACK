@@ -12,8 +12,6 @@ export function createAnimator(root, fxLayer, signal) {
   let speed = readSpeed();
   const queue = [];
   let pumping = false, pumpTimer = 0;
-  let trauma = 0, shakeRaf = 0;
-  const shakeTarget = root.querySelector('.tw-stage') || root;
 
   function readSpeed() {
     const v = Number(localStorage.getItem('play.speed'));
@@ -58,7 +56,7 @@ export function createAnimator(root, fxLayer, signal) {
   /** Skip to the end of everything currently playing (any click on the table does this). */
   function finishAll() {
     for (const a of root.getAnimations({ subtree: true })) {
-      if (a.effect?.getComputedTiming?.().iterations === Infinity) continue;   // ambient pulses keep going
+      if (a.effect?.getComputedTiming?.().iterations === Infinity || a.id === 'tw-hurt') continue;   // ambient pulses keep going; so does the number of a hit on you
       try { a.finish(); } catch { /* ignore */ }
     }
   }
@@ -178,9 +176,10 @@ export function createAnimator(root, fxLayer, signal) {
     const a = src.getBoundingClientRect(), b = dst.getBoundingClientRect();
     const dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
     const len = Math.hypot(dx, dy) || 1, k = Math.min(46, len * .3) / len;
-    src.animate([{ translate: '0 0', zIndex: 40 }, { translate: `${dx * k}px ${dy * k}px`, scale: '1.08', offset: .57, zIndex: 40 }, { translate: '0 0', scale: '1', zIndex: 40 }],
-      { duration: d, easing: 'cubic-bezier(.3,.7,.4,1)' });
-    return d * .6;
+    // fork: the furthest point IS the moment it hits (one easing over the whole way had it back again before that)
+    src.animate([{ translate: '0 0', zIndex: 40, easing: 'cubic-bezier(.5,0,.9,.4)' }, { translate: `${dx * k}px ${dy * k}px`, scale: '1.08', offset: .57, zIndex: 40 }, { translate: `${dx * k}px ${dy * k}px`, scale: '1.08', offset: .66, zIndex: 40, easing: 'ease-out' }, { translate: '0 0', scale: '1', zIndex: 40 }],
+      { duration: d });
+    return d * .57;
   }
 
   // R19 commander (owner #14): the resolve burst (a gold pop where a stack item had been) is gone: no flourish for ordinary cards.
@@ -219,25 +218,6 @@ export function createAnimator(root, fxLayer, signal) {
     requestAnimationFrame(step);
   }
 
-  /** Screen shake with a trauma model (offset = max * trauma^2, decaying). Only for big hits on you. */
-  function addTrauma(amount) {
-    if (calm() || speed === 0) return;
-    trauma = Math.min(1, trauma + amount);
-    if (shakeRaf) return;
-    let last = performance.now();
-    const tick = t => {
-      const dt = (t - last) / 1000; last = t;
-      trauma = Math.max(0, trauma - dt * 1.6);
-      const s = trauma * trauma, max = 14;
-      if (s <= 0.001) { shakeTarget.style.translate = ''; shakeTarget.style.rotate = ''; shakeRaf = 0; return; }
-      const x = max * s * (Math.random() * 2 - 1), y = max * s * (Math.random() * 2 - 1), r = 0.6 * s * (Math.random() * 2 - 1);
-      shakeTarget.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-      shakeTarget.style.rotate = `${r.toFixed(2)}deg`;
-      shakeRaf = requestAnimationFrame(tick);
-    };
-    shakeRaf = requestAnimationFrame(tick);
-  }
-
   /** Big centred banner (turn changes). Never blocks input. */
   function banner(text, sub = '', kind = '') {
     const b = el('div', `tw-turnbanner ${kind}`, `<b>${text}</b>${sub ? `<span>${sub}</span>` : ''}`);
@@ -255,10 +235,10 @@ export function createAnimator(root, fxLayer, signal) {
 
   // R19 commander: the commander entrance moved to commander-fx.js (the card shown large with its colours' swirl).
 
-  signal.addEventListener('abort', () => { clearTimeout(pumpTimer); cancelAnimationFrame(shakeRaf); queue.length = 0; });
+  signal.addEventListener('abort', () => { clearTimeout(pumpTimer); queue.length = 0; });
 
   return {
     get speed() { return speed; }, setSpeed, dur, instant, calm, enqueue, finishAll, snapshot, flip, ghost,
-    floatText, shake, flash, lunge, swoop, ticker, addTrauma, banner, rel,
+    floatText, shake, flash, lunge, swoop, ticker, banner, rel,
   };
 }

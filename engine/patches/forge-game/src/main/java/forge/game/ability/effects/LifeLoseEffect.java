@@ -14,6 +14,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class LifeLoseEffect extends SpellAbilityEffect {
+    public static final String[] OPTIONAL_PARAMS = {
+        "Defined",
+    };
+    public static final String[][] REQUIRED_PARAMS = {{"LifeAmount"}};
 
     private static final Pattern LOSES_LIFE_EQUAL = Pattern.compile("\\bloses? (life equal to)");
 

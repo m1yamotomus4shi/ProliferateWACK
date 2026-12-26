@@ -11,12 +11,7 @@ import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
@@ -31,7 +26,7 @@ import java.util.concurrent.*;
  *
  * Messages: friend -> {k:"o", id, c:offer}; host -> {k:"r", id, c:reply} or {k:"e", id, m:why}.
  *
- * Loaded by reflection (OnlineHost.meet): the Android app is built without this file.
+ * The PC and the Android app share this file.
  */
 final class Meet {
     private Meet() {}
@@ -41,7 +36,7 @@ final class Meet {
     }
     private static final String ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private static final Net.Client HTTP = Net.client(Duration.ofSeconds(10), false);
     private static final int MAX_OFFERS = 30;                   // answered in any 5 minutes
     private static final long QUIET_MS = 120_000;               // the service says "keepalive" more often than this
 
@@ -50,7 +45,7 @@ final class Meet {
     private static volatile Host host;
     private static volatile Guest guest;
 
-    private static Thread daemon(Runnable r, String name) {
+    static Thread daemon(Runnable r, String name) {
         Thread t = new Thread(r, name);
         t.setDaemon(true);
         return t;
@@ -68,10 +63,14 @@ final class Meet {
     }
 
     /** The topic and the key that belong to a game code. */
-    private record Secret(String topic, SecretKeySpec key) {
+    record Secret(String topic, SecretKeySpec key) {
         static Secret of(String code) throws IOException {
+            return of(code, "A game code has 12 letters and numbers, like K7QM-4TXP-9RBD.");
+        }
+
+        static Secret of(String code, String wrong) throws IOException {
             String c = code == null ? "" : code.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
-            if (c.length() != 12) throw new IOException("A game code has 12 letters and numbers, like K7QM-4TXP-9RBD.");
+            if (c.length() != 12) throw new IOException(wrong);
             try {
                 byte[] b = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec(c.toCharArray(),
                         "proliferate-meet-v1".getBytes(StandardCharsets.UTF_8), 200_000, 384)).getEncoded();
@@ -119,12 +118,12 @@ final class Meet {
     // ------------------------------------------------------------------ one topic of the service
 
     /** Listens to a topic until closed, reconnecting by itself. */
-    private static final class Topic {
+    static final class Topic {
         final Secret secret;
         private final java.util.function.Consumer<JsonObject> onMessage;
         final CountDownLatch listening = new CountDownLatch(1);
         volatile boolean closed, up;
-        private volatile InputStream stream;
+        private volatile Net.Response stream;
         private volatile long heard;
         private String since = "30s";   // a friend who asked just before the host was listening is not lost
         private final ScheduledFuture<?> watchdog;
@@ -142,15 +141,15 @@ final class Meet {
             int failures = 0;
             while (!closed) {
                 try {
-                    HttpResponse<InputStream> res = HTTP.send(HttpRequest.newBuilder(URI.create(base() + "/" + secret.topic() + "/json?since=" + since))
-                            .header("User-Agent", "Proliferate").build(), HttpResponse.BodyHandlers.ofInputStream());
-                    stream = res.body();
+                    Net.Response res = HTTP.send(Net.Request.get(base() + "/" + secret.topic() + "/json?since=" + since)
+                            .header("User-Agent", "Proliferate").header("Accept-Encoding", "identity").timeout(Duration.ofMillis(QUIET_MS)));
+                    stream = res;
                     if (res.statusCode() != 200) throw new IOException("HTTP " + res.statusCode());
                     heard = System.currentTimeMillis();
                     up = true;
                     failures = 0;
                     listening.countDown();
-                    BufferedReader r = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
+                    BufferedReader r = new BufferedReader(new InputStreamReader(res.body(), StandardCharsets.UTF_8));
                     String line;
                     while (!closed && (line = r.readLine()) != null) {
                         heard = System.currentTimeMillis();
@@ -176,19 +175,21 @@ final class Meet {
 
         void send(JsonObject m) throws IOException {
             try {
-                HttpResponse<Void> res = HTTP.send(HttpRequest.newBuilder(URI.create(base() + "/" + secret.topic())).timeout(Duration.ofSeconds(15))
-                        .header("User-Agent", "Proliferate").POST(HttpRequest.BodyPublishers.ofString(secret.seal(m))).build(),
-                        HttpResponse.BodyHandlers.discarding());
-                if (res.statusCode() == 429) throw new IOException("The game code service is busy. Wait a few minutes, or use manual codes.");
-                if (res.statusCode() != 200) throw new IOException("The game code service answered " + res.statusCode() + ". Use manual codes.");
+                int answer;
+                try (Net.Response res = HTTP.send(Net.Request.get(base() + "/" + secret.topic()).timeout(Duration.ofSeconds(15))
+                        .header("User-Agent", "Proliferate").post(secret.seal(m)))) { answer = res.statusCode(); }
+                if (answer == 429) throw new IOException("The game code service is busy. Wait a few minutes, or use manual codes.");
+                if (answer != 200) throw new IOException("The game code service answered " + answer + ". Use manual codes.");
             } catch (InterruptedException e) {
                 throw new IOException(e);
             }
         }
 
         private void drop() {
-            InputStream s = stream;
-            if (s != null) try { s.close(); } catch (IOException e) { /* gone */ }
+            Net.Response s = stream;
+            stream = null;
+            // on a thread of its own: closing may wait for the read that is going on
+            if (s != null) daemon(() -> { try { s.close(); } catch (IOException | RuntimeException e) { /* gone */ } }, "meet-close").start();
         }
 
         void close() {
@@ -198,7 +199,7 @@ final class Meet {
         }
     }
 
-    private static JsonObject message(String kind, String id, String key, String value) {
+    static JsonObject message(String kind, String id, String key, String value) {
         JsonObject o = new JsonObject();
         o.addProperty("k", kind);
         o.addProperty("id", id);
@@ -212,7 +213,7 @@ final class Meet {
         return o;
     }
 
-    private static String text(JsonObject o, String key) {
+    static String text(JsonObject o, String key) {
         return o.has(key) ? o.get(key).getAsString() : "";
     }
 
@@ -308,6 +309,7 @@ final class Meet {
                     error = e.getMessage() == null ? "Couldn't connect." : e.getMessage();
                     if (!once) {
                         state = "failed";
+                        synchronized (Meet.class) { if (guest == this) Platform.hold("guest", false); }
                         return;
                     }
                     state = "reconnecting";
@@ -354,11 +356,13 @@ final class Meet {
     static synchronized void join(String code) throws IOException {
         leave();
         guest = new Guest(code);
+        Platform.hold("guest", true);   // 0.7.0: a phone stays in the room with another app in front
     }
 
     static synchronized void leave() {
         if (guest != null) guest.stopped = true;
         guest = null;
+        Platform.hold("guest", false);
     }
 
     /** state: none | connecting | connected (invite = where to join) | reconnecting | failed (error = why). */

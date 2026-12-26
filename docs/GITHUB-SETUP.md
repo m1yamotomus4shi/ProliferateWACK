@@ -195,3 +195,11 @@ Before you flip it, check:
   in release.properties. Use the backed-up original.
 - **Lost the private key**: make a new one (`keygen.ps1 -Force`), paste the new publicKey, publish a new version, and
   tell players to download it by hand once. Their old apps only trust the old key.
+
+## The Android app in a release (fork, 0.7.0)
+After `latest.json` is made, add the phone's own entry, then attach the `.apk` to the same release:
+```
+java tools/release/ReleaseTool.java android --manifest <latest.json> --apk <Proliferate-WACK-x.y.z-android.apk> --repo m1yamotomus4shi/ProliferateWACK
+```
+Phones read only `"android"`, PCs only the Windows entries. A release without an `.apk` is simply not offered to phones.
+Every `.apk` must be signed with the same key (`~/.proliferate-release/android-signing-wack.*`; keep a backup), and its version must be higher.

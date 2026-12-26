@@ -213,7 +213,7 @@ final class StackCost {
             if (generic > 0) now.append('{').append(generic).append('}');
             for (forge.card.mana.ManaCostShard s : printed) if (left.remove(s.toString())) now.append(s);   // in the printed order
             for (String s : left) now.append(s);
-            String out = now.isEmpty() ? "{0}" : now.toString();
+            String out = now.length() == 0 ? "{0}" : now.toString();
             if (symbols(out).equals(symbols(shown))) return null;
             if (later[0] == null) later[0] = decidedLater(p.getGame().getCardsIn(java.util.List.of(ZoneType.Battlefield, ZoneType.Stack, ZoneType.Command)));
             for (java.util.List<StaticAbility> l : java.util.List.of(later[0], decidedLater(java.util.List.of(host))))

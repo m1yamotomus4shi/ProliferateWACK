@@ -51,7 +51,7 @@ final class PlayerReportTests {
             CardRules r = CardRules.fromScript(java.util.List.of(c.split("\n")));
             rules.put(r.getName(), r);
         }
-        CardDb db = new CardDb(rules, new CardEdition.Collection(new CardEdition.Reader(sets.toFile())), Set.of());
+        CardDb db = new CardDb(rules, new CardEdition.Collection(new CardEdition.Reader(sets.toFile())));
         db.setCardArtPreference(true, false);
         db.initialize(false, false, false);
         return db;

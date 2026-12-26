@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -152,6 +153,15 @@ public final class AppServer {
                 json(ex, error("Close Proliferate and start it again to finish (this copy was not started by the Proliferate launcher)."));
                 return true;
             }
+            // fork: ?quiet=1 = nobody pressed anything (common/cardsin.js): never over a game or an open room
+            if ("quiet=1".equals(ex.getRequestURI().getQuery())) {
+                GameSession g = game;
+                OnlineHost h = online;
+                if (g != null && g.running() || h != null && h.hosting()) {
+                    json(ex, error("Proliferate is in use."));
+                    return true;
+                }
+            }
             JsonObject out = new JsonObject();
             out.addProperty("ok", true);
             out.addProperty("restarting", true);
@@ -191,9 +201,9 @@ public final class AppServer {
                 }
             }, "app-quit");
             q.start();
-        } else if (Platform.ANDROID && !method.equals("GET") && (path.startsWith("/api/update/") || path.startsWith("/api/cards/"))) {
-            // R21 android: no self-update or card download on the phone (a new APK brings both; plan A13, 3.5)
-            json(ex, error("On the phone, updates come with a new version of the app."));
+        } else if (Platform.ANDROID && !method.equals("GET") && (path.equals("/api/update/settings") || path.startsWith("/api/cards/"))) {
+            // R21 android: no card download on the phone: a new version of the app brings them (plan A13, 3.5; AppUpdate.phone)
+            json(ex, error("On the phone, new cards come with a new version of the app."));
         } else if (path.startsWith("/api/update/")) {   // automatic updates: AppUpdate (docs/APP-API.md "Automatic updates")
             JsonObject out = AppUpdate.api(ex, path, method, () -> { try { stop("Proliferate is restarting to update."); } finally { endTests(); } });
             if (out == null) return false;
@@ -203,6 +213,15 @@ public final class AppServer {
             // OnlineHost is ever made, so no friends' port, relay link, Wi-Fi discovery or router forward can start.
             JsonObject out = onlineDisabled();
             send(ex, 404, "application/json; charset=utf-8", DeckTester.GSON.toJson(out).getBytes(StandardCharsets.UTF_8), "no-store");
+        } else if (path.startsWith("/api/online/decks/") && method.equals("POST")) {   // fork: copy decks between a PC and a phone
+            JsonObject out;
+            try {
+                out = DeckCopy.api(this, myDecks, path.substring("/api/online/decks/".length()), body(ex));
+            } catch (Exception e) {
+                out = error(Notices.words(e, myDecks));
+            }
+            if (out == null) return false;
+            json(ex, out);
         } else if (path.startsWith("/api/online/")) {   // R10 play with friends: OnlineHost (docs/MULTIPLAYER.md)
             JsonObject out;
             try {
@@ -699,6 +718,89 @@ public final class AppServer {
         out.addProperty("ok", true);
         out.addProperty("file", f.getCanonicalFile().getName());   // R15 shell-polish: Windows keeps an existing file's case
         return out;
+    }
+
+    // ------------------------------------------------------------------ fork 0.7.0: decks copied from another device (DeckCopy)
+
+    /** ext with its dot. The name is already clean. */
+    record CopiedDeck(String name, String ext, String text) {
+        String file() { return name + ext; }
+    }
+
+    /** The decks here by lower-case file name: a phone tells "Elves" from "elves", Windows doesn't. */
+    private Map<String, File> decksHere() {
+        Map<String, File> here = new HashMap<>();
+        File[] files = myDecks.listFiles(f -> f.isFile() && isDeckName(f.getName()));
+        if (files != null) for (File f : files) here.put(f.getName().toLowerCase(java.util.Locale.ROOT), f);
+        return here;
+    }
+
+    private static boolean sameList(File f, String text) throws IOException {
+        return DeckImport.readText(f.toPath()).replace("\r", "").strip().equals(text.replace("\r", "").strip());
+    }
+
+    /** "x" here already as this very list, also under the name an earlier "keep both" gave it. */
+    private static boolean isHere(Map<String, File> here, CopiedDeck d) throws IOException {
+        for (int n = 1;; n++) {
+            File f = here.get((d.name() + (n > 1 ? " " + n : "") + d.ext()).toLowerCase(java.util.Locale.ROOT));
+            if (f == null) return false;
+            if (sameList(f, d.text())) return true;
+        }
+    }
+
+    /** {"total","new","same","different":[file...]} */
+    synchronized JsonObject compareDecks(List<CopiedDeck> decks) throws IOException {
+        Map<String, File> here = decksHere();
+        int fresh = 0, same = 0;
+        JsonArray different = new JsonArray();
+        for (CopiedDeck d : decks) {
+            if (!here.containsKey(d.file().toLowerCase(java.util.Locale.ROOT))) fresh++;
+            else if (isHere(here, d)) same++;
+            else different.add(d.file());
+        }
+        JsonObject o = new JsonObject();
+        o.addProperty("total", decks.size());
+        o.addProperty("new", fresh);
+        o.addProperty("same", same);
+        o.add("different", different);
+        return o;
+    }
+
+    /** different = what to do with a deck that has another list here: "replace" (the old list goes to .trash), "both", else skip. */
+    synchronized JsonObject takeDecks(List<CopiedDeck> decks, String different) throws IOException {
+        Map<String, File> here = decksHere();
+        int added = 0, replaced = 0, skipped = 0;
+        myDecks.mkdirs();
+        for (CopiedDeck d : decks) {
+            File old = here.get(d.file().toLowerCase(java.util.Locale.ROOT));
+            if (old != null && isHere(here, d)) continue;
+            if (old != null && different.equals("replace")) {
+                File trash = new File(myDecks, TRASH);
+                if (!trash.isDirectory() && !trash.mkdirs()) throw new IOException("could not make the .trash folder");
+                String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date());
+                File kept = new File(trash, stamp + "__" + old.getName());
+                for (int n = 2; kept.exists(); n++) kept = new File(trash, stamp + "-" + n + "__" + old.getName());
+                Files.copy(old.toPath(), kept.toPath());
+                writeAtomic(old.toPath(), d.text());   // the same deck, so it keeps its games
+                replaced++;
+                continue;
+            }
+            if (old != null && !different.equals("both")) { skipped++; continue; }
+            String file = d.file();
+            for (int n = 2; here.containsKey(file.toLowerCase(java.util.Locale.ROOT)); n++) file = d.name() + " " + n + d.ext();
+            File f = plainFileIn(myDecks, file);
+            if (f == null) { skipped++; continue; }
+            writeAtomic(f.toPath(), d.text());
+            setAside(file, newestTrash(file));   // as saveDeck: a new deck starts without games
+            here.put(file.toLowerCase(java.util.Locale.ROOT), f);
+            added++;
+        }
+        JsonObject o = new JsonObject();
+        o.addProperty("ok", true);
+        o.addProperty("added", added);
+        o.addProperty("replaced", replaced);
+        o.addProperty("skipped", skipped);
+        return o;
     }
 
     /** fb-0045: a new list over a saved deck; the old version stays as a copy, which starts without games. */
@@ -1521,11 +1623,31 @@ public final class AppServer {
         return s != null && s.running() && s.tokens != null && token != null && s.tokens.contains(token);
     }
 
+    /** 0.7.0: a message for the host's own table in a friends' game (chat); friends get theirs from OnlineHost. */
+    void tellHostTable(JsonObject m) {
+        GameSession s = game;
+        WebSocketServer w = s == null || s.tokens == null ? null : s.ws;
+        if (w != null) w.tell(1, m);
+    }
+
     /** R15 live-friends (M4): the host removes a friend mid-game: that seat concedes (WebSocketServer.forfeit). */
     boolean forfeitSeat(String token, String reason) {
         GameSession s = game;
         WebSocketServer w = s == null ? null : s.ws;
         return gameHasToken(token) && w != null && w.forfeit(token, reason);
+    }
+
+    /** 0.7.0: the AI plays for a friend whose connection is gone (WebSocketServer.standIn). Null = done, else why not. */
+    String standIn(int seat) {
+        GameSession s = game;
+        WebSocketServer w = s == null || !s.running() ? null : s.ws;
+        return w == null ? "No game is running." : w.standIn(seat);
+    }
+
+    String seatToken(int seat) {
+        GameSession s = game;
+        WebSocketServer w = s == null || !s.running() ? null : s.ws;
+        return w == null ? null : w.seatToken(seat);
     }
 
     /** reason = what connected clients are told ({"type":"ended","reason":...}) before the game socket closes. */
@@ -1643,6 +1765,7 @@ public final class AppServer {
                     WebSocketServer s = new WebSocketServer(WS_HOST, wsPort);
                     if (Files.exists(windowPage)) s.setPage(windowPage);   // also turns on /play and /pic on this port
                     for (Path d : picDirs) s.addPicDir(d);
+                    if (tokens != null) s.setChat(m -> { OnlineHost o = online; return o == null ? null : o.tableChat(m); });   // 0.7.0
                     Channel seat = s.seat(1, names.get(0));
                     remotes.clear();
                     remotes.add(null);
@@ -1951,6 +2074,12 @@ public final class AppServer {
 
         @Override
         public JsonObject takeConcede() { return stopped ? left() : inner.takeConcede(); }   // 0.3.3 (J-2)
+
+        @Override
+        public boolean standIn() { return !stopped && inner.standIn(); }   // 0.7.0
+
+        @Override
+        public boolean saidConcede() { return !stopped && inner.saidConcede(); }
 
         @Override
         public JsonObject takeSaid() { return stopped ? left() : inner.takeSaid(); }   // 0.3.3 (J-1)

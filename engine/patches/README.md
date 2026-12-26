@@ -1,5 +1,12 @@
 # Proliferate's changes to the Forge engine
 
+> **0.7.0: moved to Forge `d5385c38a36c` (2026-12-26).** Dropped, because Forge now has the same fix itself: `DiscoverEffect.java`,
+> `SacrificeEffect.java`, `formats/Casual/Commander.txt`, and the cards `leatherhead_swamp_stalker`, `revival_of_the_ancestors`,
+> `shredders_armor`, `timely_ward`, `paul_atreides_ducal_heir`, `reverend_mother_jessica` (the entries below that name them are history).
+> New in patched files: `HumanCostDecision.java` asks "exile these cards?" like every other payment, and `PlaySpellAbility.java` hands
+> the "(or: ...)" text to the question again (test `huntIfYouDo`). `BridgeController.confirmAction` drops Forge's new "affected cards",
+> which showed the ability's own card instead of the one the question is about (tests `mayCast...`).
+
 Copied over a fresh Forge checkout (the commit in `engine/FORGE_COMMIT`) before it is built. The release workflow does this, and so does `java bridge/Launcher.java setup` (R15 release: it copies every file that differs, then rebuilds Forge and re-packs the cards if anything changed). By hand: copy `engine/patches/*` (not this README) over `engine/forge/`, then rebuild.
 
 - `forge-ai/.../DrawAi.java`, `TapAi.java`, `TapOrUntapAi.java`, `PlayerControllerAi.java`: AI fixes, made 2026-12-09, so the AI chains untap effects with Princess Irulan Corrino activations. Originals are in `backups/2026-12-09_ai-fixes/`.
@@ -326,6 +333,10 @@ run don't have the script patches, so those tests put the patched script in plac
   The log says "was stopped partway" (`resolveStack`), and `ability/effects/PlayEffect.java` cleans up in a finally: the face-down card it asked
   about is face down again, a player controlled for the cast is free again. Test: `LiveTests leaveSecret`.
 
+- `forge-game/.../ability/effects/CounterEffect.java` (fork 0.7.0): countering a spell that can't be countered did nothing and said
+  nothing. The log now says why ("Path to Exile isn't countered: spells can't be countered (Lier, Disciple of the Drowned)"), and
+  `whatStopsCounter` lets the bridge warn before the cast (HeadlessGui "oneOrNone"). Test: `LiveTests counterCant`.
+
 - `forge-game/.../ability/effects/RollDiceEffect.java` (0.3.3, E-1): changing a die roll (Night Shift of the Living Dead,
   Xenosquirrels): "Pay 1 life?" answered No came back for ever, and when the first payment made the second impossible the game
   looped without a question, also for an AI. A payment that isn't made: not this card for this roll, and each roll is offered once.
@@ -473,3 +484,6 @@ run don't have the script patches, so those tests put the patched script in plac
   12 + 2 per blocker of a crowd of identical attackers (`predictBlockersForCombat`; the rest count as unblocked; real blocks are
   untouched). `forge-game/.../combat/CombatUtil.java` (new copy): `mustBlockAnAttacker` looks up an attacker's blockers only when it
   has a lure, same answer. Tests: `swarmTriggers swarmAnswer`; `swarmMeasure` prints times.
+- `forge-game/.../card/Card.java` (fork, 0.7.0; `getTempPowerBoost`, `getTempToughnessBoost`): a lambda instead of `Pair::getLeft`
+  in `mapToLong`. The PC widens the Integer; Android's D8 casts it to Long, so on a phone the first power or toughness boost
+  ended the game ("Integer cannot be cast to Long"). The Android build looks for others (`checkNumberRefs`, app/build.gradle.kts).

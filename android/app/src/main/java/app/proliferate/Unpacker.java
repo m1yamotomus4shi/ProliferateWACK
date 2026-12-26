@@ -73,14 +73,20 @@ final class Unpacker {
 
     /** Copies the APK's decks-seed/ into decks/ once (the first start), like the PC app's first start. */
     static void seedDecks(Context c, File decks) {
-        if (decks.isDirectory()) return;
+        boolean had = decks.isDirectory();
         decks.mkdirs();
         try {
             String[] names = c.getAssets().list("decks-seed");
             if (names == null) return;
             for (String n : names) {
-                try (InputStream in = c.getAssets().open("decks-seed/" + n); OutputStream o = new FileOutputStream(new File(decks, n))) {
+                File f = new File(decks, n);
+                // 0.7.0: not again once there (a deleted starter deck stays deleted), except an empty one: the phone went
+                // off before the file reached the storage
+                if (had && !(f.isFile() && f.length() == 0)) continue;
+                try (InputStream in = c.getAssets().open("decks-seed/" + n); FileOutputStream o = new FileOutputStream(f)) {
                     copy(in, o, null);
+                    o.flush();
+                    o.getFD().sync();
                 }
             }
         } catch (IOException e) {

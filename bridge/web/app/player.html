@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Proliferate fork: YouTube's player for "music together" (common/musicbox.js). GPL-3.0-or-later; see NOTICE.md.
+     YouTube refuses nearly every song on a page whose address is a number (http://127.0.0.1, where the app lives), and plays
+     them on http://localhost: the same computer, the same server. So the app shows this page, from there, in a frame. It only
+     passes messages on between the app and YouTube's player. -->
+<html lang="en"><head><meta charset="utf-8"><title>Music player</title><meta name="referrer" content="strict-origin-when-cross-origin">
+<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; } iframe { display: block; width: 100%; height: 100%; border: 0; }</style></head><body>
+<script type="module">
+const PLAYER = 'https://www.youtube-nocookie.com';
+const q = new URLSearchParams(location.search), v = q.get('v') || '', list = q.get('list') || '';
+let app = null;
+try { const o = new URL(q.get('app')); if (/^(127\.0\.0\.1|localhost)$/.test(o.hostname) && o.port === location.port) app = o.origin; } catch { /* not the app */ }
+if (app && parent !== window && (/^[\w-]{11}$/.test(v) || /^[\w-]{10,64}$/.test(list))) {
+  const f = document.createElement('iframe');
+  f.title = 'YouTube player';
+  f.allow = 'autoplay; encrypted-media';
+  f.referrerPolicy = 'strict-origin-when-cross-origin';   // YouTube refuses to play without it (error 153)
+  const o = new URLSearchParams({ enablejsapi: 1, autoplay: v ? 1 : 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0, iv_load_policy: 3,
+    start: Math.max(0, Math.floor(Number(q.get('start')) || 0)), origin: location.origin });
+  if (!v) { o.set('listType', 'playlist'); o.set('list', list); }
+  f.src = `${PLAYER}/embed/${v || 'videoseries'}?${o}`;
+  addEventListener('message', e => {
+    if (e.source === f.contentWindow && e.origin === PLAYER) parent.postMessage(e.data, app);
+    else if (e.source === parent && e.origin === app) f.contentWindow.postMessage(e.data, PLAYER);
+  });
+  document.body.append(f);
+}
+</script></body></html>

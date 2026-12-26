@@ -1,6 +1,7 @@
 # Security policy
 
-Proliferate is a hobby project maintained by one person in their free time. Thank you for helping keep its players safe.
+Proliferate: WACK Version is a hobby project, a modified version of [Proliferate](https://github.com/cmiles7888/Proliferate).
+Report its problems here, not to the original author. Thank you for helping keep its players safe.
 
 ## Reporting a vulnerability
 
@@ -17,11 +18,14 @@ Supported versions: only the latest release (the app updates itself).
   must come from the app's own page (`Origin` check). The game WebSocket applies the same origin rule.
 - **Play with friends.** Friends never reach the app's server. They talk only to a separate guest endpoint that exists
   while you host a room: a 6-character room code, a secret per-seat token, size and rate limits, decks checked by
-  Forge, and only the friend's own seat. Details and limits: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
+  Forge, and only the friend's own seat. Game codes connect players directly (WebRTC, always encrypted). Details and limits: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 - **Updates are signed.** Each release publishes `latest.json` with the zip's size, SHA-256 and an Ed25519 signature.
   The app checks all three against the public key built into it before it unpacks anything, refuses unsafe paths in
   the zip, never installs an older version, and keeps the previous version to roll back to. The private signing key
   never leaves the maintainer's computer (or the repository's encrypted Actions secret).
+- **The Android app** is signed with this project's own key: Android refuses an update signed with another one, and asks you
+  before it installs any. It downloads only the release's `.apk`, over HTTPS, and checks its SHA-256 (and the release
+  signature, where the phone's Android can).
 - **Card updates** come from Forge's official GitHub repository over HTTPS, are checked against the engine before they
   are installed, and can be rolled back.
 - **No secrets** are stored by the app, and it has no accounts.

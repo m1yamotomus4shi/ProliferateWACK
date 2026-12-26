@@ -155,6 +155,9 @@ export const DEFAULTS = {
     yieldTo: [],          // card names whose spells/abilities always resolve without a stop (unless they target you)
     payMode: 'smart',     // R26 mana: auto-pay's plan: 'smart' (keeps instants castable) or 'forge' (server SmartStops.payMode)
   },
+  explain: true,          // fork: the box beside a hovered card says what "populate", "ward"... do (glossary.js)
+  showPlays: 'all',       // fork: a card somebody plays shows with what it does (showcard.js): 'all' | 'new' | 'off'
+  vibrate: true,          // fork: a phone buzzes when you're hit (hurt.js)
   midCaptions: false,     // fb-0177: "Show each action in the middle of the table" (captions.js)
   landsApart: false,      // fb-0121: "Show each of my lands on its own" (no piles for them)
   autoPay: true,

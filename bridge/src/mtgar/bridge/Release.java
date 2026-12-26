@@ -142,7 +142,7 @@ public final class Release {
         String notReady() {
             if (manifestUrl == null && placeholder()) return "The release location is not filled in yet (release.properties: repo=" + repo + ").";
             if (publicKey == null || publicKey.isBlank()) return "The release signing key is not filled in yet (release.properties: publicKey).";
-            if (decodePublicKey(publicKey) == null) return "The release signing key in release.properties is not a valid Ed25519 public key.";
+            if (decodePublicKey(publicKey) == null && canVerify()) return "The release signing key in release.properties is not a valid Ed25519 public key.";
             return null;
         }
         boolean configured() { return notReady() == null; }
@@ -320,6 +320,17 @@ public final class Release {
         s.initSign(key);
         s.update(signedMessage(version, sha256));
         return Base64.getEncoder().encodeToString(s.sign());
+    }
+
+    /** Whether this device can check Ed25519 signatures at all: many Androids can't (also 14). Always true on a PC. */
+    static boolean canVerify() {
+        if (!Platform.ANDROID) return true;
+        try {
+            Signature.getInstance("Ed25519");
+            return decodePublicKey("MCowBQYDK2VwAyEA9PABav0TjVJA3JDGzb4Y+sHbeUHi/NibiZO3VwGh0y4=") != null;   // any valid key
+        } catch (java.security.GeneralSecurityException e) {
+            return false;
+        }
     }
 
     /** true only if signatureB64 is the release key's signature of (version, sha256). Never throws. */

@@ -69,6 +69,10 @@ export function cleanRelay(url) {
 export function connectLobby(url, { room, name, key = '', app = '', ...on }) {
   let ws = null, closed = false, retry = 0, timer = 0, lobbyKey = key, opened = false, lastOk = 0, warned = false;
   const call = (f, ...a) => { try { if (typeof on[f] === 'function') on[f](...a); } catch (e) { console.warn(e); } };
+  // fork 0.7.0: a deck chosen before the room answered (or while the connection was away) waits and goes out then; it
+  // used to be lost, and "The host is checking your deck" stayed for good
+  let deck = null, live = null, deckOn = null;   // the unanswered deck, the link the room answered on, the link it was sent on
+  function sendDeck() { if (deck && live === ws && deckOn !== ws && send(deck)) deckOn = ws; }
   function open() {
     if (closed) return;
     call('onStatus', opened ? 'reconnecting' : 'connecting');
@@ -84,11 +88,12 @@ export function connectLobby(url, { room, name, key = '', app = '', ...on }) {
           const problem = versionProblem(m.protocol, m.app);
           if (problem) { closed = true; clearTimeout(timer); try { my.close(); } catch { /* gone */ } call('onGone', problem, 'version'); break; }
           if (app && m.app && m.app !== app && !warned) { warned = true; call('onNotice', `Your host has Proliferate ${m.app}, you have ${app}. You can play together; if anything looks odd, both update.`); }
-          opened = true; lastOk = Date.now(); retry = 0; if (m.key) lobbyKey = m.key; call('onStatus', 'open'); call('onLobby', m); if (m.music) call('onMusic', m.music); lobbyLook(m.looks, send); break;
+          opened = true; lastOk = Date.now(); retry = 0; if (m.key) lobbyKey = m.key; call('onStatus', 'open'); call('onLobby', m); live = my; sendDeck(); if (m.music) call('onMusic', m.music); lobbyLook(m.looks, send); break;
         }
+        case 'rtt': send({ type: 'rtt', n: m.n }); break;   // fork: the host measures the connection
         case 'start': call('onStart', m); break;
-        case 'deckOk': call('onDeckOk', m); break;
-        case 'deckError': call('onDeckError', m.text || m.error || 'The host refused that deck.'); break;
+        case 'deckOk': deck = null; call('onDeckOk', m); break;
+        case 'deckError': deck = null; call('onDeckError', m.text || m.error || 'The host refused that deck.'); break;
         case 'chat': call('onChat', m); break;
         case 'music': call('onMusic', m); break;
         case 'look': takeLook(m); break;   // fork: how another player's cards look
@@ -119,7 +124,7 @@ export function connectLobby(url, { room, name, key = '', app = '', ...on }) {
   open();
   return {
     send,
-    deck: obj => send({ type: 'deck', ...obj }),
+    deck: obj => { deck = { type: 'deck', ...obj }; deckOn = null; sendDeck(); },
     ready: on2 => send({ type: 'ready', ready: !!on2 }),
     chat: text => send({ type: 'chat', text: String(text || '').slice(0, 200) }),
     music: op => send({ ...op, type: 'music' }),

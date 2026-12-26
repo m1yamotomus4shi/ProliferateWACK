@@ -89,7 +89,7 @@ final class CombatDamage {
         if (reps.isEmpty()) return new Hit(n, n);
         try {
             steps = 0;
-            Left l = left(attacker, target, n, !attacker.canDamagePrevented(true), new java.util.BitSet(), new HashMap<>());
+            Left l = left(attacker, target, n, !attacker.canDamagePrevented(target, true), new java.util.BitSet(), new HashMap<>());
             return l.exact ? new Hit(l.n, l.n) : new Hit(n, l.n);
         } catch (RuntimeException e) {
             return new Hit(n, 0);

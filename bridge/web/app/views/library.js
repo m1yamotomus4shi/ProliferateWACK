@@ -5,6 +5,9 @@ import { esc, icon, toast, deckTitle, isDeckFile, dialog, confirmDialog, errorNo
 import { saveDeckFlow, deckMeta, fillDeckMeta, cleanDeckName } from '../common/decksave.js';   // R15 screens-firstrun: + cleanDeckName
 import { onlyLink, LINK_HELP } from '../common/pastelist.js';
 import { deckTile, newDeckTile, keepTiles, tileBracket, tileRecord, ensureExtras } from '../common/decktile.js';   // 0.3.2: + sort keys
+import { copyDecks } from '../common/deckcopy.js';   // fork
+import { onlineKnownOff } from '../common/features.js';
+import { androidApp } from '../common/platform.js';
 import { openInLab, mayReplaceDraft } from './home.js';   // 2026-12-18 QA F19: + confirmReplaceDraft
 /** 2026-12-18 final QA (P-8): what a screen says when nothing answers (the app shell says the same). */
 const STOPPED = { message: "Proliferate's server has stopped. Close this window and start Proliferate again (or Try again if it was only restarting)." };
@@ -16,6 +19,7 @@ export async function render(view, params) {
       <div><div class="eyebrow">Deck Library</div><h1>Your decks</h1><p id="folder">Deck files in your <b>My decks folder</b>. Open one to edit, analyse and test it.</p></div>
       <div class="actions">
         <button class="btn" id="openFolder" title="Show the My decks folder in your file manager">${icon('external', 'sm')} Open folder</button>
+        ${onlineKnownOff() ? '' : `<button class="btn" id="copyDecks" title="Copy your decks between a PC and a phone">${icon('decks', 'sm')} ${androidApp ? 'Copy from PC' : 'Copy to phone'}</button>`}
         <button class="btn" id="import">${icon('import', 'sm')} Import list</button>
         <button class="btn primary" id="new">${icon('plus', 'sm')} New deck</button>
       </div>
@@ -34,6 +38,7 @@ export async function render(view, params) {
     saveDraft({ name: 'New deck', text: '', format: 'commander', commanders: [] }); location.hash = '#/lab';
   };
   $('#import').onclick = () => importFlow();
+  if ($('#copyDecks')) $('#copyDecks').onclick = () => copyDecks();
   const box = takeShared('app.importBox');   // 0.3.3 (lost data): the page was loaded again with a list in the Import box
   if (box && box.kept) dropKept(box.kept);
   if (params.new || box) setTimeout(() => importFlow(box || takeShared()), 50);   // R21 mscreens: + a list shared from another app (common/mobile.js)
