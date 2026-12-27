@@ -1,0 +1,13 @@
+/* The words that are in the style sheets, in Spanish (common/lang.js loads this file). */
+html.online-off .nav-item[data-route="online"] .label::after { content: "Pronto"; }
+.tw-vshared .tw-life::after { content: 'compartidas'; }
+.tw-opp-cmd::before, .tw-me-cmd::before { content: "Comandante"; }
+.tw-opp-cmd.tw-cmd-two::before, .tw-me-cmd.tw-cmd-two::before { content: "Comandantes"; }
+.tw-opp-cmd.tw-cmd-zone::before, .tw-me-cmd.tw-cmd-zone::before { content: "Zona de mando"; }
+.tw-opp.tw-defender:not(:has(> .tw-aim-b))::before, .tw-opp.tw-defender::before { content: "Atacando aquí"; }
+.tw-stack.tw-empty h4::after { content: "— Vacía"; }
+.tw-table.tw-paused .tw-actions .tw-prompt:not(.tw-idle) .tw-why::before { content: 'En pausa \00b7  '; }
+.tw-dock .tw-away.tw-chipped header::after { content: "· Abrir"; }
+.tw-table.tw-m .tw-moremenu .tw-b-exit.tw-armed[data-mlabel]::after { content: "Toca otra vez para salir"; }
+.tw-table.tw-p2 .tw-stack.tw-p2-sopen h4::after { content: "Cerrar"; }
+.tw-table.tw-m .tw-moremenu:not([hidden])::before { content: "Menú de la partida"; }

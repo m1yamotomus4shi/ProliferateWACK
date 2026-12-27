@@ -1055,6 +1055,9 @@ body:has(#tableLayer:not([hidden])) #updateNotices { display: none !important; }
 .home .hero { grid-template-columns: minmax(0, 1fr) auto; gap: 24px; padding: clamp(16px, 2.4vh, 28px) clamp(22px, 2.4vw, 40px); }
 .home .brand-hero { width: clamp(170px, 12vw, 240px); margin: 0 0 2px; }
 .home .brand-hero.wack-title { width: auto; font-size: clamp(22px, 2vw, 32px); font-weight: 800; letter-spacing: .03em; color: var(--accent); }   /* fork */
+.view.home { position: relative; }
+.home > .hero-lang { position: absolute; z-index: 3; top: 46px; right: 56px; width: max-content; background: rgba(var(--n2, 8, 10, 16), .82); }   /* fork: the language, top right */
+.hero-lang button { padding: 6px 12px; font-size: 13.5px; }
 .home .wack-update { margin: 4px 0 10px; }
 .home .hero .page-head .eyebrow { margin-bottom: 2px; }
 .home .hero h1 { font-size: clamp(30px, 4vh, 42px); }
@@ -1078,7 +1081,7 @@ body:has(#tableLayer:not([hidden])) #updateNotices { display: none !important; }
 @media (max-width: 620px) { .modes.four { grid-template-columns: 1fr; } }
 .home #savedSlot small { font-size: .72em; font-weight: 500; opacity: .8; }
 .home :is(#resumeSlot, #savedSlot):empty { display: none; }
-.home .hero-links { display: block; font-size: 13.5px; color: var(--ink-dim); }
+.home .hero-links { display: flex; align-items: center; gap: 8px 18px; font-size: 14.5px; color: var(--ink-dim); }
 .home .hero-links :is(a, .linklike) { color: inherit; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 4px 0; font: inherit; cursor: pointer; }
 .home .hero-links :is(a, .linklike):hover { color: var(--ink); }
 /* R15 screens-settings (LO-17): at 115% / 130% text the six-across mode cards were too narrow: "Commander" ran under the
@@ -1607,3 +1610,6 @@ body:has(.room-bar) .main { padding-bottom: 92px; }
 .hs-list li { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; } .hs-list li:last-child { border-bottom: 0; } .hs-list { gap: 0; } .hs-list .rg-main { flex: 1; } .hs-list time { flex: none; }
 .hs-seat .ico { vertical-align: -3px; } .hs-seat.won b { color: var(--good); } #hsGames [data-more] { margin-top: 12px; }
 @media (max-width: 560px) { .hs-friends { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .hs-friend { padding: 10px 8px; } .hs-score { gap: 6px; } .hs-score span { max-width: 62px; } .hs-score b { font-size: 28px; } .hs-list li { flex-wrap: wrap; } .hs-list .rg-main { flex: 1 1 68%; } .hs-list time { margin-left: 54px; } }
+/* fork: another language (common/lang.js) */
+.lang-wait body { visibility: hidden; }
+.en-name { display: block; font-size: .78em; font-weight: 400; opacity: .72; line-height: 1.2; }

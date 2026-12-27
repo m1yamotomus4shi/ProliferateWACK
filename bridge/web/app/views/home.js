@@ -1,6 +1,6 @@
 // Proliferate: Home screen. Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 import { api, decks, decksSnapshot } from '../common/api.js';
-import { loadAppSettings, loadPlaySettings, sessionCount, bannerDismissed, dismissBanner, recentDecks, pushRecent, pruneRecent, linkIsSet, KOFI_PLACEHOLDER, saveDraft, loadDraft, loadLobby, saveLobby, recentEditSaved, looseName, WALKTHROUGH_URL, rivalNames } from '../common/store.js';
+import { loadAppSettings, saveAppSettings, loadPlaySettings, sessionCount, bannerDismissed, dismissBanner, recentDecks, pushRecent, pruneRecent, linkIsSet, KOFI_PLACEHOLDER, saveDraft, loadDraft, loadLobby, saveLobby, recentEditSaved, looseName, WALKTHROUGH_URL, rivalNames } from '../common/store.js';
 import { h, esc, icon, toast, timeAgo, deckTitle, isDeckFile, dialog } from '../common/ui.js';   // 2026-12-18 QA F19: + dialog
 import { fillDeckMeta, deckMeta, saveDeckFlow, fileHolds, belongsTo, sameList, keepPlayBox } from '../common/decksave.js';   // 2026-12-18 QA F19: + saveDeckFlow
 import { textWithCommanders, pickLost } from '../common/deckeditor.js';   // 2026-12-18 QA F19
@@ -13,6 +13,7 @@ import { FOILS, FINISHES, lookSettings, myPicture } from '../common/looks.js';  
 import { onlineEnabled } from '../common/features.js';   // fork
 import { savedNames } from '../common/lobby.js';   // fork
 import { startGame, mountGame, lastWs, gameState } from '../common/game.js';
+import { tr, lang, langButtons } from '../common/lang.js';   // fork
 import * as nudge from '../common/supportnudge.js';   // R10: when (not) to mention tipping
 
 const MAX_TILES = 15;   // R9: enough recent decks to fill one row on a wide window
@@ -79,9 +80,10 @@ export async function render(view) {
   // the side menu has the Deck Library and the Deck Lab already (a phone's bar has no room for them)
   const modes = document.documentElement.classList.contains('phone') ? MODES : MODES.filter(m => m.key !== 'library' && m.key !== 'lab');
   view.innerHTML = `
+    <div class="seg hero-lang" role="group" aria-label="Language">${langButtons()}</div><!-- fork: in the corner; on a phone in the bar -->
     <section class="hero">
       <div>
-        <div class="brand-hero wack-title">PROLIFERATE: WACK Version</div>
+        <div class="brand-hero wack-title" translate="no">PROLIFERATE: WACK Version</div>
         <div class="page-head" style="margin:0"><div><div class="eyebrow">${friends ? 'Commander · with friends or against the AI' : 'Commander · 4-player · against the AI'}</div></div></div>
         <h1>Play. Test. <em>Refine.</em></h1>
         <p>${friends ? 'Open a room and send your friends the code. The AI takes any seat that stays empty.' : 'Play your decks against three AI opponents, or put a list through hundreds of test games and see exactly how it performs.'}</p>
@@ -94,7 +96,7 @@ export async function render(view) {
         </div>
         <div class="quick">${last ? `Last deck: <b>${esc(last.name)}</b> · ${timeAgo(last.at)}` : 'Play or test a deck once and it shows up here for one-click games.'}</div>
         <!-- 2026-12-20 owner: the way to the walkthrough video and the channel (plain links: open only when clicked) -->
-        <div class="hero-videos hero-links"><button type="button" class="linklike" data-update>Check for updates</button> · <a href="${WALKTHROUGH_URL}" target="_blank" rel="noopener" data-walkthrough>Watch the walkthrough</a></div><!-- fork: quiet links; the channel is in About -->
+        <div class="hero-videos hero-links"><button type="button" class="btn" data-update>Check for updates</button> <a href="${WALKTHROUGH_URL}" target="_blank" rel="noopener" data-walkthrough>Watch the walkthrough</a></div><!-- fork: quiet links; the channel is in About -->
       </div>
       <div class="hero-art hero-emblem" aria-hidden="true">
         <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
@@ -119,6 +121,10 @@ export async function render(view) {
     if (b) openLooks(b.dataset.look).addEventListener('close', () => { const row = view.querySelector('#looksRow'); if (row) { row.innerHTML = looksRow(); row.querySelector(`[data-look="${b.dataset.look}"]`)?.focus(); } });
   };
   view.querySelector('[data-update]').onclick = e => checkAndUpdate(e.currentTarget);   // fork
+  view.querySelector('.hero-lang').onclick = e => {   // fork: the whole app is drawn anew, as from Settings
+    const v = e.target.closest('[data-lang]')?.dataset.lang;
+    if (v && v !== lang) { saveAppSettings({ ...loadAppSettings(), lang: v }); location.reload(); }
+  };
   // mode tiles: live status lines (deck counts, the Deck Lab's current draft)
   const draft = loadDraft();
   setStatus(view, 'lab', draft && draft.text && draft.text.trim() ? `Continue “${draft.name || 'Untitled deck'}”` : 'Start a new one');
@@ -245,7 +251,7 @@ export async function render(view) {
     else fitOne();
     const cut = [...grid.children].filter(c => c.matches('.dtile')).slice(0, recents).some(c => c.hidden);
     const label = showAll ? 'Show fewer' : `Show all ${recents}`;
-    if (allBtn.textContent !== label) allBtn.textContent = label;
+    if (allBtn.textContent !== tr(label)) allBtn.textContent = label;
     allBtn.setAttribute('aria-expanded', String(showAll));
     allBtn.hidden = !showAll && !cut;
   };

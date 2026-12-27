@@ -2,7 +2,7 @@
 // line to type in and a few ready answers. While it is closed, a new message shows up at the table with its writer's name and
 // the button counts what you haven't read. The host's app passes everything on (OnlineHost.addChat). GPL-3.0-or-later; see NOTICE.md.
 import { esc } from './util.js';
-import { QUICK_CHAT } from '../common/lobby.js';
+import { QUICK_CHAT, said } from '../common/lobby.js';
 
 const MAX = 40, SHOW_MS = 8000;
 
@@ -24,7 +24,7 @@ export function createChat(o) {
   const log = box.querySelector('.tw-chat-log'), input = box.querySelector('input');
   const badge = button.querySelector('.tw-chat-n');
   let list = [], unread = 0;
-  const said = [];   // what I just wrote: at the table my name may be another one than in the room ("Gus 2")
+  const wrote = [];   // what I just wrote: at the table my name may be another one than in the room ("Gus 2")
   /** Just above the hand, whatever its height is. */
   const place = () => {
     const mid = root.querySelector('.tw-mid'), R = root.getBoundingClientRect(), up = mid ? Math.max(8, R.bottom - mid.getBoundingClientRect().bottom + 8) : 216;
@@ -33,7 +33,7 @@ export function createChat(o) {
     for (const e of [box, pops]) { e.style.bottom = up + 'px'; e.style.left = beside ? m.right - R.left + 8 + 'px' : ''; }
   };
 
-  const line = m => `<p class="${m.mine ? 'tw-chat-me' : ''}"><b>${esc(m.from || 'Friend')}</b> ${esc(m.text)}</p>`;
+  const line = m => `<p class="${m.mine ? 'tw-chat-me' : ''}"><b>${esc(m.from || 'Friend')}</b> ${said(m.text)}</p>`;
   function paint() {
     log.innerHTML = list.length ? list.map(line).join('') : '<p class="tw-dim">No messages yet. Everyone at the table can read what you write.</p>';
     log.scrollTop = log.scrollHeight;
@@ -54,8 +54,8 @@ export function createChat(o) {
   /** One new message. */
   function show(m) {
     if (!m || !m.text || list.some(x => x.at === m.at && x.from === m.from && x.text === m.text)) return;
-    const i = said.indexOf(m.text), mine = m.from === o.me() || i >= 0;
-    if (i >= 0) said.splice(i, 1);
+    const i = wrote.indexOf(m.text), mine = m.from === o.me() || i >= 0;
+    if (i >= 0) wrote.splice(i, 1);
     list.push({ ...m, mine });
     if (list.length > MAX) list.shift();
     if (box.hidden && !mine) {
@@ -65,7 +65,7 @@ export function createChat(o) {
       p.type = 'button';
       p.className = 'tw-chat-pop' + (o.still() ? ' tw-still' : '');
       p.title = 'Open the chat';
-      p.innerHTML = `<b>${esc(m.from || 'Friend')}</b> ${esc(m.text)}`;
+      p.innerHTML = `<b>${esc(m.from || 'Friend')}</b> ${said(m.text)}`;
       p.onclick = () => open(true);
       pops.append(p);
       while (pops.children.length > 3) pops.firstChild.remove();
@@ -84,8 +84,8 @@ export function createChat(o) {
     const t = String(text || '').trim().slice(0, 200);
     if (!t) return true;
     if (!o.online()) { o.tell('Not connected right now: your message was not sent.'); return false; }
-    said.push(t);
-    if (said.length > 10) said.shift();
+    wrote.push(t);
+    if (wrote.length > 10) wrote.shift();
     o.send({ type: 'chat', text: t });
     return true;
   }

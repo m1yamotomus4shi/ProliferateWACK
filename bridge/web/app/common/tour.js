@@ -16,11 +16,12 @@
 //     back exactly as they were when the tour ends. It starts no game, test or price lookup: it only points at those
 //     buttons, and while it runs <html data-tour> keeps Deck Lab insights offline (common/insights.js, laboptimize.js).
 //   - The page under the dim layer cannot be clicked; Esc skips, the arrow keys go back and forward.
+import { lang, langButtons } from './lang.js';   // fork
 import { api, decks } from './api.js';
 import { dialog, isDeckFile, deckTitle, esc } from './ui.js';
 import { gameMounted } from './game.js';
 import { device } from './device.js';   // R21 mscreens: phone wording and card placement
-import { loadDraft, saveDraft, WALKTHROUGH_URL } from './store.js';
+import { loadDraft, saveDraft, loadAppSettings, saveAppSettings, WALKTHROUGH_URL } from './store.js';
 import { claimLaunchPrompt } from './welcome.js';   // 2026-12-20: one prompt per launch (this question, or the walkthrough one)
 
 const SEEN_KEY = 'app.tourSeen';
@@ -456,7 +457,11 @@ async function maybeOffer() {
       // 2026-12-20 owner: the video for people who would rather watch (a link: it opens only when clicked)
       + `<p class="small dim tour-video">Prefer a video? <a href="${WALKTHROUGH_URL}" target="_blank" rel="noopener" data-walkthrough>Watch the walkthrough on YouTube</a></p>`,
     buttons: [{ label: 'No thanks', value: false }, { label: 'Take the tour', value: true, kind: 'primary' }],
-    onOpen: d => { d.classList.add('tour-ask'); const p = d.querySelector('[data-primary]'); if (p) p.focus(); },
+    onOpen: d => { d.classList.add('tour-ask');
+      const l = document.createElement('div'); l.className = 'seg tour-lang'; l.setAttribute('role', 'group'); l.setAttribute('aria-label', 'Language');   // fork
+      l.innerHTML = langButtons();
+      l.onclick = e => { const v = e.target.closest('[data-lang]')?.dataset.lang; if (v && v !== lang) { saveAppSettings({ ...loadAppSettings(), lang: v }); location.reload(); } };
+      d.querySelector('.tour-sub')?.after(l); const p = d.querySelector('[data-primary]'); if (p) p.focus(); },
   });
   markSeen();   // any answer (No thanks, Esc, Take the tour): asked once per profile
   opener = null;

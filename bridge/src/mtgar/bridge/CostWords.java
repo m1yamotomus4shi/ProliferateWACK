@@ -24,6 +24,8 @@ final class CostWords {
     private static final Pattern NAME = Pattern.compile("(?:^|\\n)(?:[^\\n]{0,60}? (?:activated|cast|triggered) )?([^\\n]{2,80}?) +- ");
     private static final Map<String, String> TEXTS = new ConcurrentHashMap<>();   // name -> printed text, "" for no such card
 
+    static void forget() { TEXTS.clear(); }   // 0.7.5: CardsLive
+
     /** name: the card the text is about, or null to read it from the text. */
     static String asPrinted(String text, String name) {
         if (!text.contains("any number of ") && !text.contains("one or more ") && !text.contains(" X ")) return text;

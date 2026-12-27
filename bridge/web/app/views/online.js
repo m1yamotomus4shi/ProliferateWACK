@@ -6,7 +6,7 @@ import { openLooks } from '../common/looksui.js';
 import { api, get, post } from '../common/api.js';
 import { h, esc, icon, toast, confirmDialog, deckTitle, isDeckFile } from '../common/ui.js';
 import { mountGame, gameMounted, gameDone, gameState, lastWs } from '../common/game.js';
-import { QUICK_CHAT, guestTarget, cleanRelay, connectLobby, rememberSeat, seatLine, bracketBadge, savedNames } from '../common/lobby.js';
+import { QUICK_CHAT, said, guestTarget, cleanRelay, connectLobby, rememberSeat, seatLine, bracketBadge, savedNames } from '../common/lobby.js';
 import { guestCodes, hostCodes } from '../common/p2p.js';   // fork: connect with codes
 import { showMusic, endMusic, musicTrouble, hostMusic } from '../common/musicbox.js';   // fork: music together
 import { guest, inRoom, paintRoomBar } from '../common/room.js';   // fork: the room stays while you look at your decks
@@ -693,7 +693,7 @@ export async function render(view, params = {}) {
     if (s.banned) badges.push(`<span class="chip ol-warn" title="${esc(s.banned)}">Banned cards (house rules)</span>`);   // 2026-12-17
     return `<div class="ol-row ${s.kind === 'open' ? 'ol-open' : ''} ${s.you ? 'ol-you' : ''}">
       <span class="ol-num">${s.seat}</span>
-      <div class="ol-main"><div class="ol-who">${esc(who)}${s.you ? ' <span class="dim small">(you)</span>' : ''} ${bracketBadge(s.bracket, tableBr)}</div>
+      <div class="ol-main"><div class="ol-who"><span${s.kind === 'friend' || s.kind === 'host' ? ' translate="no"' : ''}>${esc(who)}</span>${s.you ? ' <span class="dim small">(you)</span>' : ''} ${bracketBadge(s.bracket, tableBr)}</div>
         <div class="dim small">${s.kind === 'open' ? 'Waiting for a friend…' : esc(deck || (s.kind === 'friend' ? 'Choosing a deck…' : ''))}</div></div>
       <div class="ol-badges">${badges.join('')}</div>
       ${s.id ? `<button type="button" class="btn sm ghost" data-kick="${esc(s.id)}" data-ingame="${s.inGame ? 1 : 0}" aria-label="Remove ${esc(who)}${s.inGame ? ' from the game' : ''}">${icon('close', 'sm')}</button>` : ''}
@@ -713,7 +713,7 @@ export async function render(view, params = {}) {
         const key = JSON.stringify(list.map(c => c.at));
         if (key === shown) return;
         shown = key;
-        log.innerHTML = list.length ? list.map(c => `<div><b>${esc(c.from)}</b> ${esc(c.text)}</div>`).join('') : '<div class="dim small">No messages yet.</div>';
+        log.innerHTML = list.length ? list.map(c => `<div><b translate="no">${esc(c.from)}</b> ${said(c.text)}</div>`).join('') : '<div class="dim small">No messages yet.</div>';
         log.scrollTop = log.scrollHeight;
       },
     };

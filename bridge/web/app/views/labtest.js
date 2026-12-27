@@ -8,6 +8,7 @@ import { deckTile, keepTiles } from '../common/decktile.js';   // R14 final: the
 import { fillDeckMeta } from '../common/decksave.js';
 import { makePicker } from '../common/picker.js';
 import { deckItems, goneLine, skipsLine, savedDeckView } from '../common/saveddeck.js';
+import { tr } from '../common/lang.js';   // fork
 import * as nudge from '../common/supportnudge.js';   // 2026-12-17: a finished test counts as using the app (Home's quiet support line)
 import { bindWatchButton, noCommanderText } from './labwatch.js';   // R18 watch: "Watch a game" next to Run test
 // R15 final-shell: "1 games ended early" and friends
@@ -449,7 +450,7 @@ export function renderTest(body, ctx) {
     }
     const pct = s.total ? Math.round(100 * s.done / s.total) : 0;
     const left = stopping ? null : eta(s);
-    const set = (sel, text) => { const el = p.querySelector(sel); if (el.textContent !== text) el.textContent = text; };
+    const set = (sel, text) => { const el = p.querySelector(sel); if (el.textContent !== tr(text)) el.textContent = text; };
     // R18 lab: say whose run this is (the Real curve and Optimize use the same runner)
     set('[data-title]', stopping ? 'Stopping the test…' : s.source === 'curve' ? 'Running the Real curve’s quick games…' : s.source === 'optimize' ? 'Running Optimize’s before/after test…' : 'Running games…');
     set('[data-pct]', pct + '%');

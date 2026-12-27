@@ -111,6 +111,13 @@ public final class AppServer {
         }
     }
 
+    /** A game is on, or a room is open. */
+    boolean inUse() {
+        GameSession g = game;
+        OnlineHost h = online;
+        return g != null && g.running() || h != null && h.hosting();
+    }
+
     /** Handles the request if it is one of the app's routes; false = not ours (TesterServer goes on). */
     boolean handle(HttpCall ex) throws Exception {
         String path = ex.getRequestURI().getPath();
@@ -155,9 +162,7 @@ public final class AppServer {
             }
             // fork: ?quiet=1 = nobody pressed anything (common/cardsin.js): never over a game or an open room
             if ("quiet=1".equals(ex.getRequestURI().getQuery())) {
-                GameSession g = game;
-                OnlineHost h = online;
-                if (g != null && g.running() || h != null && h.hosting()) {
+                if (inUse()) {
                     json(ex, error("Proliferate is in use."));
                     return true;
                 }

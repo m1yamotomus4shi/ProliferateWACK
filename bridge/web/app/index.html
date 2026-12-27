@@ -19,13 +19,16 @@
 <link rel="stylesheet" href="common/a11y.css"><!-- R10: text size + high contrast for the shell and the table (keyed on <html>) -->
 <link rel="stylesheet" href="mobile.css"><!-- R21 mscreens: phone / tablet / touch layout, scoped to html.mobile / .phone / .tablet / .touch (common/device.js) -->
 <link rel="stylesheet" href="common/look.css" id="look"><!-- fork 0.7.1: the Traveller's Study; always the last stylesheet. Off = "Classic" (Settings, Display) and High contrast -->
-<script>try { const s = JSON.parse(localStorage.getItem('app.settings')) || {}; if (s.look === 'classic' || s.highContrast) document.getElementById('look').disabled = true; } catch { /* first start */ }</script>
+<script>try { const s = JSON.parse(localStorage.getItem('app.settings')) || {}; if (s.look === 'classic' || s.highContrast) document.getElementById('look').disabled = true; } catch { /* first start */ }
+  try { const l = (JSON.parse(localStorage.getItem('app.settings')) || {}).lang || 'auto'; if (l === 'es' || l === 'auto' && /^es\b/i.test(navigator.language || '')) { document.documentElement.classList.add('lang-wait'); setTimeout(() => document.documentElement.classList.remove('lang-wait'), 3000); } } catch { /* first start */ }   // fork: no flash of English
+</script>
 <script src="common/prefsync.js"></script><!-- R9: saved settings mirror; must run before any module reads localStorage -->
 <script type="module" src="common/device.js"></script><!-- R21 mscreens: sets html.mobile / .phone / .tablet / .touch before the shell draws -->
 <script type="module">
   // R24 final: the app starts once the saved settings are in (common/prefsync.js, at most ~1.5 s: no blank page while the
   // server is slow). A failed fetch of shell.js is tried again with a fresh URL (the browser keeps a failed module's error).
   await (window.__prefsReady || null);
+  await import('./common/lang.js').then(m => m.ready).catch(e => console.warn(e));   // fork: the player's language, before anything is drawn
   for (let n = 0; ; n++) {
     try { await import(n ? `./shell.js?retry=${n}` : './shell.js'); break; } catch (e) {
       console.warn(e);
@@ -39,7 +42,7 @@
 <a href="#main" class="sr-only" id="skip">Skip to content</a>
 <div class="app" id="app">
   <nav class="nav" aria-label="Main">
-    <a class="brand" href="#/home" aria-label="Proliferate: WACK Version, home">
+    <a class="brand" translate="no" href="#/home" aria-label="Proliferate: WACK Version, home">
       <img class="brand-mark" src="assets/brand/proliferate-bloom-symbol-color.svg" alt="">
       <span class="brand-wack">Proliferate: <i>WACK Version</i></span>
     </a>

@@ -23,6 +23,7 @@
 //   - root classes for the prompt banner: tw-p2-ask (you must decide: the banner shows), tw-p2-idle (nobody asks you)
 //   - Android: sticky immersive (status and navigation bars hidden) while the table is open (MainActivity.setImmersive)
 
+import { tr } from '../common/lang.js';   // fork
 const CSS_HREF = new URL('./phone.css', import.meta.url).href;
 const MODE_KEY = 'tw.phoneLayout';
 const DOTS = '<svg class="tw-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/></svg>';
@@ -217,7 +218,7 @@ export function createPhone(ctx, { root, signal }) {
     const why = u.disabled ? String(u.title || '').replace(/^[^:]*:\s*/, '').replace(/\s*\((?:Z|Ctrl\+Z)\)\s*$/i, '') : '';
     if (!why) { w?.remove(); return; }
     if (!w) { w = document.createElement('small'); w.className = 'tw-p2-why'; u.append(w); }
-    if (w.textContent !== why) w.textContent = why;
+    if (w.textContent !== tr(why)) w.textContent = why;
   }
   // Hold armed: a lit ring on "..." (the Hold button itself is in the menu)
   { const hold = $('.tw-hold'); if (hold) { const mo = new MutationObserver(() => more.classList.toggle('tw-on', hold.getAttribute('aria-pressed') === 'true')); mo.observe(hold, { attributes: true, attributeFilter: ['aria-pressed', 'class'] }); signal.addEventListener('abort', () => mo.disconnect()); } }
@@ -252,7 +253,7 @@ export function createPhone(ctx, { root, signal }) {
       const mine = !field.classList.contains('tw-oppfield');
       // (two or three short lines: they fit a narrow card; the card's width is not known yet at this point)
       // R30b (m3): "6/7 / ready" (your own, some tapped) or "7 / lands", short lines that fit a narrow card (was "Lands / 7 / 6 up")
-      const n = mine && untapped < total ? `${untapped}/${total}` : `${total}`, open = mine && untapped < total ? '\nready' : '\nlands';
+      const n = mine && untapped < total ? `${untapped}/${total}` : `${total}`, open = '\n' + tr(mine && untapped < total ? 'ready' : 'lands');   // fork: tr
       if (land.dataset.n !== n) land.dataset.n = n;
       if (land.dataset.open !== open) land.dataset.open = open;
       const tt = mine && untapped < total ? `${untapped}/${total}` : String(total);

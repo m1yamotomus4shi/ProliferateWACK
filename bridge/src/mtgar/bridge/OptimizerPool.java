@@ -227,6 +227,8 @@ final class OptimizerPool {
 
     private static final Map<String, List<Cand>> CACHE = new HashMap<>();
 
+    static void forget() { synchronized (CACHE) { CACHE.clear(); } }   // 0.7.5: CardsLive
+
     /**
      * Candidates for a deck: legal, in colour identity, not in the deck, seen in the corpus. Cached per commander set
      * (the deck filter is applied on every call).

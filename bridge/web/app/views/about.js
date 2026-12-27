@@ -77,7 +77,8 @@ export function render(view) {
     <section class="panel">
       <h2>${icon('star')} Credits</h2>
       <p><b>Original Proliferate by Smiles.</b> <span class="dim">Copyright © 2026 Smiles. Free software under the GNU GPL v3 or later; copies and changed versions must keep this line (see NOTICE.md in the source).</span></p>
-      <p class="dim">Rules engine and AI by the Forge project and its contributors. Many ideas for smarter AI opponents by RageOfAbyss. Card images from Scryfall. Interface, icons and logo drawn for Proliferate. Fonts: Alegreya and Alegreya Sans (SIL Open Font License 1.1); Classic uses your system's own.</p>
+      <p class="dim">Rules engine and AI by the Forge project and its contributors. Many ideas for smarter AI opponents by RageOfAbyss. Interface, icons and logo drawn for Proliferate. Fonts: Alegreya and Alegreya Sans (SIL Open Font License 1.1); Classic uses your system's own.</p>
+      <p class="dim"><b>Card databases.</b> Cards and their rules: the Forge project, whose repository also brings the new ones. Card names and texts in Spanish: Forge's Spanish translation and its translators; the official texts are © Wizards of the Coast. Card pictures in English and Spanish, card data and prices: Scryfall. Combos and bracket estimates: Commander Spellbook. None of them makes or endorses Proliferate.</p>
       <p class="dim">Every game and interface sound is made for Proliferate by the app's own scripts (tools/audio), built from public-domain (CC0) recordings by Kenney, Freesound contributors and VSCO 2 CE.</p>
       <div class="divider"></div>
       <h3>Legal</h3>

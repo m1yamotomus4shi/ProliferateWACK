@@ -589,6 +589,8 @@ final class SandboxSupport {
 
     private static List<String[]> index;   // {key, name}, sorted by key
 
+    static synchronized void forget() { index = null; }   // 0.7.5: CardsLive
+
     /** GET /api/practice/cards?q=sol%20r&limit=12 -> {"ok":true,"names":["Sol Ring",...]} (prefix first, then word, then anywhere). */
     static synchronized JsonObject names(String q, int limit) {
         JsonObject o = new JsonObject();

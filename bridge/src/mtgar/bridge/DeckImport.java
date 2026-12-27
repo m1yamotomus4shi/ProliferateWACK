@@ -896,11 +896,13 @@ public final class DeckImport {
     }
 
     // R14 shell: the editor re-checks the whole list as you type; each fuzzy lookup costs ~150 ms, so remember the
-    // last answers (a card update needs a restart anyway, so they cannot go stale while the app runs).
+    // last answers (0.7.5: until new cards come in, CardsLive).
     private static final java.util.Map<String, JsonObject> LOOKUPS = java.util.Collections.synchronizedMap(
             new java.util.LinkedHashMap<>(256, 0.75f, true) {
                 @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, JsonObject> e) { return size() > 2000; }
             });
+
+    static void forget() { LOOKUPS.clear(); }
 
     private static JsonObject lookup(String name) {
         JsonObject j = LOOKUPS.get(name);

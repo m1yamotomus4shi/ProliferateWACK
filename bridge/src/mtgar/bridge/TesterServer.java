@@ -166,6 +166,7 @@ public final class TesterServer {
     void enableApp(int wsPort) {
         app = new AppServer(myDecks, page.getAbsoluteFile().getParentFile().toPath(), wsPort);
         app.stopTests = this::stopTestForExit;   // 0.3.3: Restart now, Restart to update and Quit save a running test first
+        CardsLive.busy = () -> active(progress) || tournamentActive() || app.inUse();   // 0.7.5: new cards wait for these
     }
 
     void start(int port) throws IOException {

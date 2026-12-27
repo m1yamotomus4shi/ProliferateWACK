@@ -9,6 +9,7 @@
 // While an image loads (or if none exists) a styled text frame shows the card name.
 import { url as apiUrl } from './api.js';
 import { peekCard } from './cards.js';
+import { langPrint, picsLang } from './lang.js';   // fork
 
 const SS_KEY = 'stackwise.img.v2';
 const cache = new Map();          // key -> url | 'none'
@@ -162,6 +163,7 @@ async function resolve(c, version, t) {
 
 async function resolveExact(c, version, t) {
   if (c.scriptToken) return resolveToken(c, version, t);
+  if (version === 'normal' && !c.token && picsLang()) { const u = imageOf(await langPrint(c, scryJson, t), c.name, version); if (u) return u; }   // fork: printed in the player's language
   // 1. the local image cache (full card images only), one origin, one try
   if (version === 'normal' && c.set && (picDead < 6 || picOk)) {
     const u = apiUrl(`/pic?set=${encodeURIComponent(c.set)}&name=${encodeURIComponent(c.name)}&art=${c.art || ''}`);
@@ -196,7 +198,7 @@ export function imageUrl(card, version = 'normal') {
   if (!card || !card.name || /^\(hidden( card)?\)$/i.test(card.name)) return Promise.resolve(null);
   const c = printing(card);
   const key = c.scriptToken ? `${version}|tok2|${c.name}|${c.imageKey}|${c.tokenSet}|${c.tokenNumber}|${c.colors.join('')}|${c.tokenPT || ''}`
-    : `${version}|${c.name}|${c.set}|${c.collectorNumber}|${c.art}`;
+    : `${version === 'normal' && picsLang() ? picsLang() + '|' : ''}${version}|${c.name}|${c.set}|${c.collectorNumber}|${c.art}`;
   const known = cache.get(key);
   if (known) return Promise.resolve(known === 'none' ? null : known);
   if (waiting.has(key)) return waiting.get(key);

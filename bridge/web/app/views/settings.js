@@ -14,6 +14,7 @@ import { insightsOn, setInsights } from '../common/insights.js';   // R13 online
 import { reenable as reenableNudge } from '../common/supportnudge.js';   // R15 screens-settings
 import { beginnerTipsOn, setBeginnerTips } from '../table/tips.js';   // R15 newcomer
 
+import { lang, LANGS } from '../common/lang.js';   // fork
 import { autoShorten } from '../common/compact.js';   // fork
 import { openLooks } from '../common/looksui.js';
 import { PING_BUTTONS } from '../table/ping.js';
@@ -94,6 +95,8 @@ export function render(view, params = {}) {
 
         <section class="panel" data-m-fold id="s-display" aria-labelledby="h-display">
           <h2 id="h-display">Display</h2>
+          ${seg('lang', 'Language', 'Menus, the table and the cards. At a table with friends everyone has their own language.', LANGS.map(([v, l]) => [v, l]), app.lang || 'auto')}<!-- fork -->
+          ${lang === 'en' ? '' : sw('langPics', 'Card pictures in this language', 'Pictures of cards printed in your language, from Scryfall. Many are less sharp, and cards without one keep the English picture.', !!app.langPics)}
           ${seg('look', 'Look', "The Traveller's Study: wood, felt and parchment. Classic: the dark blue look from before. High contrast always uses Classic.", [['study', 'Study'], ['classic', 'Classic']], app.look || 'study')}
           ${seg('animSpeed', 'Animation speed', 'How fast cards move and panels slide.', [[0.5, '0.5×'], [1, '1×'], [2, '2×'], [0, 'Instant']], app.animSpeed)}
           ${seg('cmdEntrance', 'Commander entrance', "When anyone's commander is cast, its card is shown large for a moment, wrapped in a swirl of its colours.", [['full', 'Full'], ['short', 'Short'], ['off', 'Off']], app.cmdEntrance || 'full')}<!-- R19 commander -->
@@ -116,7 +119,7 @@ export function render(view, params = {}) {
 
         <section class="panel" data-m-fold id="s-cards" aria-labelledby="h-cards">
           <h2 id="h-cards">Card updates</h2>
-          ${sw('autoCards', 'Install new cards automatically', 'On: once a day, in the background. They go in by themselves when you take a break from Proliferate. Off: it asks first.', true)}
+          ${sw('autoCards', 'Install new cards automatically', 'On: every few hours, in the background, without a restart. During a game they wait until it is over. Off: it asks first.', true)}
           <!-- R17 finish: intro and the Install row said the same thing twice -->
           <p class="dim small">New cards are scripted by the Forge project, often weeks before a set releases. Only new or changed scripts are downloaded; each is checked against this version of the rules engine, and a backup lets you undo it.</p>
           <div class="set-row"><div class="lbl"><b>Your card scripts</b><span id="cuInstalled">Loading…</span></div>
@@ -204,12 +207,14 @@ export function render(view, params = {}) {
     const b = e.target.closest('button[data-v]');
     if (!b) return;
     const key = g.dataset.seg;
+    if (key === 'lang') { if (app.lang !== b.dataset.v) { app.lang = b.dataset.v; saveApp(); location.reload(); } return; }   // fork: the whole app is drawn anew
     app[key] = key === 'animSpeed' ? Number(b.dataset.v) : b.dataset.v;
     // 0.3.3 (formats audit #6): the table's cards move at the table's own speed ("play.speed"): Settings sets it too
     if (key === 'animSpeed') { try { localStorage.setItem('play.speed', String(app.animSpeed)); } catch { /* blocked */ } }
     g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     saveApp();
   }));
+  if ($('#langPics')) $('#langPics').onchange = e => { app.langPics = e.target.checked; saveApp(); location.reload(); };   // fork
   $('#palette').onchange = e => { app.palette = e.target.checked ? 'cb' : 'default'; saveApp(); };
   $('#highContrast').onchange = e => { app.highContrast = e.target.checked; saveApp(); };   // R10 value pack (common/a11y.css)
 
@@ -314,7 +319,7 @@ function cardUpdates(view) {
     if (n === cards.new + cards.changed) return '';
     const what = [a.newCards ? plural(a.newCards, 'new card') : '', a.changedCards ? `${a.changedCards} fix${a.changedCards === 1 ? '' : 'es'}` : ''].filter(Boolean).join(', ') || 'nothing';
     // R17 finish: shorter, same facts (which check, when, what it counts, what an install leaves out)
-    return `<div class="small dim" style="margin-top:4px">The reminder on other screens says ${esc(what)} (daily check${a.checkedAt ? `, ${esc(day(a.checkedAt))}` : ''}): it counts only the scripts this engine can use. The numbers above count every new or changed script; an install leaves out the ones that need a newer engine.</div>`;
+    return `<div class="small dim" style="margin-top:4px">The reminder on other screens says ${esc(what)} (automatic check${a.checkedAt ? `, ${esc(day(a.checkedAt))}` : ''}): it counts only the scripts this engine can use. The numbers above count every new or changed script; an install leaves out the ones that need a newer engine.</div>`;
   };
 
   const comes = l => [l.new ? plural(l.new, 'new card') : '', l.changed ? plural(l.changed, 'changed card') : ''].filter(Boolean).join(' and ');
@@ -363,7 +368,7 @@ function cardUpdates(view) {
     if (st.installedCommit) parts.push(`Updated to Forge ${esc(shortSha(st.installedCommit))} (${esc(day(st.installedCommitDate))}) on ${esc(day(st.installedAt))}.`);
     else if (!st.staged) parts.push(`The cards that came with this engine${st.enginePackedAt ? ` (packed ${esc(day(st.enginePackedAt))})` : ''}; no update installed yet.`);
     const lu = (st.staged && st.staged.lastUpdate) || st.lastUpdate;
-    if (st.staged) parts.push(`Update to Forge ${esc(shortSha(st.staged.upstreamCommit))} installed ${esc(day(st.staged.stagedAt))}${st.inUseAsLooseFiles ? ' (in use)' : ' (waiting for a restart)'}.`);
+    if (st.staged) parts.push(`Update to Forge ${esc(shortSha(st.staged.upstreamCommit))} installed ${esc(day(st.staged.stagedAt))}${st.inUseAsLooseFiles ? ' (in use)' : st.goesLive ? ' (goes in as soon as no game is on)' : ' (waiting for a restart)'}.`);
     if (lu && lu.installed) parts.push(`Last update: ${plural(lu.installed.cards, 'card')}${(lu.newCards || []).length ? ` (${lu.newCards.length} new: ${lu.newCards.slice(0, 6).map(esc).join(', ')}${lu.newCards.length > 6 ? (document.documentElement.classList.contains('phone') ? ` and ${lu.newCards.length - 6} more` : '…') : ''})` : ''}${(lu.failed || []).length ? `, ${lu.failed.length} left out` : ''}.`);
     // R15 final-shell: a fresh install has no check result yet (the package no longer ships the build PC's one)
     if (!st.lastCheck && !(st.job && st.job.running)) parts.push('Not checked for new cards yet.');
@@ -397,6 +402,7 @@ function cardUpdates(view) {
     let note = $('#cuRestartNote');
     const noteHtml = st.inUseAsLooseFiles
       ? `${icon('info')}<div><b>The new cards are in use.</b> <span class="dim">Another Forge window kept the packed card file open, so the update finishes by itself at a later start.</span></div>`
+      : st.goesLive ? `${icon('hourglass')}<div><b>Installed.</b> <span class="dim">The new cards go in by themselves as soon as no game is on.</span></div>`
       : `${icon('hourglass')}<div><b>Installed.</b> <span class="dim">The new cards go in by themselves when you don't use Proliferate for a few minutes, or at the next start.</span>
          <div style="margin-top:8px"><button class="btn primary" id="cuRestartNow">Put them in now</button></div></div>`;
     if (st.pendingRestart && !note) {
@@ -435,11 +441,11 @@ function cardUpdates(view) {
 
   $('#cuCheck').onclick = () => startJob('/api/cards/check', 'Checking Forge for new and changed cards…');
   $('#cuInstall').onclick = async () => {
-    if (!await confirmDialog('Install card updates?', 'This downloads the new and changed card scripts, checks them against this engine and installs the good ones. Your current card files are backed up first, and you can undo it here. A game in progress is not affected; restart the app afterwards to use the new cards.', 'Install updates')) return;
+    if (!await confirmDialog('Install card updates?', 'This downloads the new and changed card scripts, checks them against this engine and installs the good ones. Your current card files are backed up first, and you can undo it here. They go in without a restart, as soon as no game is on.', 'Install updates')) return;
     startJob('/api/cards/update', 'Installing card updates…');
   };
   $('#cuUndo').onclick = async () => {
-    if (!await confirmDialog('Undo the last card update?', 'The card files from before the last update come back (from its backup). Restart the app afterwards if asked.', 'Undo', 'danger')) return;
+    if (!await confirmDialog('Undo the last card update?', 'The card files from before the last update come back (from its backup).', 'Undo', 'danger')) return;
     try {
       const r = await post('/api/cards/rollback', {});
       if (r.ok === false) { toast(r.error, 'bad'); return; }

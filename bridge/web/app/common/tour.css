@@ -59,3 +59,4 @@ html.phone .tour-card h2 { font-size: 18px; }
 html.phone .tour-card p { font-size: 13.5px; }
 html.phone .tour-foot { margin-top: 12px; }
 html.phone.landscape .tour-card { width: min(560px, calc(100vw / var(--a11y-zoom-sm, 1) - 16px)); }
+.tour-ask .tour-lang { margin: 10px 0; }   /* fork */

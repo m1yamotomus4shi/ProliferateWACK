@@ -207,6 +207,9 @@ final class CardLookup {
         return colors;
     }
 
+    /** 0.7.5: new cards came in while the app runs (CardsLive). */
+    static void forget() { nameByKey = null; }
+
     private static void buildIndex() {
         Map<String, String> nameByKey = new HashMap<>();   // R14 final: published only when complete
         // Two passes: real card names and front faces first, back faces last, so a card that IS called "Lightning Bolt"

@@ -1,5 +1,6 @@
 // Proliferate: Play setup (lobby). Your deck, format, opponents, options; validate with /api/check; start a game.
 // Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
+import { nameHas } from '../common/lang.js';   // fork
 import { api, decks, get, post } from '../common/api.js';
 import { loadLobby, saveLobby, pushRecent, editedName, goOn, sameList, newLine, keepList, startsOver, rivalNames, renameRival } from '../common/store.js';
 import { EMBLEMS, rivalPic, setRivalPic, picHtml, shrink } from '../common/rivalpics.js';   // fb-0153
@@ -1153,7 +1154,7 @@ function makeDeckGrid(root, files, { selected, onPick }) {
   }
   function matches(f) {
     const m = deckMeta(f) || {};
-    if (q && !f.toLowerCase().includes(q) && ![m.commander, ...(m.commanders || [])].some(n => n && n.toLowerCase().includes(q))) return false;
+    if (q && !f.toLowerCase().includes(q) && ![m.commander, ...(m.commanders || [])].some(n => n && nameHas(n, q))) return false;
     if (kind === 'cmd' && !m.commander) return false;
     if (kind === 'other' && m.commander) return false;
     if (want.size && (m.colors == null || ![...want].every(c => m.colors.includes(c)))) return false;

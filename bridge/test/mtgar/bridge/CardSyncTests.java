@@ -59,10 +59,122 @@ final class CardSyncTests {
         m.put("cardOursRenamedNotCounted", CardSyncTests::oursRenamedNotCounted);
         m.put("cardFailedDownloadAgain", CardSyncTests::failedDownloadAgain);
         m.put("cardNewerEngineNotCounted", CardSyncTests::newerEngineNotCounted);
+        m.put("cardsLiveSameAsAtTheStart", CardSyncTests::liveSameAsAtTheStart);
+        m.put("cardsLiveUpdateAndUndo", CardSyncTests::liveUpdateAndUndo);
+        m.put("cardsLiveEngineRefuses", CardSyncTests::liveEngineRefuses);
         return m;
     }
 
     static void check(boolean ok, String what) { LiveTests.check(ok, what); }
+
+    // ------------------------------------------------------------------ 0.7.5: new cards while the app runs (CardsLive)
+
+    private static forge.StaticData db() throws Exception {
+        LiveGame.initForge();
+        return forge.model.FModel.getMagicDb();
+    }
+
+    private static List<String> everything(forge.StaticData db) {
+        List<String> l = new ArrayList<>();
+        for (forge.card.CardDb d : List.of(db.getCommonCards(), db.getVariantCards())) {
+            for (forge.item.PaperCard c : d.getAllCards()) l.add(print(c));
+            for (forge.item.PaperCard c : d.getUniqueCards()) l.add("best " + print(c));
+        }
+        java.util.Collections.sort(l);
+        return l;
+    }
+    private static String print(forge.item.PaperCard c) {
+        return c.getName() + "|" + c.getEdition() + "|" + c.getArtIndex() + "|" + c.getCollectorNumber() + "|" + c.getRarity() + "|" + c.getFunctionalVariant() + "|" + c.getRules().getOracleText();
+    }
+
+    private static void liveClean(forge.StaticData db, List<String> cards, List<String> tokens) throws Exception {
+        try (CardsLive.Scripts all = new CardsLive.Scripts(Path.of(forge.localinstance.properties.ForgeConstants.CARD_DATA_DIR, "cardsfolder.zip"))) {
+            db.putCards(List.of(), cards, List.of(), tokens, true, all);
+        }
+    }
+
+    /** A database made anew beside the old one holds exactly what a start makes. */
+    static void liveSameAsAtTheStart() throws Exception {
+        forge.StaticData db = db();
+        List<String> before = everything(db);
+        forge.card.CardDb was = db.getCommonCards();
+        int sets = db.getSortedEditions().size();
+        liveClean(db, List.of(), List.of());
+        List<String> after = everything(db);
+        check(was != db.getCommonCards(), "the database was swapped");
+        check(before.size() > 90_000 && before.size() == after.size(), "prints: " + before.size() + " at the start, " + after.size() + " now");
+        for (int i = 0; i < before.size(); i++) check(before.get(i).equals(after.get(i)), "differs: " + before.get(i) + " / " + after.get(i));
+        liveClean(db, List.of(), List.of());   // and once more
+        after = everything(db);
+        check(before.equals(after), "the second time it differs");
+        check(db.getSortedEditions().size() == sets, "sets: " + sets + " / " + db.getSortedEditions().size());
+        check(db.getAllTokens().getToken("c_a_treasure_sac") != null, "tokens are still there");
+    }
+
+    private static void forgetWhatWasRead() throws Exception {   // as in a new process
+        CardsLive.engineCards = Path.of(forge.localinstance.properties.ForgeConstants.CARD_DATA_DIR, "cardsfolder.zip");
+        for (String f : List.of("cards", "tokens", "last", "restart")) {
+            var x = CardsLive.class.getDeclaredField(f);
+            x.setAccessible(true);
+            x.set(null, null);
+        }
+    }
+
+    private static String pt(forge.StaticData db, String card) {
+        forge.card.CardRules r = db.getCommonCards().getRules(card, true);
+        return r == null ? null : r.getPower() + "/" + r.getToughness();
+    }
+
+    static void liveUpdateAndUndo() throws Exception {
+        forge.StaticData db = db();
+        int before = everything(db).size();
+        forgetWhatWasRead();
+        try (World w = new World()) {
+            likeTheRealPackage(w);
+            check(pt(db, "Zz New Card") == null && !db.getAllTokens().containsRule("zz_new_token"), "not there before");
+            check(!CardLookup.lookup("Zz New Card").get("found").getAsBoolean(), "nor found");
+            w.sync().update(new CardSync.Progress());
+            check(CardsLive.put(w.sync()), "in: " + w.log);
+            check("3/3".equals(pt(db, "Zz New Card")) && "2/2".equals(pt(db, "Zz Old Card")), "the running engine has them: " + pt(db, "Zz New Card") + ", " + pt(db, "Zz Old Card"));
+            check(db.getAllTokens().containsRule("zz_new_token"), "and the token");
+            check(CardsLive.last() != null && CardsLive.last().get("newCards").getAsInt() == 1 && CardsLive.restart() == null, "said: " + CardsLive.last());
+            check(!w.sync().status().get("pendingRestart").getAsBoolean() && w.forge.get(NEW).equals(w.text(NEW)), "the files are in place, nothing waits");
+            // a second update in the same run
+            w.forge.put(NEW, card("Zz New Card", "5/5"));
+            w.forge.put(HAND, card("Zz Later Card", "4/4"));
+            w.sync().update(new CardSync.Progress());
+            check(CardsLive.put(w.sync()) && "5/5".equals(pt(db, "Zz New Card")) && "4/4".equals(pt(db, "Zz Later Card")), "a second one: " + pt(db, "Zz New Card") + ", " + pt(db, "Zz Later Card"));
+            // Undo
+            JsonObject r = w.sync().rollback();
+            check(r.get("ok").getAsBoolean() && CardsLive.put(w.sync()), "undone: " + r);
+            check("3/3".equals(pt(db, "Zz New Card")) && pt(db, "Zz Later Card") == null, "the ones from before are back: " + pt(db, "Zz New Card") + ", " + pt(db, "Zz Later Card"));
+        } finally {
+            liveClean(db, List.of("z/zz_new_card.txt", "z/zz_old_card.txt", "z/zz_hand_card.txt"), List.of("zz_new_token", "zz_ours_token"));
+            forgetWhatWasRead();
+        }
+        check(everything(db).size() == before, "everything as before: " + before + " / " + everything(db).size());
+    }
+
+    /** The engine can't take an update: it keeps every card, the app says so, and the next update brings both. */
+    static void liveEngineRefuses() throws Exception {
+        forge.StaticData db = db();
+        forge.card.CardDb was = db.getCommonCards();
+        forgetWhatWasRead();
+        try (World w = new World()) {
+            likeTheRealPackage(w);
+            w.forge.put(HAND, "CopyFaceFrom:Zz Nobody Knows\nAlternateMode:Split\n\nALTERNATE\n\nCopyFaceFrom:Zz Nobody Else\n");
+            w.sync().update(new CardSync.Progress());
+            check(CardsLive.put(w.sync()), "the files are in place");
+            check(CardsLive.restart() != null && db.getCommonCards() == was, "refused, nothing changed: " + CardsLive.restart());
+            check(w.sync().status().get("pendingRestart").getAsBoolean() && !w.sync().status().get("goesLive").getAsBoolean(), "the app says so: " + w.sync().status());
+            w.forge.put(HAND, card("Zz Later Card", "4/4"));
+            w.sync().update(new CardSync.Progress());
+            check(CardsLive.put(w.sync()) && CardsLive.restart() == null && "4/4".equals(pt(db, "Zz Later Card")) && "3/3".equals(pt(db, "Zz New Card")), "the next one brings both: " + CardsLive.restart());
+        } finally {
+            liveClean(db, List.of("z/zz_new_card.txt", "z/zz_old_card.txt", "z/zz_hand_card.txt"), List.of("zz_new_token", "zz_ours_token"));
+            forgetWhatWasRead();
+        }
+    }
 
     // ------------------------------------------------------------------ the small world
 

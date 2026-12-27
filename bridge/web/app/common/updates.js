@@ -5,7 +5,7 @@ import { esc, icon, toast, dialog, confirmDialog, announce } from './ui.js';
 import { gameMounted } from './game.js';
 import { androidApp } from './platform.js';
 import { allowLeave } from './leaveguard.js';
-import { cardsIn, cardsCameIn, sayCardsIn, watchUse } from './cardsin.js';
+import { cardsIn, cardsCameIn, sayCardsIn, sayLive as liveNews, watchUse } from './cardsin.js';
 import { sessionCount, YOUTUBE_CHANNEL_URL } from './store.js';   // 2026-12-20: + the channel (What's new)   // R15 shell-polish: no card reminder in a stranger's first minutes
 
 const SEEN_KEY = 'updates.dismissed';   // notice keys the player closed ("Later"): shown again only for something newer
@@ -382,7 +382,7 @@ function render(st) {
     const job = cards.job || {};
     items.push({ key: 'cards-job', line: `Installing card updates…${job.total ? ` ${job.done}/${job.total}` : ''}`, tip: `Installing card updates: ${job.phase || ''}`,
       pct: job.total ? Math.round(100 * job.done / job.total) : null });
-  } else if (cards.pendingRestart && cards.pendingCommit) {
+  } else if (cards.pendingRestart && cards.pendingCommit && !cards.goesLive) {   // 0.7.5: goesLive = in by themselves as soon as no game is on: nothing to press, so nothing to say
     const k = 'cards-restart:' + cards.pendingCommit;
     const n = cards.pendingNewCards || cards.pendingCards || 0;
     if (!done.includes(k)) items.push({ key: k, kind: 'good', line: cards.autoInstall && !cards.inUseAsLooseFiles ? 'New cards are ready' : 'New cards ready at the next start', tip: `Installed ${plural(n, cards.pendingNewCards ? 'new card' : 'card')}. ${cards.autoInstall ? 'They go in by themselves when you take a break, or at the next start.' : 'Restart Proliferate to use them; the cards go in as it starts.'}`, actions: [{ label: 'Restart now', run: restartApp }, ok(k)] });
@@ -401,7 +401,7 @@ function render(st) {
       if (cards.changedCards) parts.push(`${cards.changedCards} fix${cards.changedCards === 1 ? '' : 'es'}`);
       const sample = (cards.sampleNew || []).slice(0, 4);
       items.push({ key: k, line: `Card updates: ${parts.join(', ')}`,
-        tip: `New and corrected cards from the Forge rules project. Installing takes a minute; restart Proliferate afterwards.${sample.length ? ' New: ' + sample.join(', ') + (cards.newCards > sample.length ? '…' : '') : ''}`,
+        tip: `New and corrected cards from the Forge rules project. Installing takes a minute.${sample.length ? ' New: ' + sample.join(', ') + (cards.newCards > sample.length ? '…' : '') : ''}`,
         actions: [{ label: 'Install', run: async el => { if (await installCards()) el.remove(); } }, later(k)] });
     }
   }
@@ -437,6 +437,7 @@ function firstRunQuiet() {
   else if (sawGame) playedOnce = true;   // back from a game of this session
   return !playedOnce;
 }
+const sayLive = cards => { if (!gameMounted()) liveNews(cards, toast); };
 async function noteRecords() {   // a game finished in an earlier session (records kept by the server)
   if (playedOnce || sessionCount() >= 2) return;
   try { const r = await get('/api/records?limit=1'); if (r && r.total > 0) playedOnce = true; } catch { /* no records route */ }
@@ -448,7 +449,7 @@ async function poll() {
   let st = null;
   await noteRecords();
   try { st = await getUpdateStatus(); } catch { /* server offline or older: no notices */ }
-  if (st && st.ok !== false) { missed = 0; takeNotices(st); render(st); if (await cardsIn(st.cards, restartQuietly).catch(() => false)) return; } else missed++;
+  if (st && st.ok !== false) { missed = 0; takeNotices(st); render(st); sayLive(st.cards); if (await cardsIn(st.cards, restartQuietly).catch(() => false)) return; } else missed++;
   clearTimeout(timer);   // 0.3.3: a screen change can start a second look while this one waits: never two loops
   timer = setTimeout(poll, !busyKey ? 60000 : missed ? askAgainIn(missed - 1) : 2000);
 }
@@ -528,7 +529,7 @@ export async function mountAutoCards(input) {
     try {
       const r = await post('/api/update/settings', { autoInstallCards: input.checked });
       if (r.ok === false) throw new Error(r.error);
-      toast(input.checked ? 'New cards install by themselves. They are ready the next time you open Proliferate.' : 'You will be asked before new cards install.', 'good');
+      toast(input.checked ? 'New cards install by themselves, also while Proliferate is open.' : 'You will be asked before new cards install.', 'good');
     } catch (e) { toast(e.message, 'bad'); input.checked = !input.checked; }
   };
 }

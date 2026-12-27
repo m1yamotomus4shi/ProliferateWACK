@@ -119,7 +119,7 @@ export function deckTile(input, opts = {}) {
           ${!noCmd && pic.kind === 'top' ? (document.documentElement.classList.contains('phone') ? '<span class="dtile-chip" title="The card this deck has the most copies of">Most copies</span>' : '<span class="dtile-chip" title="The card this deck plays most">Most played</span>') : ''}<!-- R31 screens: on a phone it says what it is (no games are counted) -->
           <span class="dtile-badges" data-badges></span>
         </span>
-        <span class="dtile-name">${esc(name)}</span>
+        <span class="dtile-name" translate="no">${esc(name)}</span>
         <span class="dtile-sub">${d.colors != null ? pips(d.colors) : ''}<span class="t"${pic.kind === 'commander' ? ' data-cmd' : ''}>${esc(sub)}</span></span>
       </button>
       ${manage ? `<div class="dtile-acts">

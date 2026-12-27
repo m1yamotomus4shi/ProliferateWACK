@@ -492,6 +492,8 @@ final class LogWords {
 
     private static final Map<String, String> ORACLE = new ConcurrentHashMap<>();
 
+    static void forget() { ORACLE.clear(); PLACES.clear(); }   // 0.7.5: CardsLive
+
     /** The card's rules text (every face), "" when the name isn't a card. */
     private static String oracle(String cardName) {
         return ORACLE.computeIfAbsent(cardName, n -> {

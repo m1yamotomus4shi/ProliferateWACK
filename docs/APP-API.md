@@ -485,7 +485,8 @@ How it works:
          "seconds": 11.5, "result": {...}}}
 ```
 - `installed*` come from the manifest that is live; before the first update they are absent (the engine's own cards).
-- `pendingRestart`: an update (or undo) is staged and goes live at the next start; `staged` describes it.
+- `pendingRestart`: an update (or undo) is staged; `staged` describes it. With `goesLive` (0.7.5, `CardsLive.java`) it goes in while the app
+  runs, as soon as no game, test, tournament or room is on; without it, at the next start.
   `inUseAsLooseFiles`: it is already in use through `res/cardsfolder/_cardsync/` (see above).
 - `job`: the running or last check/update of this server process. While `running`, poll about every 0.7 s;
   `phase` is one of "Asking GitHub for the latest card list", "Reading the installed cards", "Checking cards you

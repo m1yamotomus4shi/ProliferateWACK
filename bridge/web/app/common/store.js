@@ -65,6 +65,8 @@ export const APP_DEFAULTS = {
   reducedMotion: 'system',           // 'system' | 'on' | 'off'
   cardSize: 'md',                    // 'sm' | 'md' | 'lg'
   palette: 'default',                // 'default' | 'cb'
+  lang: 'auto',                      // fork 0.7.5: 'auto' (what the device speaks) | 'en' | 'es' (common/lang.js)
+  langPics: false,                   // fork 0.7.5: pictures of cards printed in that language, when there are some
   look: 'study',                     // fork 0.7.1: 'study' (the Traveller's Study, common/look.css) | 'classic' (the look until 0.7.0)
   textSize: '100',                   // R10: '100' | '115' | '130' (common/a11y.css, <html data-text-size>)
   highContrast: false,               // R10: <html class="high-contrast"> (common/a11y.css)

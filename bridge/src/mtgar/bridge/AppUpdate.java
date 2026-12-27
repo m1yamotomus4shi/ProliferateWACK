@@ -35,7 +35,7 @@ import com.google.gson.JsonParser;
  *          background (2 GitHub API calls). New/changed card scripts (minus the ones the last update left out because
  *          they need a newer engine) are offered by the shell ("42 new cards available (from Forge) - Install / Later").
  *          With "Install new cards automatically" on (update-settings.json, default off) CardSync's update job starts
- *          by itself and the shell then says "Installed 42 new cards; restart to use them".
+ *          by itself; they go in while the app runs, once no game is on (0.7.5: CardsLive).
  *   app    At most once per 24 h (and on "Check now"), latest.json is fetched from the GitHub release location in
  *          release.properties (Release.config): https://github.com/<repo>/releases/latest/download/latest.json, else the
  *          GitHub API's latest release and its latest.json asset. Not set up / private repo / no release yet / offline
@@ -992,12 +992,14 @@ final class AppUpdate {
         return out;
     }
 
-    /** Runs CardSync's check (force = ignore the 24 h limit); saves what is worth offering in cardsync-auto.json. */
+    private static final long CARDS_MS = 3 * 3600_000L, LOOK_MS = 3600_000L, OFFLINE_MS = 15 * 60_000L;   // 0.7.5: was once a day
+
+    /** Runs CardSync's check (force = ignore the 3 h limit); saves what is worth offering in cardsync-auto.json. */
     static void checkCards(boolean force) {
         CardSync cs = CardSync.shared();
         JsonObject auto = readJson(cardAutoFile());
         Long at = auto.has("checkedAtMs") ? auto.get("checkedAtMs").getAsLong() : null;
-        if (!force && at != null && System.currentTimeMillis() - at < DAY_MS) {
+        if (!force && at != null && System.currentTimeMillis() - at < CARDS_MS) {
             maybeAutoInstall();
             return;
         }
@@ -1063,7 +1065,7 @@ final class AppUpdate {
         o.addProperty("newCards", fresh);
         o.addProperty("changedCards", changed);
         o.add("sampleNew", auto.has("sampleNew") ? auto.get("sampleNew") : new JsonArray());
-        boolean pending = st.get("pendingRestart").getAsBoolean();
+        boolean pending = st.get("pendingRestart").getAsBoolean(), goesLive = st.get("goesLive").getAsBoolean();
         JsonObject staged = st.has("staged") ? st.getAsJsonObject("staged") : null;
         String stagedCommit = staged == null ? null : str(staged, "upstreamCommit");
         String installedCommit = str(st, "installedCommit");
@@ -1081,12 +1083,20 @@ final class AppUpdate {
         o.addProperty("state", cardsState);
         o.addProperty("available", commit != null && fresh + changed > 0 && !installed && !pending && !jobRunning);
         o.addProperty("pendingRestart", pending);
+        o.addProperty("goesLive", goesLive);
+        if (CardsLive.last() != null) o.add("live", CardsLive.last());   // 0.7.5: what went in while the app runs
         o.addProperty("inUseAsLooseFiles", st.get("inUseAsLooseFiles").getAsBoolean());   // fork: nothing to start again for (common/cardsin.js)
         if (pending && staged != null && staged.has("lastUpdate")) {
             JsonObject lu = staged.getAsJsonObject("lastUpdate");
             o.addProperty("pendingCommit", stagedCommit);
             o.addProperty("pendingCards", lu.has("installed") ? lu.getAsJsonObject("installed").get("cards").getAsInt() : 0);
             o.addProperty("pendingNewCards", lu.has("newCards") ? lu.getAsJsonArray("newCards").size() : 0);
+        }
+        else if (CardsLive.restart() != null) {   // in place, but this engine only reads them at its next start
+            JsonObject r = CardsLive.restart();
+            o.add("pendingCommit", r.get("commit"));
+            o.add("pendingCards", r.get("cards"));
+            o.add("pendingNewCards", r.get("newCards"));
         }
         if (cardsError != null) o.addProperty("lastError", cardsError);
         return o;
@@ -1120,6 +1130,7 @@ final class AppUpdate {
         tidy.setDaemon(true);
         tidy.setPriority(Thread.MIN_PRIORITY);
         tidy.start();
+        if (!phone()) CardsLive.start(CardSync.shared());
         if (System.getenv("PROLIFERATE_NO_AUTO_UPDATE") != null) return;
         long delay = 45;
         try {
@@ -1130,7 +1141,7 @@ final class AppUpdate {
         long wait = delay;
         Thread t = new Thread(() -> {
             try {
-                for (long pause = wait * 1000; ; pause = 6 * 3600_000L) {   // fork: an app left open for days keeps looking (once a day each)
+                for (long pause = wait * 1000; ; pause = "offline".equals(cardsState) ? OFFLINE_MS : LOOK_MS) {   // fork: an app left open for days keeps looking (new cards every 3 hours, Proliferate itself once a day)
                     Thread.sleep(pause);
                     if (!phone() && !CardSync.shared().status().get("pendingRestart").getAsBoolean()) checkCards(false);   // cards that wait for the next start: nothing new on top
                     if (Release.config().configured() && dueForCheck() && !Release.storeBuild()) check(true);

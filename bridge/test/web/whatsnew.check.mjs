@@ -28,7 +28,7 @@ export default async ({ eq, page, root }) => {
     eq('Deck Lab: Watch a game is off while it starts', [/bindWatchButton\(\$\('#watchGame'\)/.test(src('views/labtest.js')), /btn\.disabled = true;/.test(src('views/labwatch.js'))], [true, true]);
     eq('this start is counted before the panel looks', shell.indexOf('\ncountSession();') > 0 && shell.indexOf('\ncountSession();') < shell.indexOf('initWhatsNew()'), true);
     // the notes themselves
-    const notes = fs.readFileSync(path.join(root, 'docs/release-notes/0.3.3.md'), 'utf8'), points = inShort(notes).split('\n').filter(Boolean);
+    const notes = fs.readFileSync(path.join(root, 'bridge/test/web/fixtures/notes-0.3.3.md'), 'utf8'), points = inShort(notes).split('\n').filter(Boolean);
     eq('0.3.3: 6 to 8 points', [points.length >= 6 && points.length <= 8, points.every(p => p.startsWith('- '))], [true, true]);
     eq('0.3.3: short points', points.filter(p => p.length > 190), []);
     eq('0.3.3: saved decks for AI rivals is there', /AI rivals your own saved decks/.test(points.join()), true);

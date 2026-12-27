@@ -7,6 +7,10 @@
 > the "(or: ...)" text to the question again (test `huntIfYouDo`). `BridgeController.confirmAction` drops Forge's new "affected cards",
 > which showed the ability's own card instead of the one the question is about (tests `mayCast...`).
 
+> **0.7.5:** `forge-core/.../StaticData.java` has `putCards`: new and changed cards, tokens and sets while the app runs. It builds a new
+> card database beside the one in use, from the same steps as at the start, and swaps it in at the end (`CardsLive.java`; tests
+> `cardsLive...`, one of them compares every printing with a fresh start). Everything else in the file is Forge's.
+
 Copied over a fresh Forge checkout (the commit in `engine/FORGE_COMMIT`) before it is built. The release workflow does this, and so does `java bridge/Launcher.java setup` (R15 release: it copies every file that differs, then rebuilds Forge and re-packs the cards if anything changed). By hand: copy `engine/patches/*` (not this README) over `engine/forge/`, then rebuild.
 
 - `forge-ai/.../DrawAi.java`, `TapAi.java`, `TapOrUntapAi.java`, `PlayerControllerAi.java`: AI fixes, made 2026-12-09, so the AI chains untap effects with Princess Irulan Corrino activations. Originals are in `backups/2026-12-09_ai-fixes/`.

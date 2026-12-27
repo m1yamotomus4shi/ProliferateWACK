@@ -31,6 +31,7 @@ import { rowHtml, sumHtml } from './logdraw.js';
 import { storyOf, poisonRows } from './logstory.js';   // fork: the log in short
 import { createShowCard, SHOWS } from './showcard.js';   // fork: what the card somebody plays does
 import { createHurt, HURT, hurtPower } from './hurt.js';   // fork: the whole table feels a hit on you
+import { tr, people } from '../common/lang.js';   // fork: the player's language
 import { createChat } from './chat.js';   // fork: chat during a match
 import { placeWindows, resetWindows, homeRect } from '../common/windows.js';   // fork: windows you can move
 import { createTableLooks } from './tablelooks.js';   // fork: sleeves, playmats, foils
@@ -949,9 +950,9 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   const watchdog = setInterval(() => {
     // R19 pause: a paused game is quiet on purpose: no resend, no "Still waiting", no reconnect counts that time
     if (ctx.paused) lastMsgAt = Date.now();
-    if (!ctx.state && !gameOver && !ended && !replaced && !ctx.paused && $('.tw-turn-who').textContent !== 'Could not join') {
+    if (!ctx.state && !gameOver && !ended && !replaced && !ctx.paused && $('.tw-turn-who').textContent !== tr('Could not join')) {
       const t = longWait({ ms: Date.now() - pageAt, seated: !!ctx.me, open: sock?.readyState === 1 && Date.now() - openAt > 10000, mayRejoin: mayRejoin() });
-      if (t && $('.tw-prompt').textContent !== t) $('.tw-prompt').innerHTML = `<span class="tw-ptext tw-longwait">${esc(t)}</span>`;   // (the first board or question draws over it)
+      if (t && $('.tw-prompt').textContent !== tr(t)) $('.tw-prompt').innerHTML = `<span class="tw-ptext tw-longwait">${esc(t)}</span>`;   // (the first board or question draws over it)
     }
     // 0.3.3 (J-38): seated, and no first board: a big game may take its time to start, so ask first (a server that is there
     // answers), and take the seat again (with its token) only when nothing at all came for 45 s
@@ -1259,7 +1260,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     if (!s) return;
     if (gameOver && update?.event !== 'GameOutcome' && update?.event !== 'PlayerEliminated') { /* keep the final board */ }
     dropResolved(s);   // R19 finish (#3)
-    ctx.prevState = ctx.state; ctx.state = s; ctx.me = s.you || ctx.me; veil(veiled, s);
+    ctx.prevState = ctx.state; ctx.state = s; if (!ctx.prevState) people((s.players || []).map(p => p.name)); ctx.me = s.you || ctx.me; veil(veiled, s);
     if (ctx.prevState && (ctx.prevState.subgame || 0) !== (s.subgame || 0)) {
       inAgain();   // 0.3.3 (SG-1): also when "subgameOver" was missed, the connection was down
       awayBase = null; ctx.prevState = null;   // another game's board: nothing on it is lost or gained against the one before ("You lost 3 permanents")
@@ -3117,7 +3118,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
         if (ce.parentNode !== w) w.prepend(ce);
         const tag = pzTag(o.playFrom);
         const t = w.querySelector('.tw-pz-tag');
-        if (t.textContent !== tag) { t.textContent = tag; t.title = tag; }
+        if (t.textContent !== tr(tag)) { t.textContent = tag; t.title = tag; }
         const why = pzWhy(o, d);   // R15 final-table
         w.classList.toggle('tw-pz-dim', !!why);
         if ((w.dataset.why || '') !== why) { if (why) w.dataset.why = why; else delete w.dataset.why; }
@@ -4525,7 +4526,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     for (const q of ['.tw-pace', '[data-key="autoEndTurn"]', '.tw-paymode', '[data-key="explain"]', '.tw-oppview', '.tw-instant']) { const l = body.querySelector(q)?.closest('label'); if (l) most.append(l); }
     for (const head of [...body.querySelectorAll(':scope > h4')]) {
       const box = document.createElement('details'), line = document.createElement('summary'), name = head.textContent.trim();
-      box.className = 'tw-setgroup'; box.open = openGroups.has(name);
+      box.className = 'tw-setgroup'; box.dataset.name = name; box.open = openGroups.has(name);
       head.before(box); line.append(head); box.append(line);
       while (box.nextSibling && !(box.nextSibling.matches && box.nextSibling.matches('h4'))) box.append(box.nextSibling);
       box.ontoggle = () => { if (find) return; box.open ? openGroups.add(name) : openGroups.delete(name); };
@@ -4546,7 +4547,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
         let hit = all;
         for (const e of items) { const ok = all || has(e); e.classList.toggle('tw-nofind', !ok); hit ||= ok; }
         box.classList.toggle('tw-nofind', !hit); any ||= hit;
-        box.open = words.length ? hit : openGroups.has(box.querySelector('summary').textContent.trim());
+        box.open = words.length ? hit : openGroups.has(box.dataset.name);
       }
       none.hidden = any;
     };

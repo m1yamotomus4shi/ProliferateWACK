@@ -3,6 +3,7 @@
 // builds any of this. Every tool is a {"type":"sandbox","op":...} message, applied by the server on Forge's game thread
 // while you have priority (docs/PROTOCOL.md "Practice (goldfish) and sandbox tools"); the server logs it as "[Sandbox] ...".
 
+import { mixNames, englishName, tr } from '../common/lang.js';   // fork
 import { el, esc, reasonText, appDialogOpen } from './util.js';
 
 const SVG = p => `<svg class="tw-ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -183,7 +184,7 @@ export function createSandbox(ctx, { signal, recap } = {}) {
     ctx.send({ type: 'sandbox', op, ...args });
   }
   function addCard() {
-    const name = drawer.querySelector('[data-name]').value.trim();
+    const typed = drawer.querySelector('[data-name]').value.trim(), name = englishName(typed) || typed;
     if (!name) { drawer.querySelector('[data-name]').focus(); ctx.toast('Type a card name first'); return; }
     act('addCard', { name, zone: drawer.querySelector('[data-zone]').value, player: drawer.querySelector('[data-cardwho]').value, count: num('[data-count]', 1) });
   }
@@ -193,7 +194,7 @@ export function createSandbox(ctx, { signal, recap } = {}) {
     const input = drawer.querySelector('[data-name]'), list = drawer.querySelector('.tw-sbx-list');
     let seq = 0, t = 0, items = [], active = -1;
     const close = () => { list.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); };
-    const pick = n => { input.value = n; close(); input.focus(); };
+    const pick = n => { input.value = tr(n); close(); input.focus(); };
     const draw = () => {
       list.innerHTML = items.map((n, i) => `<li role="option" data-i="${i}" aria-selected="${i === active}" class="${i === active ? 'tw-sbx-on' : ''}">${esc(n)}</li>`).join('');
       list.hidden = !items.length;
@@ -208,7 +209,7 @@ export function createSandbox(ctx, { signal, recap } = {}) {
         try {
           const r = await fetch(`/api/practice/cards?q=${encodeURIComponent(q)}&limit=10`, { cache: 'no-store' }).then(x => x.json());
           if (my !== seq || !input.isConnected) return;
-          items = (r && r.ok && r.names) || []; active = items.length ? 0 : -1; draw();
+          items = mixNames(q, (r && r.ok && r.names) || [], 10); active = items.length ? 0 : -1; draw();
         } catch { /* no server list: the server still finds close names when you press Add */ }
       }, 120);
     });

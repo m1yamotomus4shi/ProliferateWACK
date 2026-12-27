@@ -4,6 +4,8 @@
 
 import { lobbyLook, leaveLobby, takeLook } from './looks.js';   // fork: sleeves, playmats, foils
 
+/** A chat message as HTML: what somebody typed stays as it is; the ready-made ones are in each player's language. */
+export const said = t => { const s = String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); return QUICK_CHAT.includes(String(t)) ? s : `<span translate="no">${s}</span>`; };
 export const QUICK_CHAT = ['Good game', 'One sec', 'Your turn', 'Good luck, have fun', 'Nice play!', 'Be right back'];
 export const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 export const DEFAULT_PORT = 7780;

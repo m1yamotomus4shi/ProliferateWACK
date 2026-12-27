@@ -2,6 +2,7 @@
 // One consistent frame: title, prompt, cards or options, a footer with the buttons. Ordering works by
 // click-sequence and by dragging. Cards inside dialogs can be hovered and right-clicked like table cards.
 
+import { nameHas, englishName } from '../common/lang.js';   // fork
 import { el, esc, icon, shortLabel, isLand, cleanForge, saveOrder, offerVerb, manaPips, richText, promptKey, appDialogOpen, questionHasTab, aboutCards } from './util.js';
 import { goalOf, okWaits, costWords, assistOf, cantPay, autoCosts, handPay } from './casting.js';
 import { capFirst, noRemember, rememberKey, unlessSkippable } from './decide.js';   // R15 table-prompts2: noRemember; R15 table-polish: unlessSkippable
@@ -1105,13 +1106,13 @@ export function createDialogs(ctx) {
       box.placeholder = (ctx.touchText || String)(d.nameACard ? `Type any card name (${Number(d.searchable) > 0 ? Number(d.searchable).toLocaleString('en-US') + ' names' : 'any card'}), then Enter` : isCards ? 'Filter by card name…' : 'Type to filter…');   // R31 (m10)
       box.setAttribute('aria-label', 'Filter the choices');
       box.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0 0 8px;padding:6px 10px;border-radius:6px;border:1px solid rgba(226,195,138,.35);background:rgba(0,0,0,.25);color:inherit;font:inherit';
-      box.oninput = () => { const q = box.value.trim().toLowerCase(); for (const u of units) u.el.style.display = q && !String(nameOf(u.rep)).toLowerCase().includes(q) ? 'none' : ''; };
+      box.oninput = () => { const q = box.value.trim().toLowerCase(); for (const u of units) u.el.style.display = q && !nameHas(nameOf(u.rep), q) ? 'none' : ''; };
       box.onkeydown = ev => { if (ev.key !== 'Enter') return; const vis = units.filter(u => u.el.style.display !== 'none'); if (vis.length === 1) { ev.preventDefault(); if (vis[0].el.classList.contains('tw-picked') && !ok.disabled) ok.click(); else vis[0].el.click(); } else if (d.nameACard && total() > 0 && !ok.disabled) { ev.preventDefault(); ok.click(); } else if (d.nameACard && box.value.trim()) { ev.preventDefault(); ctx.reply({ text: box.value.trim() }); } };   // R15 table-prompts2: a suggestion already clicked is what Enter sends (not the typed text again)
       list.before(box);
       // R15 table-prompts2: "Name it" sends what is typed (as Enter does); a near-miss answer comes back as this question again
       // with the server's closest names and its lastError, the typed text kept in the box
       if (d.nameACard) {
-        const send = () => { const v = box.value.trim(); if (!v) { ctx.toast('Type a card name first'); box.focus(); return; } lastNamed = v; ctx.reply({ text: v }); };
+        const send = () => { const v = box.value.trim(); if (!v) { ctx.toast('Type a card name first'); box.focus(); return; } lastNamed = v; ctx.reply({ text: englishName(v) || v }); };
         const nb = button(`${icon('check')} Name it`, '', send);
         nb.title = 'Name exactly the card typed in the box (any card, not only those shown)';
         f.left.append(nb);

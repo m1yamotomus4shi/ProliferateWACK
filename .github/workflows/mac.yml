@@ -16,7 +16,7 @@
 # Website (2026-12-22): where = site only opens the public website and its download links from outside and says what it sees; where =
 #   site-download, after a release, also downloads both files once and compares them with latest.json. Nothing else runs then.
 # Publishes nothing: the .dmg is only an artifact of the run. Signing: off unless the MAC_* secrets below exist
-# (docs/MAC.md "Signing later"); without them the app is ad-hoc signed and macOS asks once to allow it.
+#; without them the app is ad-hoc signed and macOS asks once to allow it.
 name: Mac app
 
 on:

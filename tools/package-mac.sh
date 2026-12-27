@@ -17,7 +17,7 @@
 # JAVA_HOME (this Mac's JDK) builds; each JDK_<arch> gives that runtime's jmods (jlink links for another CPU from its
 # jmods). Leave one out for a single-CPU app. Same build flavour as the public Windows zip (online=off, store=off).
 #
-# Signing (off by default: the app is then ad-hoc signed, and macOS asks once to allow it, see docs/MAC.md):
+# Signing (off by default: the app is then ad-hoc signed, and macOS asks once to allow it):
 #   MAC_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)"   sign with a Developer ID (hardened runtime)
 #   MAC_NOTARY_PROFILE=<notarytool keychain profile>, or MAC_NOTARY_APPLE_ID + MAC_NOTARY_PASSWORD + MAC_NOTARY_TEAM_ID:
 #                                                                 also notarize and staple the .dmg

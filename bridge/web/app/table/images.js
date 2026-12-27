@@ -5,6 +5,7 @@
 // for the session, in memory and in sessionStorage, so a reload asks nothing twice. The image itself is
 // never altered or cropped.
 
+import { langPrint, picsLang } from '../common/lang.js';   // fork
 const SS_KEY = 'tw.img.v2';
 const cache = new Map();          // card key -> url | 'none'
 const waiting = new Map();        // card key -> Promise<url|null>
@@ -48,7 +49,8 @@ export function setGameServer(wsUrl) {
 export const isScriptToken = c => !!c && !!c.token && (c.tokenSet != null || !c.set && /^t:/.test(c.imageKey || ''));
 // 0.3.3 (F-31): an emblem or an effect such as The Monarch as a choice: Forge's own picture by its key, else the frame with its name
 export const isKeyed = c => !!c && !!c.imageKey && (c.imageKind === 'emblem' || c.imageKind === 'effect');
-const keyOf = c => isKeyed(c) ? `key|${c.imageKey}` : isScriptToken(c)
+const keyOf = c => (picsLang() && !c.token ? picsLang() + '|' : '') + keyOfEn(c);   // fork
+const keyOfEn = c => isKeyed(c) ? `key|${c.imageKey}` : isScriptToken(c)
   ? `tok2|${c.name}|${c.imageKey || ''}|${c.tokenSet || ''}|${c.tokenNumber || ''}|${(c.colors || []).join('')}|${c.tokenPT || ''}`
   : `${c.name}|${c.set || ''}|${c.collectorNumber || ''}|${c.art || ''}`;
 
@@ -174,6 +176,7 @@ async function resolveExact(c, t) {
     return (picDead < 6 || picOk) && await probe(url) ? url : null;
   }
   if (isScriptToken(c)) return resolveToken(c, t);
+  if (!c.token && picsLang()) { const u = imageOf(await langPrint(c, scryJson, t), c.name); if (u) return u; }   // fork: printed in the player's language
   // 1. the local Forge / NeoForge image cache (one origin, one try)
   if ((picDead < 6 || picOk) && !picMiss.has(c.name)) {
     const url = `${picBase}?set=${encodeURIComponent(c.set || '')}&name=${encodeURIComponent(c.name)}&art=${c.art || ''}`;

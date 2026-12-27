@@ -179,7 +179,7 @@ sleep 6; shot "A3-first-launch-window"
 # 0.3.3: an app that macOS runs through Rosetta on Apple silicon asks a Mac without Rosetta to install it first
 L1="$(grep 'launcher: ' "$DATA/logs/launcher.log" 2>/dev/null | tail -1)"; echo "  ${L1:-no launcher line in launcher.log}"
 if [ "$(uname -m)" = arm64 ]; then
-  echo "$L1" | grep -q "translated 0" && ok "A: macOS runs the app natively, not through Rosetta" || bad "A: macOS runs the app through Rosetta (docs/MAC.md, Rosetta)"
+  echo "$L1" | grep -q "translated 0" && ok "A: macOS runs the app natively, not through Rosetta" || bad "A: macOS runs the app through Rosetta"
 fi
 [ -d "$DATA/window-profile" ] && ok "A: window profile created in Application Support" || bad "A: no window profile"
 [ -f "$DATA/logs/server.log" ] && [ -f "$DATA/logs/launcher.log" ] && ok "A: logs in ~/Library/Application Support/Proliferate/logs" || bad "A: logs not in Application Support"

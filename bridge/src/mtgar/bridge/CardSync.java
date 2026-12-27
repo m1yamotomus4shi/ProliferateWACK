@@ -81,8 +81,8 @@ import forge.util.FileUtil;
  *            from CardFactory with every trigger and sub-ability built, plus a vocabulary check: ability parameters,
  *            Count$ functions and keywords that no local script uses mean "needs a newer engine"), back up the
  *            current files to forge-run/backups/cards-<time>/, and stage the new zips + edition files in
- *            forge-run/cardsync-pending/. A running Forge keeps cardsfolder.zip open (Windows cannot replace it), so
- *            the staged files are moved in at the next start (TesterServer calls applyPending first thing).
+ *            forge-run/cardsync-pending/. They go in while the app runs, once no game is on (0.7.5: CardsLive), or at the
+ *            next start (TesterServer calls applyPending first thing).
  *   rollback cancel a staged update, or restore the last backup (also staged, applied at the next start).
  * The files Proliferate repaired itself (0.3.3, OurCards: res/proliferate-cards.json) are never offered, counted, replaced, moved or
  * removed; what is staged and what is live get them back at the start where an earlier card update had replaced them (repair).
@@ -823,7 +823,8 @@ public final class CardSync {
     /** Check, download, validate, back up, stage. Returns the result (also saved in the manifest). */
     synchronized JsonObject update(Progress p) throws Exception {
         if (Files.exists(pendingDir().resolve("apply.json"))) {
-            throw new IllegalStateException("An earlier card update is waiting for a restart. Restart the app first (or Undo it).");
+            throw new IllegalStateException(CardsLive.on() ? "An earlier card update goes in as soon as no game is running. Try again after that (or Undo it)."
+                    : "An earlier card update is waiting for a restart. Restart the app first (or Undo it).");
         }
         if (!LiveGame.forgeReady()) {
             p.phase("Waiting for the card database to load", 0, 0);
@@ -955,9 +956,9 @@ public final class CardSync {
         result.add("keptManual", reasons(plan.keptManual, plan));
         result.add("updatedManual", reasons(plan.updatedManual, plan));
         if (backup != null) result.addProperty("backup", backup);
-        // Forge (loaded for the validation) keeps cardsfolder.zip open, so the staged files go in at the next start
+        // the staged files go in a moment later while the app runs (0.7.5: CardsLive), else at the next start
         result.addProperty("pendingRestart", any);
-        result.addProperty("message", !any ? "Nothing could be installed." : "Installed. Restart the app to use the new cards.");
+        result.addProperty("message", !any ? "Nothing could be installed." : CardsLive.on() ? "Installed." : "Installed. Restart the app to use the new cards.");
         deleteTree(stagingDir());
         return result;
     }
@@ -1514,7 +1515,8 @@ public final class CardSync {
         out.addProperty("restored", "backups/" + b.getFileName());
         out.addProperty("applied", applied);
         out.addProperty("pendingRestart", !applied);
-        out.addProperty("message", applied ? "Restored the cards from before the last update." : "Restart the app to finish undoing the last card update.");
+        out.addProperty("message", applied ? "Restored the cards from before the last update."
+                : CardsLive.on() ? "The cards from before the last update come back in a moment." : "Restart the app to finish undoing the last card update.");
         return out;
     }
 
@@ -1569,7 +1571,8 @@ public final class CardSync {
             o.add("lastCheck", check);
         }
         JsonObject a = readJson(pendingDir().resolve("apply.json"));
-        o.addProperty("pendingRestart", a != null);
+        o.addProperty("pendingRestart", a != null || CardsLive.restart() != null);
+        o.addProperty("goesLive", a != null && CardsLive.on());   // 0.7.5: no restart needed
         // staged, but in use already as loose files because another Forge process kept the zip open
         o.addProperty("inUseAsLooseFiles", a != null && Files.isDirectory(overlay(Kind.CARD)));
         JsonObject staged = a == null ? null : readJson(pendingDir().resolve("cardsync.json"));
@@ -1710,6 +1713,10 @@ public final class CardSync {
         } catch (Exception e) {
             return AppServer.error(e.getMessage() == null ? e.toString() : e.getMessage());
         }
+    }
+
+    static boolean jobRunning() {
+        synchronized (JOB_LOCK) { return job != null && job.running; }
     }
 
     /** Starts a background check/update job (also used by AppUpdate's automatic card install). */

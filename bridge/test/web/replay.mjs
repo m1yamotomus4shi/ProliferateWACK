@@ -7,6 +7,8 @@
 // out.json: {reports: [{at, after, text}], feed: [...], log: [...], away: [...]}: a report at every question, and one after the game.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
 
+for (const [k, f] of Object.entries({ tr: s => s, people: () => {} })) globalThis[k] ??= f;   // common/lang.js, in English
+
 export async function replay(page, root, messages, { remote = false, away = false } = {}) {
   const src = fs.readFileSync(path.join(root, 'bridge/web/app/table/table.js'), 'utf8').replace(/\r/g, '');
   const cut = (a, b, must = true) => { const i = src.indexOf(a), j = i < 0 ? -1 : src.indexOf(b, i); if (j < 0) { if (must) throw new Error(`table.js no longer has: ${i < 0 ? a : b}`); return ''; } return src.slice(i, j); };

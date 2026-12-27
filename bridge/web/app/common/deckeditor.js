@@ -1,5 +1,6 @@
 // Proliferate: a deck list editor with live checking through /api/check (did-you-mean fixes, commander choice).
 // Used by Play setup (pasted decks) and the Deck Lab. Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
+import { englishList, mixNames } from './lang.js';   // fork
 import { useListPrintings } from './images.js';
 import { api, get } from './api.js';
 import { esc, icon, debounce, capFirst, toast } from './ui.js';
@@ -49,7 +50,7 @@ export function makeDeckEditor(root, opts = {}) {
   ed.textarea = ta;
   ed.ok = () => !!ed.result && ed.result.ok && ed.checkedText === ta.value && ed.checkedFormat === rules();
   ed.fresh = () => !!ed.result && ed.checkedText === ta.value && ed.checkedFormat === rules();
-  ed.setText = (t, commanders = []) => { ta.value = t || ''; ed.result = null; ed.commanders = commanders; ed.error = null; render(); };
+  ed.setText = (t, commanders = []) => { ta.value = englishList(t || ''); ed.result = null; ed.commanders = commanders; ed.error = null; render(); };
   ed.payload = name => ({ name: name || 'My deck', text: ta.value, commanders: ed.commanders });
   ed.focus = () => ta.focus();
   /** 0.3.3: why the list can't be used after check(): no answer = the reason this box shows, never the list's fault; else what the caller says. */
@@ -101,6 +102,9 @@ export function makeDeckEditor(root, opts = {}) {
     const whole = !ta.value.trim() || (ta.selectionStart === 0 && ta.selectionEnd === ta.value.length);
     if (whole) ed.commanders = [];
   });
+  // fork: card names in the player's language become the English ones the rules engine knows
+  const inEnglish = () => { const t = englishList(ta.value); if (t !== ta.value) { ta.value = t; ta.dispatchEvent(new Event('input')); } };
+  ta.addEventListener('paste', () => setTimeout(inEnglish)); ta.addEventListener('change', inEnglish);
   ta.addEventListener('input', () => {
     renderStatus();
     opts.onResult && opts.onResult(ed);
@@ -616,7 +620,7 @@ function touchRows(root, ed, ta) {
       try {
         const r = await get(`/api/practice/cards?q=${encodeURIComponent(t)}&limit=8`);
         if (my !== seq || !q.isConnected) return;
-        items = (r && r.ok && Array.isArray(r.names)) ? r.names : [];
+        items = mixNames(t, (r && r.ok && Array.isArray(r.names)) ? r.names : [], 8);
         paintSug(r && r.ok === false ? (r.error || 'Card search is not ready yet.') : items.length ? '' : `No card name matches “${t}”.`);
       } catch (e) { if (my === seq) { items = []; paintSug(e.message); } }
     }, 160);

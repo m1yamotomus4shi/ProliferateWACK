@@ -2,6 +2,8 @@
 //   node bridge/test/web/run.mjs        exit code 0 = all passed, 1 = something failed
 // The page's files are ES modules without a package.json, so they are copied to a temporary folder that has one.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
+// Proliferate fork: checks that cut a function out of a page run it in English (common/lang.js)
+Object.assign(globalThis, { tr: s => s, englishList: s => s, mixNames: (q, found, most) => (found || []).slice(0, most), englishName: () => null, people: () => {}, nameHas: (n, q) => String(n || '').toLowerCase().includes(String(q).toLowerCase()) });
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '../../..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'web-checks-'));
