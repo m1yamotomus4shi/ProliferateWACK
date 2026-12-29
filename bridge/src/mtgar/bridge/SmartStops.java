@@ -90,12 +90,15 @@ public final class SmartStops {
     // Round 8 "Opponent pace" (Round 9: Fast 0.5): multiplier for the presentation pauses after opponent actions (see Decider pacing).
     // -1 = not sent (old clients): Normal (1.0) unless their aiPaceMs is 0 ("None"), which turns the pauses off.
     private double oppPace = -1;
+    /** fork: what the AIs say in the chat: "on", "answers" (only when spoken to) or "off" (TableTalk). */
+    private volatile String aiTalk = "on";
+    public String aiTalk() { return aiTalk; }
     private String oppPaceName = null;
     // R26 mana: the auto-pay plan ("payMode": "smart" = SmartPay, keeps instant-speed cards castable; "forge" = Forge's own
     // planner) and "holdUp": ids of hand cards the player pinned "keep mana open for this" (see SmartPay)
     private String payMode = "smart";
     private Set<Integer> holdUp = Set.of();
-    static final java.util.Map<String, Double> PACES = java.util.Map.of("off", 0.0, "fast", 0.5, "normal", 1.0, "relaxed", 1.6);
+    static final java.util.Map<String, Double> PACES = java.util.Map.of("off", 0.0, "fast", 0.6, "normal", 1.4, "relaxed", 2.4);   // fork: was 0.5, 1, 1.6: the AI's turns went by too fast
 
     /** Milliseconds to pause the game after an opponent casts a spell (0 = no pause). Round 8: only read through paceFactor. */
     public synchronized int aiPaceMs() { return enabled ? aiPaceMs : 0; }
@@ -104,7 +107,7 @@ public final class SmartStops {
     public synchronized double paceFactor() {
         if (!enabled) return 0;
         if (oppPace >= 0) return oppPace;
-        return aiPaceMs > 0 ? 1.0 : 0;
+        return aiPaceMs > 0 ? PACES.get("normal") : 0;
     }
 
     /**
@@ -176,6 +179,7 @@ public final class SmartStops {
         // the game runs on its own; Decider.askRaw reads it before the next question)
         if (s.has("loopStop") && s.get("loopStop").isJsonPrimitive() && s.get("loopStop").getAsBoolean()) loopStop = true;
         if (s.has("aiPaceMs")) aiPaceMs = Math.max(0, Math.min(3000, s.get("aiPaceMs").getAsInt()));
+        if (s.has("aiTalk") && s.get("aiTalk").isJsonPrimitive() && Set.of("on", "answers", "off").contains(s.get("aiTalk").getAsString())) aiTalk = s.get("aiTalk").getAsString();
         if (s.has("oppPace") && s.get("oppPace").isJsonPrimitive()) {   // "fast" | "normal" | "relaxed" | "off" | a number
             try {
                 String v = s.get("oppPace").getAsString().trim().toLowerCase();

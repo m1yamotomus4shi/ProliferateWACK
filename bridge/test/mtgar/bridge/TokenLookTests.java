@@ -90,15 +90,15 @@ public class TokenLookTests {
         SmartStops s = new SmartStops();
         check(s.paceFactor() == 0, "smart stops off: no pacing");
         s.apply(JsonParser.parseString("{\"enabled\":true,\"aiPaceMs\":600}").getAsJsonObject(), null);
-        check(s.paceFactor() == 1.0, "old client (aiPaceMs 600, no oppPace): Normal");
+        check(s.paceFactor() == 1.4, "old client (aiPaceMs 600, no oppPace): Normal");
         s.apply(JsonParser.parseString("{\"aiPaceMs\":0}").getAsJsonObject(), null);
         check(s.paceFactor() == 0, "old client with aiPaceMs 0 ('None'): off");
         s.apply(JsonParser.parseString("{\"oppPace\":\"fast\"}").getAsJsonObject(), null);
-        check(s.paceFactor() == 0.5, "Fast = 0.5 (Round 9)");
+        check(s.paceFactor() == 0.6, "Fast = 0.6");
         s.apply(JsonParser.parseString("{\"oppPace\":\"relaxed\"}").getAsJsonObject(), null);
-        check(s.paceFactor() == 1.6 && "relaxed".equals(ScriptPolicy.str(s.toJson(null), "oppPace")), "Relaxed = 1.6, echoed");
+        check(s.paceFactor() == 2.4 && "relaxed".equals(ScriptPolicy.str(s.toJson(null), "oppPace")), "Relaxed = 2.4, echoed");
         s.apply(JsonParser.parseString("{\"oppPace\":\"bogus\"}").getAsJsonObject(), null);
-        check(s.paceFactor() == 1.6, "unknown value keeps the pace");
+        check(s.paceFactor() == 2.4, "unknown value keeps the pace");
         check(!s.passingEverything(null), "nothing skipped by default");
         s.apply(JsonParser.parseString("{\"resolveAll\":true}").getAsJsonObject(), null);
         check(s.passingEverything(null), "Resolve all skips the pauses");
@@ -116,6 +116,7 @@ public class TokenLookTests {
         check(Decider.attackPauseMs(10) == 5000, "attackers at most 5000");
         check(Decider.PACE_BLOCK == 2500 && Decider.PACE_DAMAGE == 1800 && Decider.PACE_BEAT == 400, "blockers 2500, combat damage 1800, beat 400");
         check(Decider.turnCapMs(1.0) == 40000 && Decider.turnCapMs(0.5) == 20000 && Decider.turnCapMs(1.6) == 64000, "cap 40 s per turn x pace");
+        check(Decider.PACE_TURN == 900 && Decider.thinkMs("cast") == 1500 && Decider.thinkMs("attack") == 1800 && Decider.thinkMs("land") == 600 && Decider.thinkMs("resolve") == 0, "fork: an AI takes a moment before it acts");
         check(Decider.turnCapMs(Decider.SPECTATOR_FACTOR) == 12000, "watching: 12 s cap");
     }
 

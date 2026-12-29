@@ -314,6 +314,7 @@ public class LiveTests {
         run("turnSettings", only, MusicTests::turnSettings);
         run("looksPictures", only, LooksTests::pictures);   // fork
         run("looksRoom", only, LooksTests::room);
+        run("looksProxies", only, LooksTests::proxies);
         run("foilMarks", only, LooksTests::marks);
         run("roomBracket", only, LooksTests::bracket);
         run("savedGame", only, SavedGameTests::roundTrip);   // fork: continue a game
@@ -326,6 +327,13 @@ public class LiveTests {
         run("connectionCheck", only, StandInTests::connectionCheck);
         run("friendsTable", only, FriendsExtrasTests::table);
         run("friendsHistory", only, FriendsExtrasTests::history);
+        run("roomSeats", only, SpectatorTests::seats);   // fork: seats while the room is open, spectators
+        run("spectatorSees", only, SpectatorTests::sees);
+        run("spectatorRoom", only, SpectatorTests::room);
+        run("talkWords", only, TableTalkTests::words);   // fork: the AIs talk
+        run("talkLines", only, TableTalkTests::lines);
+        run("talkDeal", only, TableTalkTests::deal);
+        run("talkRoom", only, TableTalkTests::room);
         run("coinCard", only, CoinTossTests::cardFlip);   // fork: connect with codes (P2pTests.java)
         run("lanDiscovery", only, DiscoveryTests::lanDiscovery);    // R22 p2p: "Games on your Wi-Fi" answers only while hosting (DiscoveryTests.java)
         run("upnpRouter", only, UpnpTests::router);                   // R16 upnp: router client against a mock router (UpnpTests.java)

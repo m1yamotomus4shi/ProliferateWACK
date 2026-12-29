@@ -460,6 +460,10 @@ run don't have the script patches, so those tests put the patched script in plac
 - `forge-game/.../GameLogEntry.java` (new here, for 0.3.4, fb-0069): each entry of the game log also keeps the clock time it was written
   (`at`); Forge's own constructors stay. The saved log prints it (AppServer.logText). Test: `LiveTests rowsLogTimes`.
 
+- **Deals with the AIs** (fork, `forge-ai/.../SmartAi.java`, `AiAttackController.java`): `SmartAi.politics` (seat, other player) -> a number: `SPARE` = don't
+  attack that one, more than 0 = rather that one. The app sets it (`TableTalk.java`); without it nothing changes. It is asked where the AI
+  chooses whom to attack, for each attacker and for creatures that attack for free. A spared player is attacked when nobody else is left. Test: `LiveTests talkDeal`.
+
 - **Smarter AI** (forge-ai, for 0.3.4). Every change has a switch in `SmartAi.java`. On in the app are all but those in `OFF`, which didn't win
   games against the old AI (whom to attack: 46 % of 150; trades by share of the starting life: 47 % of 195). A player can turn the first one on for one game in Play setup ("AI attacks: Spread around",
   `SmartAi.turnOn`). `AiDuel` turns them on and off to play old against new: `tools/ai-duel.py`. Tests: `LiveTests ai...` (AiChoiceTests.java). Ideas marked (R) are RageOfAbyss's,

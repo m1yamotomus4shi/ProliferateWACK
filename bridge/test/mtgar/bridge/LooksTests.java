@@ -41,7 +41,7 @@ final class LooksTests {
         String png = Base64.getEncoder().encodeToString("\u0089PNG not a jpeg, whatever it says it is".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
         String svg = Base64.getEncoder().encodeToString("<svg onload=alert(1)></svg>          ".getBytes());
         for (JsonObject bad : new JsonObject[] {part("mat", 0, 1, png), part("mat", 0, 1, svg), part("mat", 0, 1, "\"><script>"), part("mat", 0, 1, jpeg(9000, 9000, 900)),
-                part("mat", 5, 2, pic), part("mat", 0, 9999, pic), part("mat", -1, 1, pic), part("face", 0, 1, pic), part("sleeve", 0, 1, jpeg(400, 560, 200_000)), o("{'kind':'mat'}")})
+                part("mat", 5, 2, pic), part("mat", 0, 9999, pic), part("mat", -1, 1, pic), part("cape", 0, 1, pic), part("face", 0, 1, jpeg(192, 192, 60_000)), part("sleeve", 0, 1, jpeg(400, 560, 200_000)), o("{'kind':'mat'}")})
             check(refused(l, bad) != null, "refused: " + bad.toString().substring(0, Math.min(80, bad.toString().length())));
         check(l.messages("g1", "mat").get(0).get("data").getAsString().isEmpty(), "nothing of it is kept");
         l.apply("g1", "Gus", o("{'kind':'style','foil':'all','finish':'<b>','tag':'t-1'}"));
@@ -52,6 +52,51 @@ final class LooksTests {
         l.remove("g1");
         check(l.others("host").isEmpty(), "gone with the player");
     }
+
+    /** "Convert to proxy": the player's own pictures, one for each card name; and every printing, for "Change art". */
+    static void proxies() throws Exception {
+        Path dir = Files.createTempDirectory("proliferate-proxies-test").resolve("proxies");
+        String pic = jpeg(560, 782, 60_000), other = jpeg(560, 782, 50_000), card = "Arabella, Abandoned Doll";
+        Proxies p = new Proxies(dir);
+        check(p.list().getAsJsonArray("proxies").isEmpty() && p.picture(card) == null && !Files.exists(dir), "none yet, and nothing written");
+        check(!p.change(proxy("../../evil", "PHN2Zz48L3N2Zz4=")).get("ok").getAsBoolean() && !p.change(proxy("", pic)).get("ok").getAsBoolean(), "only a picture, only for a card");
+        check(p.change(proxy(card, pic)).get("ok").getAsBoolean() && p.change(proxy("../../Sol Ring", pic)).get("ok").getAsBoolean(), "kept");
+        try (var all = Files.list(dir)) { check(all.allMatch(x -> x.getFileName().toString().matches("[0-9a-f]{32}\\.jpg|index\\.json")), "in its own folder, whatever the name"); }
+        check(new Proxies(dir).used(java.util.List.of(card, "Sol Ring")).equals(java.util.Map.of(card, pic)), "still there after a restart, only for the cards asked for");
+        p.change(o("{'name':'Arabella, Abandoned Doll','op':'off'}"));
+        check(p.used(java.util.List.of(card)).isEmpty() && p.picture(card) != null, "switched off is not deleted");
+        p.change(proxy(card, other));
+        check(p.used(java.util.List.of(card)).get(card).equals(other), "a new picture is used at once");
+        p.change(o("{'name':'Arabella, Abandoned Doll','op':'delete'}"));
+        check(new Proxies(dir).picture(card) == null, "deleted");
+
+        Looks l = new Looks();
+        long before = l.rev();
+        check("proxy|Sol Ring".equals(l.apply("g1", "Gus", named(part("proxy", 0, 1, pic), "Sol Ring"))), "a friend's proxy");
+        JsonObject m = l.others("host").stream().filter(x -> x.get("kind").getAsString().equals("proxy")).findFirst().orElseThrow();
+        check(m.get("card").getAsString().equals("Sol Ring") && m.get("data").getAsString().equals(pic) && m.get("who").getAsString().equals("Gus"), "with its card's name to the others");
+        long then = l.rev();
+        check(l.view("host", before).getAsJsonArray("looks").size() == 1 && l.view("host", then).getAsJsonArray("looks").isEmpty(), "the host's page gets only what is new");
+        for (int i = 0; i < Looks.MAX_PROXIES - 1; i++) l.apply("g1", "Gus", named(part("proxy", 0, 1, jpeg(10, 14, 60)), "Card " + i));
+        check(refused(l, named(part("proxy", 0, 1, pic), "One more")) != null && refused(l, named(part("proxy", 0, 1, other), "Sol Ring")) == null, "not without end, but one may change");
+        check(refused(l, named(part("proxy", 0, 1, jpeg(560, 782, 200_000)), "Sol Ring")) != null, "nor too large");
+        l.apply("g1", "Gus", named(part("proxy", 0, 0, ""), ""));
+        check(l.others("host").stream().noneMatch(x -> x.get("kind").getAsString().equals("proxy")), "all off again");
+        check(l.view("host", then).getAsJsonArray("looks").get(0).getAsJsonObject().get("card").getAsString().isEmpty(), "and the host's page hears that");
+        check(l.proxies("host", "Hana", java.util.Map.of(card, pic)) && !l.proxies("host", "Hana", java.util.Map.of(card, pic)), "the host's own: told once");
+
+        JsonObject r = Printings.of("sol ring");
+        check(r.get("name").getAsString().equals("Sol Ring") && r.getAsJsonArray("printings").size() > 30, "every printing of Sol Ring");
+        for (var e : r.getAsJsonArray("printings")) {
+            JsonObject x = e.getAsJsonObject();
+            String line = "1 Sol Ring (" + x.get("set").getAsString() + ")" + (x.has("number") ? " " + x.get("number").getAsString() : "") + " *F*";
+            var pc = DeckImport.parse("t", line, false).parsed().getMain().iterator().next().getKey();
+            check(pc.getEdition().equals(x.get("set").getAsString()) && pc.isFoil() && (!x.has("number") || pc.getCollectorNumber().equals(x.get("number").getAsString())), "reads back: " + line);
+        }
+        check(!Printings.of("No Such Card At All").get("ok").getAsBoolean(), "an unknown card says so");
+    }
+    private static JsonObject proxy(String card, String data) { JsonObject m = new JsonObject(); m.addProperty("name", card); m.addProperty("data", data); return m; }
+    private static JsonObject named(JsonObject m, String card) { m.addProperty("card", card); return m; }
 
     /** In a room: a friend's sleeve reaches the host and the other friend, who may join later. */
     static void room() throws Exception {
@@ -66,25 +111,30 @@ final class LooksTests {
             String url = "ws://127.0.0.1:" + lan + "/r/", code = h.get("code").getAsString(), pic = jpeg(400, 560, 60_000);
             OnlineTests.Ws gus = OnlineTests.Ws.open(url + code);
             gus.send(o("{'type':'hello','room':'" + code + "','name':'Gus','v':1}"));
-            check(gus.nextOfType("lobby", 15000).get("looks").getAsString().isEmpty(), "the host has nothing of Gus yet");
+            JsonObject first = gus.nextOfType("lobby", 15000);
+            check(first.get("looks").getAsString().isEmpty() && first.get("faces").getAsBoolean(), "the host has nothing of Gus yet, and takes profile pictures");
+            String face = jpeg(192, 192, 9_000);
+            gus.send(part("face", 0, 1, face));
             for (int i = 0, n = 3, step = pic.length() / 3 + 1; i < n; i++) gus.send(part("sleeve", i, n, pic.substring(i * step, Math.min(pic.length(), (i + 1) * step))));
             gus.send(o("{'type':'look','kind':'style','foil':'all','finish':'galaxy','tag':'v1'}"));
             JsonObject seen = null;
             for (long end = System.currentTimeMillis() + 8000; System.currentTimeMillis() < end; Thread.sleep(50)) {
                 seen = on.hostLooks();
-                if (seen.toString().contains("galaxy") && seen.toString().contains(pic)) break;
+                if (seen.toString().contains("galaxy") && seen.toString().contains(pic) && seen.toString().contains(face)) break;
             }
-            check(seen != null && seen.toString().contains(pic) && seen.toString().contains("\"who\":\"Gus\""), "the host's table has Gus's sleeve");
+            check(seen != null && seen.toString().contains(face), "the host's table has Gus's profile picture");
+            check(seen.toString().contains(pic) && seen.toString().contains("\"who\":\"Gus\""), "the host's table has Gus's sleeve");
             OnlineTests.Ws ida = OnlineTests.Ws.open(url + code);
             ida.send(o("{'type':'hello','room':'" + code + "','name':'Ida','v':1}"));
-            boolean style = false, sleeve = false;
-            for (int i = 0; i < 4 && !(style && sleeve); i++) {
+            boolean style = false, sleeve = false, faced = false;
+            for (int i = 0; i < 5 && !(style && sleeve && faced); i++) {
                 JsonObject m = ida.nextOfType("look", 8000);
                 if (m == null) break;
                 style |= "style".equals(ScriptPolicy.str(m, "kind")) && "galaxy".equals(ScriptPolicy.str(m, "finish"));
+                faced |= "face".equals(ScriptPolicy.str(m, "kind")) && face.equals(ScriptPolicy.str(m, "data"));
                 sleeve |= pic.equals(ScriptPolicy.str(m, "data")) && "Gus".equals(ScriptPolicy.str(m, "who"));
             }
-            check(style && sleeve, "a friend who comes later gets them too");
+            check(style && sleeve && faced, "a friend who comes later gets them too");
             ida.send(part("mat", 0, 1, "bm90IGEgcGljdHVyZSwgbm90IGF0IGFsbCwgcmVhbGx5"));
             check(gus.nextOfType("look", 1200) == null, "what is no picture is not passed on");
         } finally {

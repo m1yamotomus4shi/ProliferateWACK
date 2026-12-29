@@ -2341,15 +2341,20 @@ button.tw-stat[data-tip] { cursor: pointer; }
 .tw-dragatk :is(.tw-opp, .tw-otab, .tw-tgt, .tw-card).tw-dropover { outline: 3px solid var(--t-attack); outline-offset: 1px; }
 
 /* fork: chat during a match (table/chat.js): over the left of your half, above the hand; the log and the settings are on the right */
-.tw-chat { position: absolute; left: 12px; bottom: 216px; z-index: 131; width: min(320px, calc(100% - 24px)); max-height: min(360px, 52%); display: flex; flex-direction: column; border: 1px solid var(--t-line); border-radius: 12px; background: var(--panel-solid, #141a23); color: var(--t-ink); box-shadow: var(--t-shadow); }
+.tw-chat { position: absolute; left: 12px; bottom: 216px; z-index: 131; width: min(320px, calc(100% - 24px)); max-height: min(440px, 62%); display: flex; flex-direction: column; border: 1px solid var(--t-line); border-radius: 12px; background: var(--panel-solid, #141a23); color: var(--t-ink); box-shadow: var(--t-shadow); }
 .tw-chat[hidden] { display: none; }
 .tw-chat > header { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 12px; }
-.tw-chat-log { flex: 1; min-height: 72px; overflow-y: auto; padding: 0 12px 6px; font-size: 13.5px; line-height: 1.4; user-select: text; }
+.tw-chat-log { flex: 1; min-height: 120px; overflow-y: auto; padding: 0 12px 6px; font-size: 13.5px; line-height: 1.4; user-select: text; }
 .tw-chat-log p { margin: 0 0 5px; overflow-wrap: anywhere; }
 .tw-chat-log b { color: var(--t-accent); } .tw-chat-log .tw-chat-me b { color: var(--t-info); }
 .tw-chat-quick { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 12px; }
 .tw-chat-quick button { font: inherit; font-size: 12px; padding: 4px 9px; border: 1px solid var(--t-line); border-radius: 99px; background: transparent; color: var(--t-ink); cursor: pointer; }
 .tw-chat-quick button:hover { border-color: var(--t-accent); }
+.tw-chat-quick .tw-deal { border-color: var(--t-accent); }
+.tw-chat-deals { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 6px; font-size: 12px; } .tw-chat-deals[hidden] { display: none; }
+.tw-chat-deals span { padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--t-accent) 18%, transparent); }
+.tw-chat-wh { font-style: italic; } .ch-w { font-size: 11px; font-style: normal; opacity: .75; } .tw-chat-pop.tw-chat-wh { border-style: dashed; }
+.tw-chat select { max-width: 104px; font: inherit; font-size: 13px; padding: 6px 4px; border: 1px solid var(--t-line); border-radius: 8px; background: var(--panel-solid, #141a23); color: var(--t-ink); }
 .tw-chat form { display: flex; gap: 6px; padding: 4px 10px 10px; }
 .tw-chat input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--t-line); border-radius: 8px; background: rgba(0, 0, 0, .28); color: var(--t-ink); }
 .tw-chat form .tw-btn { padding: 6px 12px; }

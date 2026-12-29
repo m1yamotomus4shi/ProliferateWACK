@@ -315,7 +315,6 @@ Play your decks against three AI opponents, or put a list through hundreds of te
 Host a game	Crear partida
 Last deck: <1>%1</1>	Último mazo: <1>%1</1>
 Play or test a deck once and it shows up here for one-click games.	Juega o prueba un mazo una vez y aparecerá aquí para jugar con un clic.
-Friends see your sleeve, playmat and foils	Tus amigos ven tu funda, tapete y foils
 How your side of the table looks	Cómo se ve tu lado de la mesa
 Against the AI	Contra la IA
 Choose your game	Elige tu partida
@@ -660,8 +659,8 @@ Lost the connection? Swap new codes	¿Se perdió la conexión? Intercambien cód
 Use this deck	Usar este mazo
 Opens it in the Deck Lab. You keep your seat.	Lo abre en el Laboratorio. Conservas tu asiento.
 <1>2</1>Ready?	<1>2</1>¿Listo?
-Your deck list is sent to the host's Proliferate when you press <1>Use this deck</1>; nothing else from your phone is shared.	Tu lista se envía al Proliferate del anfitrión cuando presionas <1>Usar este mazo</1>; no se comparte nada más de tu teléfono.
-Your deck list is sent to the host's Proliferate when you press <1>Use this deck</1>; nothing else from your %1 is shared.	Tu lista se envía al Proliferate del anfitrión cuando presionas <1>Usar este mazo</1>; no se comparte nada más de tu %1.
+Your deck list is sent to the host's Proliferate when you press <1>Use this deck</1>. Your look and your proxies go along; nothing else from your phone is shared.	Tu lista se envía al Proliferate del anfitrión cuando presionas <1>Usar este mazo</1>. También van tu apariencia y tus proxies; no se comparte nada más de tu teléfono.
+Your deck list is sent to the host's Proliferate when you press <1>Use this deck</1>. Your look and your proxies go along; nothing else from your %1 is shared.	Tu lista se envía al Proliferate del anfitrión cuando presionas <1>Usar este mazo</1>. También van tu apariencia y tus proxies; no se comparte nada más de tu %1.
 Connected again	Conectado de nuevo
 You're not ready while you change your deck. Say so again when you are back.	No estás listo mientras cambias tu mazo. Márcalo otra vez cuando vuelvas.
 Leave the room?	¿Salir de la sala?
@@ -842,7 +841,6 @@ Another picture	Otra imagen
 On a phone	En un teléfono
 Your side of the table on this computer. Drag the picture to choose what shows.	Tu lado de la mesa en esta computadora. Arrastra la imagen para elegir qué se ve.
 Your playmat could not be opened.	No se pudo abrir tu tapete.
-Show the other players' sleeves and playmats	Mostrar las fundas y los tapetes de los demás
 Everyone in your room sees it while you play together.	Todos en tu sala lo ven mientras juegan juntos.
 Which cards	Qué cartas
 Finish	Acabado
@@ -1717,7 +1715,6 @@ Split: two boards side by side	Dividido: dos tableros lado a lado
 All: every board at once	Todos: todos los tableros a la vez
 Your look: foils, sleeve, playmat, hits…	Tu estilo: foils, funda, tapete, golpes…
 The game waits for you when:	El juego te espera cuando:
-How long each opponent action (attack, target, spell resolving) stays on screen. The AI still thinks at full speed. The top bar's Slow / Normal / Fast sets this with the animation speed.	Cuánto tiempo queda en pantalla cada acción de un oponente (ataque, objetivo, hechizo que se resuelve). La IA piensa igual a toda velocidad. Lento / Normal / Rápido en la barra de arriba cambia esto junto con las animaciones.
 Opponent pace	Ritmo de los oponentes
 Extra stops	Paradas extra
 Or click the small markers under the step names in the top bar (upper = your turn, lower = opponents').	O haz clic en las marcas pequeñas debajo de los pasos en la barra de arriba (arriba = tu turno, abajo = el de los oponentes).
@@ -5419,7 +5416,6 @@ When your commander would die or be exiled, move it to the command zone without 
 Show beginner tips	Mostrar consejos para principiantes
 A few calm one-line hints in your first game (how to play a card, pay, target, attack, block), each shown once. Turn on again to see them in your next game.	Unas pistas tranquilas de una línea en tu primera partida (cómo jugar una carta, pagar, elegir objetivo, atacar, bloquear), cada una una sola vez. Actívalo otra vez para verlas en tu próxima partida.
 Look	Aspecto
-The Traveller's Study: wood, felt and parchment. Classic: the dark blue look from before. High contrast always uses Classic.	El estudio del viajero: madera, fieltro y pergamino. Clásico: el aspecto azul oscuro de antes. Alto contraste siempre usa Clásico.
 Study	Estudio
 Classic	Clásico
 Animation speed	Velocidad de animación
@@ -5464,7 +5460,6 @@ Steps where the game stops for you	Pasos donde el juego se detiene por ti
 When you have something to play then. On your turn and on opponents' turns.	Cuando tienes algo que jugar en ese momento. En tu turno y en los turnos de los oponentes.
 My turn	Mi turno
 Opponents' turns	Turnos de los oponentes
-How long each opponent action (attack, target, spell resolving) stays on screen. The AI still thinks at full speed.	Cuánto tiempo se queda en pantalla cada acción de un oponente (atacar, elegir objetivo, resolver un hechizo). La IA piensa igual de rápido.
 Foils, sleeve, playmat, the hit effect and animations, with a preview.	Foils, funda, tapete, el efecto de golpe y las animaciones, con vista previa.
 Everyone looks at the card you ping. G and the Ping button always work.	Todos miran la carta que señalas. G y el botón Señalar siempre funcionan.
 Sound effects for the game table and the menus.	Efectos de sonido para la mesa y los menús.
@@ -5853,7 +5848,7 @@ Win rates come with a <1>95% range</1>: 100 games at 43% really means "somewhere
 correlation	correlación
 Credits	Créditos
 Copyright © 2026 Smiles. Free software under the GNU GPL v3 or later; copies and changed versions must keep this line (see NOTICE.md in the source).	Copyright © 2026 Smiles. Software libre bajo la GNU GPL v3 o posterior; las copias y versiones modificadas deben conservar esta línea (ver NOTICE.md en el código fuente).
-Rules engine and AI by the Forge project and its contributors. Many ideas for smarter AI opponents by RageOfAbyss. Interface, icons and logo drawn for Proliferate. Fonts: Alegreya and Alegreya Sans (SIL Open Font License 1.1); Classic uses your system's own.	Motor de reglas e IA del proyecto Forge y sus colaboradores. Muchas ideas para una IA más inteligente son de RageOfAbyss. Interfaz, iconos y logo dibujados para Proliferate. Fuentes: Alegreya y Alegreya Sans (SIL Open Font License 1.1); Clásico usa las de tu sistema.
+Rules engine and AI by the Forge project and its contributors. Many ideas for smarter AI opponents by RageOfAbyss. Interface, icons and logo drawn for Proliferate. Fonts: Alegreya, Alegreya Sans and Cinzel (SIL Open Font License 1.1). Textures of the themes from photographs by Poly Haven (CC0); Classic uses your system's own.	Motor de reglas e IA del proyecto Forge y sus colaboradores. Muchas ideas para una IA más inteligente son de RageOfAbyss. Interfaz, iconos y logo dibujados para Proliferate. Fuentes: Alegreya, Alegreya Sans y Cinzel (SIL Open Font License 1.1). Texturas de los temas a partir de fotografías de Poly Haven (CC0); Clásico usa las de tu sistema.
 Every game and interface sound is made for Proliferate by the app's own scripts (tools/audio), built from public-domain (CC0) recordings by Kenney, Freesound contributors and VSCO 2 CE.	Todos los sonidos del juego y la interfaz se hacen para Proliferate con los propios scripts de la app (tools/audio), a partir de grabaciones de dominio público (CC0) de Kenney, colaboradores de Freesound y VSCO 2 CE.
 In the Deck Library, <1>Import list</1> takes a list pasted from Moxfield, Archidekt, Arena, MTGO, TappedOut, Deckstats or plain text, and points out any name it does not know. Decks are saved as plain .txt files in your My decks folder (<2>Open folder</2> shows it), so you can also copy files in.	En la Biblioteca de mazos, <1>Importar lista</1> toma una lista pegada de Moxfield, Archidekt, Arena, MTGO, TappedOut, Deckstats o texto simple, y señala los nombres que no conoce. Los mazos se guardan como archivos .txt en tu carpeta de mazos (<2>Abrir carpeta</2> la muestra), así que también puedes copiar archivos ahí.
 One of you hosts and Forge runs the game on the host's %1. Friends join with a room code (or, on the same home network, the host's address) and bring their own deck. Empty seats get an AI.	Uno de ustedes es el anfitrión y Forge lleva la partida en su dispositivo (%1). Los amigos entran con un código de sala (o, en la misma red de casa, con la dirección del anfitrión) y traen su propio mazo. La IA ocupa los asientos vacíos.
@@ -12665,3 +12660,311 @@ The reminder on other screens says %1 (automatic check): it counts only the scri
 This downloads the new and changed card scripts, checks them against this engine and installs the good ones. Your current card files are backed up first, and you can undo it here. They go in without a restart, as soon as no game is on.	Esto descarga las cartas nuevas y cambiadas, las revisa con este motor e instala las que funcionan. Primero se respaldan tus archivos actuales, y puedes deshacerlo aquí. Entran sin reiniciar, en cuanto no haya partida.
 <1>Card databases.</1> Cards and their rules: the Forge project, whose repository also brings the new ones. Card names and texts in Spanish: Forge's Spanish translation and its translators; the official texts are © Wizards of the Coast. Card pictures in English and Spanish, card data and prices: Scryfall. Combos and bracket estimates: Commander Spellbook. None of them makes or endorses Proliferate.	<1>Bases de datos de cartas.</1> Las cartas y sus reglas: el proyecto Forge, cuyo repositorio también trae las nuevas. Nombres y textos de las cartas en español: la traducción al español de Forge y sus traductores; los textos oficiales son © Wizards of the Coast. Imágenes de cartas en inglés y español, datos y precios: Scryfall. Combos y estimación de brackets: Commander Spellbook. Ninguno de ellos hace ni respalda Proliferate.
 stable channel	canal estable
+Theme	Tema
+Profile picture	Foto de perfil
+Traveller's Study	El estudio del viajero
+Frozen Citadel	Ciudadela helada
+Old Kingdom	Antiguo reino
+Moonlit Grove	Arboleda a la luz de la luna
+Ember Forge	Forja de brasas
+Star Tower	Torre de las estrellas
+Wood, felt and parchment	Madera, fieltro y pergamino
+Ice, dark steel and falling snow	Hielo, acero oscuro y nieve que cae
+Stone, gold and red banners	Piedra, oro y estandartes rojos
+An old forest at night	Un bosque antiguo de noche
+Black rock and glowing coals	Roca negra y brasas encendidas
+Violet velvet and starlight	Terciopelo violeta y luz de estrellas
+The plain dark blue one	El azul oscuro sencillo
+How the whole app and the table look. High contrast always uses Classic.	Cómo se ven toda la app y la mesa. Alto contraste siempre usa Clásico.
+Only you see your theme. Your friends have their own.	Solo tú ves tu tema. Tus amigos tienen el suyo.
+your profile picture	tu foto de perfil
+The first letter of your name	La primera letra de tu nombre
+Your first letter	Tu primera letra
+Friends see your picture, sleeve, playmat and foils	Tus amigos ven tu foto, funda, tapete y foils
+Show the other players' pictures, sleeves, playmats and proxies	Mostrar las fotos, las fundas, los tapetes y los proxies de los demás
+Emblems	Emblemas
+Knight	Caballero
+Hooded mage	Mago encapuchado
+Shield	Escudo
+Axe	Hacha
+Hammer	Martillo
+Skull king	Rey calavera
+Wolf	Lobo
+Cat	Gato
+Dragon eye	Ojo de dragón
+Flame	Llama
+Snowflake	Copo de nieve
+Moon	Luna
+Old tree	Árbol viejo
+Potion	Poción
+That emblem does not exist.	Ese emblema no existe.
+Hide	Ocultar
+Show the video	Mostrar el video
+Put the video back in the game	Devolver el video al juego
+The music plays on. The video moves to a small window that you can minimise	La música sigue sonando. El video pasa a una ventana pequeña que puedes minimizar
+You can minimise this window. Closing it puts the video back in the game.	Puedes minimizar esta ventana. Si la cierras, el video vuelve al juego.
+The browser blocked the music window. Allow pop-ups for this page and try again.	El navegador bloqueó la ventana de la música. Permite las ventanas emergentes para esta página e inténtalo de nuevo.
+# fork: seats, spectators, talking with the AIs
+Watching	Mirando
+you're watching	estás mirando
+You're watching	Estás mirando
+You're watching the game	Estás mirando la partida
+You're watching this game	Estás mirando esta partida
+See the whole game without playing. You never see a hand	Ve toda la partida sin jugar. Nunca ves la mano de nadie
+Just watch	Solo mirar
+The table opens by itself when the game starts. You see the boards, the stack and the log, never a hand, and you can ping cards for everyone.	La mesa se abre sola cuando empieza la partida. Ves los campos, la pila y el registro, nunca una mano, y puedes señalar cartas para todos.
+Watch the game	Mirar la partida
+Take a seat	Tomar un asiento
+Gives up your seat; you see the boards, never a hand	Dejas tu asiento; ves los campos, nunca una mano
+Back to the room. You can come back to the game from there	Volver a la sala. Desde ahí puedes regresar a la partida
+Ping, then a card: everyone looks at it.	Señalar y luego una carta: todos la miran.
+Point at a card and press G: everyone looks at it.	Apunta a una carta y presiona G: todos la miran.
+One of you hosts, the others join with a code. Everyone brings their own deck; an AI takes any empty seat, and more friends can come in to watch.	Uno crea la sala y los demás entran con un código. Cada quien trae su mazo; una IA ocupa los asientos vacíos, y más amigos pueden entrar a mirar.
+You can change the seats in the room too. A friend who joins when no seat is free takes an AI's place.	También puedes cambiar los asientos dentro de la sala. Si no hay asiento libre, quien entra toma el lugar de una IA.
+The seats could not be changed.	No se pudieron cambiar los asientos.
+Give a seat	Dar un asiento
+they see the boards, never a hand, and can ping	ven los campos, nunca una mano, y pueden señalar
+%1 players · %2 AI	%1 jugadores · %2 IA
+Remove this seat	Quitar este asiento
+Remove seat %1	Quitar el asiento %1
+Keep this place for a friend	Guardar este lugar para un amigo
+Open for a friend	Abrir para un amigo
+An AI plays here	Aquí juega una IA
+Put an AI here	Poner una IA aquí
+They give up the seat and watch the game	Deja el asiento y mira la partida
+Let them watch	Que mire
+<1>Just watch</1> takes no seat: you see the boards and can ping cards, also when a game is already running.	<1>Solo mirar</1> no ocupa asiento: ves los campos y puedes señalar cartas, también cuando la partida ya empezó.
+You can take a seat when this game is over.	Podrás tomar un asiento cuando termine esta partida.
+Every seat is taken by a player. The host can add one.	Todos los asientos tienen jugador. El anfitrión puede agregar uno.
+Every seat is taken by a player. Add a seat first.	Todos los asientos tienen jugador. Primero agrega uno.
+Every seat is taken by a player. You can watch, or ask the host to add a seat.	Todos los asientos tienen jugador. Puedes mirar, o pedirle al anfitrión que agregue uno.
+A game needs at least two players.	Una partida necesita al menos dos jugadores.
+Somebody sits there. Let them watch or remove them first.	Ese asiento está ocupado. Primero pasa a esa persona a mirar o sácala.
+Spectators can only listen.	Los espectadores solo pueden escuchar.
+Spectators can't write while the game runs.	Los espectadores no pueden escribir durante la partida.
+The game has already started. You can watch it, or wait for the next one.	La partida ya empezó. Puedes mirarla, o esperar la próxima.
+The game is running. You can take a seat when it is over.	La partida está en curso. Podrás tomar un asiento cuando termine.
+The game is running: change the seats before the next one.	La partida está en curso: cambia los asientos antes de la próxima.
+The game started without you (you were not ready). You can watch it, or wait for the next one.	La partida empezó sin ti (no estabas listo). Puedes mirarla, o esperar la próxima.
+The host changed the table: there is no seat for you right now, so you watch.	El anfitrión cambió la mesa: por ahora no hay asiento para ti, así que miras.
+The host gave you a seat: pick your deck.	El anfitrión te dio un asiento: elige tu mazo.
+The host moved you to the spectators.	El anfitrión te pasó a los espectadores.
+There are already %1 spectators.	Ya hay %1 espectadores.
+There is no such seat.	Ese asiento no existe.
+This room continues a saved game: its seats stay as they were.	Esta sala continúa una partida guardada: los asientos quedan como estaban.
+Update Proliferate to watch the game.	Actualiza Proliferate para mirar la partida.
+You left the room.	Saliste de la sala.
+A whisper starts with a name: /w Name and your message.	Un susurro empieza con un nombre: /w Nombre y tu mensaje.
+Only for one person: /w Name and your message	Solo para una persona: /w Nombre y tu mensaje
+That is you.	Eres tú.
+whisper	susurro
+Who reads it	Quién lo lee
+Everyone@@select, option	Todos
+Only they read this…	Solo esa persona lo lee…
+Ask for help against %1	Pedir ayuda contra %1
+Against %1	Contra %1
+Truce?	¿Tregua?
+Let's go after %1	Vamos por %1
+Truce with %1 until turn %2	Tregua con %1 hasta el turno %2
+%1 goes after %2 until turn %3	%1 va por %2 hasta el turno %3
+No messages yet. The AIs answer, and keep their deals: ask one for a truce, or for help against somebody.	Aún no hay mensajes. Las IA contestan y cumplen sus tratos: pídeles una tregua, o ayuda contra alguien.
+Talk	Hablan
+Only answer	Solo contestan
+Quiet	Calladas
+AI players in the chat	Las IA en el chat
+AI players in the chat <1/>	Las IA en el chat <1/>
+The AIs chat, answer you and make deals. In a game with friends the host's choice counts.	Las IA conversan, te contestan y hacen tratos. En una partida con amigos cuenta lo que elija el anfitrión.
+They chat, answer you and make deals: ask one for a truce, or for help against somebody. In a game with friends the host's choice counts.	Conversan, te contestan y hacen tratos: pídeles una tregua, o ayuda contra alguien. En una partida con amigos cuenta lo que elija el anfitrión.
+How long the AI takes before it acts, and how long each opponent action (attack, target, spell resolving) stays on screen. The top bar's Slow / Normal / Fast sets this with the animation speed.	Cuánto se toma la IA antes de actuar, y cuánto tiempo queda en pantalla cada acción de un oponente (ataque, objetivo, hechizo que se resuelve). Lento / Normal / Rápido en la barra de arriba cambia esto junto con las animaciones.
+How long the AI takes before it acts, and how long each opponent action (attack, target, spell resolving) stays on screen.	Cuánto se toma la IA antes de actuar, y cuánto tiempo queda en pantalla cada acción de un oponente (atacar, elegir objetivo, resolver un hechizo).
+# fork: what the AIs say (TableTalk.java)
+Good luck, everyone.	Buena suerte a todos.
+Let's see who shuffled well today.	Veamos quién barajó bien hoy.
+I have a good feeling about this hand.	Tengo un buen presentimiento con esta mano.
+Hello! No hard feelings later, all right?	¡Hola! Después sin rencores, ¿sí?
+Good luck! You'll need it.	¡Buena suerte! La van a necesitar.
+Hello, hello. May the best deck win.	Hola, hola. Que gane el mejor mazo.
+I'm open to deals. Just saying.	Acepto tratos. Solo lo digo.
+I could use a little luck here.	Un poco de suerte no me vendría mal.
+It's awfully quiet at this table.	Qué silencio hay en esta mesa.
+Somebody is planning something. I can feel it.	Alguien trama algo. Lo presiento.
+Is anybody watching the board, or only their own hand?	¿Alguien mira el campo, o cada quien solo su mano?
+I'm not the one you should worry about.	No es de mí de quien deberían preocuparse.
+Deals are welcome. I keep my word.	Se aceptan tratos. Yo cumplo mi palabra.
+%1 is running away with this game.	%1 se está llevando esta partida.
+Has anybody looked at %1's board lately?	¿Alguien ha visto el campo de %1 últimamente?
+%1 is getting out of hand. I go after them if you do too. Deal?	%1 se está saliendo de control. Yo voy por %1 si tú también. ¿Trato?
+Between us: %1 wins this if nobody does anything. Shall we go after them together?	Entre nosotros: %1 gana si nadie hace nada. ¿Vamos por %1 juntos?
+I think %1 is the problem here. Are you with me?	Creo que aquí el problema es %1. ¿Estás conmigo?
+Ouch! I'll remember that, %1.	¡Ay! Eso no se me olvida, %1.
+That hurt, %1. My turn will come.	Eso dolió, %1. Ya llegará mi turno.
+All right, %1. If that's how you want it.	Muy bien, %1. Si así lo quieres.
+I could use a truce. Anybody?	Me vendría bien una tregua. ¿Alguien?
+I'm in trouble here. Who wants a truce?	Estoy en problemas. ¿Quién quiere una tregua?
+We had a truce, %1! Not any more.	¡Teníamos una tregua, %1! Ya no.
+So much for your word, %1.	Tanto valía tu palabra, %1.
+Our truce is over, %1. It was nice while it lasted.	Se acabó nuestra tregua, %1. Fue buena mientras duró.
+That was the truce, %1. Now everybody for themselves.	Hasta aquí la tregua, %1. Ahora cada quien por su lado.
+Say hello to %1.	Saluden a %1.
+Time for %1 to join us.	Es hora de que nos acompañe %1.
+Oh no. %1.	Oh, no. %1.
+I hoped I wouldn't see %1 today.	Esperaba no ver hoy a %1.
+There's %1. I'd keep an eye on that.	Ahí está %1. Yo no le quitaría el ojo.
+That's me out. Good game!	Hasta aquí llegué. ¡Buena partida!
+I'm done. Finish it well!	Quedé fuera. ¡Que termine bien!
+Well, that was that. I'll be watching.	Bueno, eso fue todo. Me quedo mirando.
+Goodbye, %1. Well played.	Adiós, %1. Bien jugado.
+One less. Sorry, %1.	Uno menos. Lo siento, %1.
+Good game! That was close.	¡Buena partida! Estuvo cerca.
+Good game, everyone. Again?	Buena partida a todos. ¿Otra?
+Good game! I want a rematch.	¡Buena partida! Quiero la revancha.
+Well played. Next time it's mine.	Bien jugado. La próxima es mía.
+Deal, %1. I won't attack you until turn %2.	Trato hecho, %1. No te ataco hasta el turno %2.
+All right, %1: a truce until turn %2. I keep my word.	Muy bien, %1: tregua hasta el turno %2. Yo cumplo mi palabra.
+Fine by me, %1. No attacks on you until turn %2.	Me parece bien, %1. No te ataco hasta el turno %2.
+I'm in. I go after %1 until turn %2.	Cuenta conmigo. Voy por %1 hasta el turno %2.
+Good idea. %1 is my target until turn %2.	Buena idea. Mi objetivo es %1 hasta el turno %2.
+Deal: %1 it is, until turn %2.	Trato hecho: voy por %1, hasta el turno %2.
+Not now. Maybe later.	Ahora no. Quizás más tarde.
+No, thank you. I like my options open.	No, gracias. Prefiero tener opciones.
+What would I get out of that?	¿Y yo qué gano con eso?
+%1? I have other worries.	¿%1? Tengo otras preocupaciones.
+I don't think %1 is the problem.	No creo que el problema sea %1.
+No. I leave %1 alone for now.	No. Por ahora dejo en paz a %1.
+With that board, %1? You're the one we should be stopping.	¿Con ese campo, %1? A ti es a quien deberíamos frenar.
+A truce with the leader? No thanks, %1.	¿Una tregua con quien va ganando? No, gracias, %1.
+After what you did to me, %1? No.	¿Después de lo que me hiciste, %1? No.
+You hit me first, %1. Let me get even, then we'll talk.	Tú pegaste primero, %1. Deja que me desquite y luego hablamos.
+It's just the two of us now. No truce.	Ya solo quedamos tú y yo. No hay tregua.
+There's nobody else left to fight!	¡Ya no queda nadie más con quien pelear!
+I can't have peace with everybody. I have to attack someone.	No puedo estar en paz con todos. A alguien tengo que atacar.
+You want me to attack myself?	¿Quieres que me ataque a mí?
+Nice try. I'm on my own side.	Buen intento. Yo estoy de mi lado.
+%1 is already out.	%1 ya está fuera.
+I gave %1 my word. No.	Le di mi palabra a %1. No.
+%1 and I have a truce.	%1 y yo tenemos una tregua.
+Yes, our truce holds until turn %1.	Sí, nuestra tregua sigue hasta el turno %1.
+I haven't forgotten: a truce until turn %1.	No se me olvida: tregua hasta el turno %1.
+Yes. I'm after %1 until turn %2.	Sí. Voy por %1 hasta el turno %2.
+As you wish. Our deal is off.	Como quieras. Se acabó nuestro trato.
+All right. Then watch your back.	Muy bien. Entonces cuídate la espalda.
+We don't have a deal.	No tenemos ningún trato.
+As you like.	Como gustes.
+Suit yourself.	Allá tú.
+Your call.	Tú decides.
+I'd watch %1.	Yo vigilaría a %1.
+Right now? %1.	¿Ahora mismo? %1.
+%1 worries me the most.	Quien más me preocupa es %1.
+Honestly? You.	¿La verdad? Tú.
+You are. That's why everybody is looking at you.	Tú. Por eso todos te miran.
+Nice try. My cards are my business.	Buen intento. Mis cartas son asunto mío.
+Wouldn't you like to know?	¿Te gustaría saberlo?
+Seven copies of nothing. Trust me.	Siete copias de nada. Créeme.
+I'm one of the AIs. I shuffle fast and I hold grudges.	Soy una de las IA. Barajo rápido y guardo rencor.
+Fine, as long as nobody attacks me.	Bien, mientras nadie me ataque.
+Better than my last opening hand.	Mejor que mi última mano inicial.
+Let's see who laughs at the end, %1.	A ver quién ríe al final, %1.
+Noted, %1. So is your life total.	Anotado, %1. Igual que tus vidas.
+Is that all you've got, %1?	¿Eso es todo lo que tienes, %1?
+Forgiven, %1. This once.	Te perdono, %1. Por esta vez.
+It's all right, %1. It's only a game.	No pasa nada, %1. Es solo un juego.
+Any time.	Cuando quieras.
+Don't mention it. Remember it when you attack.	No hay de qué. Acuérdate cuando ataques.
+Well played, %1.	Bien jugado, %1.
+Good luck to you too!	¡Buena suerte también para ti!
+Thanks! Have fun.	¡Gracias! A divertirse.
+Hello, %1!	¡Hola, %1!
+Hi, %1. Friend or foe?	Hola, %1. ¿Vienes en son de paz?
+I'm glad somebody is having fun.	Me alegra que alguien se divierta.
+Laugh while you can.	Ríe mientras puedas.
+Thank you! I've practiced.	¡Gracias! He practicado.
+Flattery helps. A little.	Los halagos ayudan. Un poco.
+Good things take time.	Lo bueno toma su tiempo.
+I'm thinking! Well, something like it.	¡Estoy pensando! Bueno, algo parecido.
+I have my reasons.	Tengo mis razones.
+Because it seemed like a good idea.	Porque parecía una buena idea.
+Make me an offer: a truce, or somebody to go after together.	Hazme una oferta: una tregua, o alguien contra quien ir juntos.
+I only talk business: a truce, or a common enemy?	Solo hablo de negocios: ¿una tregua, o un enemigo en común?
+Hm. What do you want from me: peace, or help against somebody?	Mm. ¿Qué quieres de mí: paz, o ayuda contra alguien?
+I'm out of this game. I only watch now.	Ya estoy fuera de esta partida. Ahora solo miro.
+# Change art, Convert to proxy
+Surge foil	Foil surge
+Galaxy foil	Foil galaxia
+Textured foil	Foil texturizado
+Ripple foil	Foil ondulado
+Halo foil	Foil halo
+Rainbow foil	Foil arcoíris
+Double rainbow foil	Foil doble arcoíris
+Confetti foil	Foil confeti
+Gilded foil	Foil dorado
+Oil slick foil	Foil mancha de aceite
+Fracture foil	Foil fractura
+Raised foil	Foil en relieve
+Silver foil	Foil plateado
+Mana foil	Foil maná
+Neon ink	Tinta neón
+Serialized	Numerada
+Borderless	Sin borde
+Showcase	Showcase
+Extended art	Arte extendido
+Full art	Arte completo
+Textless	Sin texto
+Old frame	Marco antiguo
+White border	Borde blanco
+Promo	Promocional
+Etched foil	Foil grabado
+Only foil	Solo en foil
+Foil	Foil
+Copies	Copias
+of %1@@.pr-copies	de %1
+Copies <1/> <2>of %1</2>	Copias <1/> <2>de %1</2>
+How many copies get this art	Cuántas copias llevan este arte
+Find a set	Buscar una expansión
+Set name or code…	Nombre o código de la expansión…
+Which printings	Qué ediciones
+Special	Especiales
+Printings	Ediciones
+Looking for the printings…	Buscando las ediciones…
+Back to the usual art	Volver al arte de siempre
+Use this art	Usar este arte
+Looking…	Buscando…
+This card shows it in all your decks and at the table.	Esta carta lo muestra en todos tus mazos y en la mesa.
+Kept here, not in use.	Guardado aquí, sin usar.
+Show the printed card	Mostrar la carta impresa
+Use my proxy	Usar mi proxy
+Your proxy	Tu proxy
+Delete proxy	Borrar el proxy
+Your own picture	Tu propia imagen
+Only the art changes, never how the card works.	Solo cambia el arte, nunca cómo funciona la carta.
+Convert to proxy	Convertir en proxy
+Really delete it?	¿Borrarlo de verdad?
+The printings could not be read.	No se pudieron leer las ediciones.
+%1 printing	%1 edición
+%1 printings	%1 ediciones
+No printing like that.	No hay ninguna edición así.
+The game knows no printing of this card that a list can name.	El juego no conoce ninguna edición de esta carta que una lista pueda nombrar.
+The picture could not be saved.	No se pudo guardar la imagen.
+Your proxy. Drag or use the arrow keys to move the picture	Tu proxy. Arrastra o usa las flechas para mover la imagen
+or drop or paste one here	o suelta o pega una aquí
+Only the picture changes. The game still plays the real card, with its real rules.	Solo cambia la imagen. El juego sigue usando la carta real, con sus reglas reales.
+What the picture is	Qué es la imagen
+Whole card	Carta completa
+Art in a card frame	Arte en un marco de carta
+Zoom <1/>	Zoom <1/>
+Everyone at your table sees it. Upload only pictures you may use.	Todos en tu mesa lo ven. Sube solo imágenes que puedas usar.
+Save proxy	Guardar el proxy
+Proxy	Proxy
+Change the art of %1	Cambiar el arte de %1
+Change art	Cambiar arte
+The list changed meanwhile. Pick the art again.	La lista cambió mientras tanto. Elige el arte otra vez.
+New art. Save the deck to keep it.	Arte nuevo. Guarda el mazo para conservarlo.
+Which card is this picture for?	¿Para qué carta es esta imagen?
+You have %1 proxies already. Delete one first.	Ya tienes %1 proxies. Borra uno primero.
+There is no proxy for that card.	No hay ningún proxy para esa carta.
+Your friends see %1 of your proxies, no more.	Tus amigos ven %1 de tus proxies, no más.
+The game doesn't know a card with that name.	El juego no conoce ninguna carta con ese nombre.
+Royal Keep	Fortaleza real
+White stone, royal blue and gold	Piedra blanca, azul real y oro
+War Camp	Campamento de guerra
+Dark hide, iron spikes and blood red	Cuero oscuro, púas de hierro y rojo sangre
+Hide the video	Ocultar el video

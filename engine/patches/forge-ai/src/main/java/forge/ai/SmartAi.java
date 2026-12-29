@@ -67,6 +67,36 @@ public final class SmartAi {
      */
     private static final java.util.Map<forge.game.GameRules, java.util.Set<String>> ON_IN_GAME = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
+    /**
+     * Proliferate: deals made at the table (the app's TableTalk): how much more this seat wants to go after that rival than its
+     * own judgement says, or {@link #SPARE}: it gave its word not to attack them. Never SPARE for every rival that is left.
+     */
+    public static volatile java.util.function.ToIntBiFunction<Player, Player> politics;
+    public static final int SPARE = Integer.MIN_VALUE;
+
+    static int politics(final Player ai, final Player rival) {
+        final java.util.function.ToIntBiFunction<Player, Player> p = politics;
+        return p == null ? 0 : p.applyAsInt(ai, rival);
+    }
+
+    static boolean spares(final Player ai, final Player rival) {
+        return politics(ai, rival) == SPARE;
+    }
+
+    /** The rivals this seat has no truce with (all of them, should it have one with everybody). */
+    static forge.game.player.PlayerCollection fairGame(final Player ai, final forge.game.player.PlayerCollection rivals) {
+        if (politics == null || rivals.size() < 2) {
+            return rivals;
+        }
+        final forge.game.player.PlayerCollection out = new forge.game.player.PlayerCollection();
+        for (final Player p : rivals) {
+            if (!spares(ai, p)) {
+                out.add(p);
+            }
+        }
+        return out.isEmpty() ? rivals : out;
+    }
+
     private SmartAi() { }
 
     /** Turns a piece on for the AI seats of this game only (before it starts). */

@@ -1274,6 +1274,8 @@ public class Decider {
             if (pending.isEmpty()) push(msg);
             else pending.add(msg);
         }
+        Onlookers w = onlookers;
+        if (w != null && player != null && player == game.getRegisteredPlayers().get(0)) w.tell(msg);   // every seat shows it; once for who watches
     }
 
     /** 0.3.3 (D44): the coin flip whose result Forge is telling right now (BridgeController.notifyOfValue), or null. */
@@ -1622,8 +1624,11 @@ public class Decider {
         if (paceEndAt > heldFrom) paceEndAt += ms;
     }
 
+    volatile Onlookers onlookers;   // fork: who only watches this game (null = it can't be watched)
+
     private void flushOtherSeats() {
         if (game == null) return;
+        if (onlookers != null) onlookers.asking(game);
         for (Decider d : otherSeats()) d.flushPending();
     }
 
@@ -1651,7 +1656,7 @@ public class Decider {
      *   AI blocking YOUR attack); combat damage 1800 (once per damage step; on your own turn only when an opponent
      *   blocked); plus a 400 beat between two consecutive actions of different kinds.
      * Only for actions by another player (never your own), times the client's "Opponent pace" (SmartStops.paceFactor:
-     * Fast 0.5 / Normal 1 / Relaxed 1.6), at most PACE_CAP_MS x the factor per turn (40 s at Normal).
+     * Fast 0.6 / Normal 1.4 / Relaxed 2.4), at most PACE_CAP_MS x the factor per turn (40 s at Normal).
      * No pause: smart stops off (tests, old clients), Instant animations ("animSpeed":0), Resolve all, End turn pressed this turn,
      * a card you always let resolve, mulligans and turn 0, game over, a disconnected seat. Out of the game (watching the
      * AIs finish): a short pause (SPECTATOR_FACTOR).
@@ -1666,6 +1671,24 @@ public class Decider {
     static final int PACE_LAND = 700, PACE_CAST = 1800, PACE_CREATURE = 1500, PACE_TARGETED = 2800, PACE_ABILITY = 1500,
             PACE_TRIGGER = 1300, PACE_RESOLVE = 1000, PACE_ATTACK = 3000, PACE_ATTACK_EACH = 350, PACE_ATTACK_MAX = 5000,
             PACE_BLOCK = 2500, PACE_DAMAGE = 1800, PACE_BEAT = 400;
+    /**
+     * fork: an AI takes a moment before it acts, as a person does ("everything happens really fast"): on top of the beat, from
+     * the end of the last pause on, a random part of these; and a turn it begins stays on screen for PACE_TURN. What a person
+     * does is shown at the old pace (HUMAN): they take their own time already.
+     */
+    static final int PACE_TURN = 900, THINK_LAND = 600, THINK_CAST = 1500, THINK_ATTACK = 1800;
+    private static final double HUMAN = 1 / 1.4;
+    private boolean presentHuman;
+    private final java.util.Random thinks = new java.util.Random();
+
+    static int thinkMs(String kind) {
+        return switch (kind) { case "land" -> THINK_LAND; case "cast", "ability", "block" -> THINK_CAST; case "attack" -> THINK_ATTACK; default -> 0; };
+    }
+
+    private boolean person(forge.game.player.PlayerView p) {
+        Player x = p == null ? null : game.getPlayer(p);
+        return watch == null && x != null && !(x.getController() instanceof forge.ai.PlayerControllerAi);
+    }
     /**
      * R19 pause (fix #13, owner: "as soon as the damage/effect is done, the arrow disappears and the game continues"): an
      * opponent's spell or ability resolving was held 400 ms (the beat, with its finished effect already on screen and its
@@ -1750,7 +1773,14 @@ public class Decider {
     /** Normal-pace pause (ms) a person needs to see this event, when another player did it; 0 = none. Sets presentKind. */
     private int presentationMs(GameEvent event, JsonObject details) {
         presentKind = "";
+        presentHuman = false;
         try {
+            if (event instanceof GameEventTurnBegan e) return byOpponent(e.turnOwner()) && !(presentHuman = person(e.turnOwner())) ? kind("turn", PACE_TURN) : 0;
+            if (event instanceof forge.game.event.GameEventLandPlayed e) presentHuman = person(e.player());
+            else if (event instanceof forge.game.event.GameEventSpellAbilityCast e) presentHuman = e.si() != null && person(e.si().getActivatingPlayer());
+            else if (event instanceof GameEventSpellResolved e) presentHuman = e.spell() != null && e.spell().getHostCard() != null && person(e.spell().getHostCard().getController());
+            else if (event instanceof forge.game.event.GameEventAttackersDeclared e) presentHuman = person(e.player());
+            else if (event instanceof GameEventBlockersDeclared e) presentHuman = person(e.defendingPlayer());
             if (event instanceof forge.game.event.GameEventLandPlayed e) return kind("land", byOpponent(e.player()) ? PACE_LAND : 0);
             if (event instanceof forge.game.event.GameEventSpellAbilityCast e) {
                 if (e.si() == null || e.sa() == null || !byOpponent(e.si().getActivatingPlayer())) return 0;
@@ -1839,9 +1869,12 @@ public class Decider {
         boolean differs = lastKindTurn == turn && !lastKind.isEmpty() && !lastKind.equals(k);
         lastKind = k;
         lastKindTurn = turn;
-        if (!differs) return 0;
+        int think = presentHuman || hasConceded() ? 0 : thinkMs(k);   // fork
+        if (think > 0) think = (int) (think * (0.4 + 0.6 * thinks.nextDouble()));
+        if (!differs && think == 0) return 0;
         if (turn != paceTurn) { paceTurn = turn; pacedThisTurn = 0; }
-        long ms = Math.min(Math.round(PACE_BEAT * f), turnCapMs(f) - pacedThisTurn);
+        if (presentHuman) f *= HUMAN;
+        long ms = Math.min(Math.round((differs ? PACE_BEAT : 0) * f + think * f), turnCapMs(f) - pacedThisTurn);
         if (ms < 40) return 0;
         pacedThisTurn += ms;
         return ms;
@@ -1853,6 +1886,7 @@ public class Decider {
         if (f <= 0) return 0;
         int turn = game.getPhaseHandler().getTurn();
         if (turn != paceTurn) { paceTurn = turn; pacedThisTurn = 0; }
+        if (presentHuman) f *= HUMAN;
         long ms = Math.min(Math.round(baseMs * f), turnCapMs(f) - pacedThisTurn);
         if (ms < 40) return 0;
         pacedThisTurn += ms;

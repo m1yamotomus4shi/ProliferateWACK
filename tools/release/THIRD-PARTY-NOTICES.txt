@@ -78,6 +78,8 @@ Icons, logo and brand art were drawn for Proliferate.
 The look "The Traveller's Study": textures made from CC0 1.0 photographs by Poly Haven (https://polyhaven.com). Fonts:
 Alegreya and Alegreya Sans, Copyright 2011 / 2013 The Alegreya and The Alegreya Sans Project Authors, SIL Open Font
 License 1.1; the licence texts are in home\web\app\assets\look (alegreya-OFL.txt, alegreyasans-OFL.txt).
+The other themes: textures made from CC0 1.0 photographs by Poly Haven as well. Font of "Frozen Citadel": Cinzel,
+Copyright 2020 The Cinzel Project Authors, SIL Open Font License 1.1 (cinzel-OFL.txt, same folder).
 
 Online services used at runtime (not bundled)
 ---------------------------------------------

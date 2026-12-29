@@ -14,27 +14,29 @@ import java.util.regex.Pattern;
  * What each player of a room chose for their cards. Held in memory only while the room is open: nothing is written to the
  * host's disk. A picture arrives in parts (a lobby message is at most 64 KB) as base64 and must be a small JPEG: a player's
  * page draws the chosen picture anew before sending it, which also drops what a photo says about where it was taken.
- *   {"type":"look","kind":"sleeve"|"mat","part":0,"of":3,"data":"..."}    of 0 = none any more
+ *   {"type":"look","kind":"face"|"sleeve"|"mat","part":0,"of":3,"data":"..."}    of 0 = none any more
+ *   {"type":"look","kind":"proxy","card":"Sol Ring","part":0,"of":2,"data":"..."}   the player's own picture for that card; of 0 and card "" = none for any card
  *   {"type":"look","kind":"style","foil":"off|marked|cmd|all","finish":"rainbow|galaxy|etched","tag":"..."}   sent last
  */
 final class Looks {
-    static final int MAX_SLEEVE = 160 * 1024, MAX_MAT = 480 * 1024, MAX_PARTS = 16, MAX_SIDE = 2048;   // base64 characters; pixels
+    static final int MAX_SLEEVE = 160 * 1024, MAX_MAT = 480 * 1024, MAX_FACE = 48 * 1024, MAX_PARTS = 16, MAX_SIDE = 2048, MAX_PROXY = 160 * 1024, MAX_PROXIES = 60;   // base64 characters; pixels
     private static final Pattern FOIL = Pattern.compile("off|marked|cmd|all"), FINISH = Pattern.compile("rainbow|galaxy|etched"),
             TAG = Pattern.compile("[A-Za-z0-9.-]{0,40}"), BASE64 = Pattern.compile("[A-Za-z0-9+/]*={0,2}");
 
     static final class Look {
         String name, foil = "marked", finish = "rainbow", tag = "";
         int matY = 50;   // 0.7.1: which part of the playmat shows where the frame is lower than the picture: 0 = its top, 100 = its bottom
-        final Map<String, String> pictures = new LinkedHashMap<>();   // "sleeve", "mat" -> base64
+        final Map<String, String> pictures = new LinkedHashMap<>();   // "face", "sleeve", "mat", "proxy|<card>" -> base64
         final Map<String, String[]> parts = new LinkedHashMap<>();
-        int rev;
+        final Map<String, Long> stamps = new LinkedHashMap<>();   // the same keys, "style" and "proxy|" (none any more) -> rev of the last change
     }
 
     private final Map<String, Look> looks = new LinkedHashMap<>();
-    private int rev;
+    private long rev = System.currentTimeMillis();   // not from 0: the host's page asks for what is newer than what it has, and that may be from the room before
+    private void stamp(Look l, String kind) { l.stamps.put(kind, ++rev); }
 
     /** Raised with every change (the host's page asks for the looks again when it moved). */
-    synchronized int rev() { return rev; }
+    synchronized long rev() { return rev; }
     synchronized String tag(String id) { Look l = looks.get(id); return l == null ? "" : l.tag; }
     synchronized void remove(String id) { if (looks.remove(id) != null) rev++; }
 
@@ -50,16 +52,24 @@ final class Looks {
             if (TAG.matcher(tag).matches()) l.tag = tag;
             int y = number(m, "matY");
             l.matY = y >= 0 && y <= 100 ? y : 50;
-            l.rev = ++rev;
+            stamp(l, kind);
             return kind;
         }
-        int max = kind.equals("sleeve") ? MAX_SLEEVE : kind.equals("mat") ? MAX_MAT : 0;
+        if (kind.equals("proxy")) {
+            String card = OnlineHost.str(m, "card");
+            if (card.length() > 160 || card.chars().anyMatch(Character::isISOControl)) throw new IllegalArgumentException("Unknown picture.");
+            if (card.isEmpty()) { l.pictures.keySet().removeIf(k -> k.startsWith("proxy|")); l.parts.keySet().removeIf(k -> k.startsWith("proxy|")); l.stamps.keySet().removeIf(k -> k.startsWith("proxy|")); stamp(l, "proxy|"); return "proxy|"; }
+            kind += "|" + card;
+            if (!l.pictures.containsKey(kind) && l.pictures.keySet().stream().filter(k -> k.startsWith("proxy|")).count() >= MAX_PROXIES) throw new IllegalArgumentException("Your friends see " + MAX_PROXIES + " of your proxies, no more.");
+            l.parts.keySet().removeIf(k -> k.startsWith("proxy|") && !k.equals("proxy|" + card));   // one after the other
+        }
+        int max = kind.startsWith("proxy|") ? MAX_PROXY : kind.equals("sleeve") ? MAX_SLEEVE : kind.equals("mat") ? MAX_MAT : kind.equals("face") ? MAX_FACE : 0;
         if (max == 0) throw new IllegalArgumentException("Unknown picture.");
         int of = number(m, "of"), part = number(m, "part");
         if (of == 0) {
             l.parts.remove(kind);
             l.pictures.remove(kind);
-            l.rev = ++rev;
+            stamp(l, kind);
             return kind;
         }
         String data = OnlineHost.str(m, "data");
@@ -75,7 +85,7 @@ final class Looks {
         String all = String.join("", parts);
         checkJpeg(all);
         l.pictures.put(kind, all);
-        l.rev = ++rev;
+        stamp(l, kind);
         return kind;
     }
 
@@ -84,7 +94,7 @@ final class Looks {
         List<JsonObject> out = new ArrayList<>();
         Look l = looks.get(id);
         if (l == null) return out;
-        for (String kind : new String[] {"style", "sleeve", "mat"}) {
+        for (String kind : new String[] {"style", "face", "sleeve", "mat"}) {
             if (only != null && !only.equals(kind)) continue;
             JsonObject o = new JsonObject();
             o.addProperty("type", "look");
@@ -101,7 +111,32 @@ final class Looks {
             }
             out.add(o);
         }
+        if (only == null || only.startsWith("proxy|")) for (String k : only == null ? List.copyOf(l.pictures.keySet()) : List.of(only)) {
+            if (!k.startsWith("proxy|")) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("type", "look");
+            o.addProperty("who", l.name);
+            o.addProperty("kind", "proxy");
+            o.addProperty("card", k.substring(6));
+            o.addProperty("data", l.pictures.getOrDefault(k, ""));
+            out.add(o);
+        }
         return out;
+    }
+
+    /** The host's own proxies, straight from their folder (Proxies.used). True = something changed. */
+    synchronized boolean proxies(String id, String name, Map<String, String> pictures) {
+        if (pictures.isEmpty() && !looks.containsKey(id)) return false;
+        Look l = looks.computeIfAbsent(id, k -> new Look());
+        l.name = name;
+        Map<String, String> now = new LinkedHashMap<>();
+        l.pictures.forEach((k, v) -> { if (k.startsWith("proxy|")) now.put(k.substring(6), v); });
+        if (now.equals(pictures)) return false;
+        l.pictures.keySet().removeIf(k -> k.startsWith("proxy|"));
+        l.stamps.keySet().removeIf(k -> k.startsWith("proxy|"));
+        stamp(l, "proxy|");
+        pictures.forEach((k, v) -> { l.pictures.put("proxy|" + k, v); stamp(l, "proxy|" + k); });
+        return true;
     }
 
     /** Every look but one player's own. */
@@ -111,12 +146,18 @@ final class Looks {
         return out;
     }
 
-    synchronized JsonObject view(String id) {
+    /** The others' looks for the host's page: what changed after since (0 = everything), in that order. */
+    synchronized JsonObject view(String id, long since) {
         JsonObject o = new JsonObject();
         o.addProperty("ok", true);
         o.addProperty("rev", rev);
         JsonArray a = new JsonArray();
-        others(id).forEach(a::add);
+        List<Map.Entry<Long, JsonObject>> all = new ArrayList<>();
+        looks.forEach((k, l) -> {
+            if (!k.equals(id)) l.stamps.forEach((kind, at) -> { if (at > since) for (JsonObject m : messages(k, kind)) all.add(Map.entry(at, m)); });
+        });
+        all.sort(Map.Entry.comparingByKey());
+        for (var e : all) a.add(e.getValue());
         o.add("looks", a);
         return o;
     }

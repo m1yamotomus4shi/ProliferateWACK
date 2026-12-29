@@ -1,6 +1,7 @@
 // Proliferate app shell: hash router, preferences applied to the page, server status, shortcuts. Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 import { api } from './common/api.js';
 import { loadAppSettings, countSession } from './common/store.js';
+import { loadProxies } from './common/proxies.js';   // fork: the player's own card pictures
 import { installCardPreview, toast, esc, icon, dialog } from './common/ui.js';
 import { startLeaveGuard, allowLeave } from './common/leaveguard.js';
 import { startRoomBar } from './common/room.js';   // fork: the way back to the room you are in
@@ -303,6 +304,7 @@ document.addEventListener('keydown', e => {
 applyAppSettings();
 countSession();
 installCardPreview();
+loadProxies();   // fork
 
 // 2026-12-18: the maker's mark. Seven quick clicks on the sidebar logo show who made Proliferate (NOTICE.md).
 (() => {

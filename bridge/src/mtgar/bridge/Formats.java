@@ -709,7 +709,7 @@ public final class Formats {
         boolean team = rules.hasSharedTeamTurns();
         boolean brawl = rules.hasAppliedVariant(GameType.Brawl), oath = rules.hasAppliedVariant(GameType.Oathbreaker);
         if (!pc && !ae && !team && !brawl && !oath) return;
-        PlayerView pv = viewer.getView();
+        PlayerView pv = ViewJson.eyes(viewer);
         JsonObject o = new JsonObject();
         o.addProperty("format", brawl ? "brawl" : oath ? "oathbreaker" : rules.hasAppliedVariant(GameType.Commander) ? "commander" : "constructed");
         Watcher w = WATCHERS.get(game);
@@ -733,7 +733,7 @@ public final class Formats {
             int rolls = game.getPhaseHandler().getPlanarDiceSpecialActionThisTurn();
             o.addProperty("dieRollsThisTurn", rolls);
             o.addProperty("dieCost", rolls);   // {X}: X = rolls already taken this turn
-            o.addProperty("canRollNow", turn != null && turn.getId() == viewer.getId());
+            o.addProperty("canRollNow", turn != null && viewer != null && turn.getId() == viewer.getId());
             JsonObject decks = new JsonObject();
             for (Player p : game.getRegisteredPlayers()) decks.addProperty(p.getName(), p.getCardsIn(ZoneType.PlanarDeck).size());
             o.add("planarDeckSizes", decks);
@@ -770,7 +770,7 @@ public final class Formats {
                     return x;
                 });
                 t.getAsJsonArray("players").add(p.getName());
-                if (p.getId() == viewer.getId() || p.sameTeam(viewer)) t.addProperty("yours", true);
+                if (viewer != null && (p.getId() == viewer.getId() || p.sameTeam(viewer))) t.addProperty("yours", true);
                 if (team) {   // one life total and one poison count for the team (CR 810.4)
                     t.addProperty("life", p.getLife());
                     t.addProperty("poison", p.getPoisonCounters());
@@ -781,7 +781,7 @@ public final class Formats {
             teams.values().forEach(ta::add);
             o.add("teams", ta);
             JsonArray allies = new JsonArray();
-            for (Player p : game.getRegisteredPlayers()) if (p.getId() != viewer.getId() && p.sameTeam(viewer)) allies.add(p.getName());
+            if (viewer != null) for (Player p : game.getRegisteredPlayers()) if (p.getId() != viewer.getId() && p.sameTeam(viewer)) allies.add(p.getName());
             o.add("allies", allies);
         }
         v.add("variant", o);

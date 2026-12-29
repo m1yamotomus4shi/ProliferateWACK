@@ -16,6 +16,7 @@ import { beginnerTipsOn, setBeginnerTips } from '../table/tips.js';   // R15 new
 
 import { lang, LANGS } from '../common/lang.js';   // fork
 import { autoShorten } from '../common/compact.js';   // fork
+import { lookTiles } from '../common/themes.js';   // fork
 import { openLooks } from '../common/looksui.js';
 import { PING_BUTTONS } from '../table/ping.js';
 
@@ -75,8 +76,10 @@ export function render(view, params = {}) {
             <div><div class="small dim" style="margin-bottom:6px">My turn</div><div class="step-grid">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" data-which="myStops" ${play.stops.myStops.includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div></div>
             <div><div class="small dim" style="margin-bottom:6px">Opponents' turns</div><div class="step-grid">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" data-which="theirStops" ${play.stops.theirStops.includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div></div>
           </div>
-          <div class="set-row"><div class="lbl"><b>Opponent pace</b><span>How long each opponent action (attack, target, spell resolving) stays on screen. The AI still thinks at full speed.</span></div>
+          <div class="set-row"><div class="lbl"><b>Opponent pace</b><span>How long the AI takes before it acts, and how long each opponent action (attack, target, spell resolving) stays on screen.</span></div>
             <div class="seg" role="group" aria-label="Opponent pace" id="oppPace">${[['fast', 'Fast'], ['normal', 'Normal'], ['relaxed', 'Relaxed']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(play.stops.oppPace || 'normal') === v}">${l}</button>`).join('')}</div></div><!-- R19 screens: the same segmented control as every other choice on this page (was the page's only drop-down) -->
+          <div class="set-row"><div class="lbl"><b>AI players in the chat</b><span>They chat, answer you and make deals: ask one for a truce, or for help against somebody. In a game with friends the host's choice counts.</span></div>
+            <div class="seg" role="group" aria-label="AI players in the chat" id="aiTalk">${[['on', 'Talk'], ['answers', 'Only answer'], ['off', 'Quiet']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(play.stops.aiTalk || 'on') === v}">${l}</button>`).join('')}</div></div><!-- fork -->
         </section>
 
         <section class="panel" data-m-fold id="s-auto" aria-labelledby="h-auto">
@@ -97,7 +100,7 @@ export function render(view, params = {}) {
           <h2 id="h-display">Display</h2>
           ${seg('lang', 'Language', 'Menus, the table and the cards. At a table with friends everyone has their own language.', LANGS.map(([v, l]) => [v, l]), app.lang || 'auto')}<!-- fork -->
           ${lang === 'en' ? '' : sw('langPics', 'Card pictures in this language', 'Pictures of cards printed in your language, from Scryfall. Many are less sharp, and cards without one keep the English picture.', !!app.langPics)}
-          ${seg('look', 'Look', "The Traveller's Study: wood, felt and parchment. Classic: the dark blue look from before. High contrast always uses Classic.", [['study', 'Study'], ['classic', 'Classic']], app.look || 'study')}
+          <div class="set-row theme-row"><div class="lbl"><b>Theme</b><span>How the whole app and the table look. High contrast always uses Classic.</span></div>${lookTiles(app.look)}</div><!-- fork -->
           ${seg('animSpeed', 'Animation speed', 'How fast cards move and panels slide.', [[0.5, '0.5×'], [1, '1×'], [2, '2×'], [0, 'Instant']], app.animSpeed)}
           ${seg('cmdEntrance', 'Commander entrance', "When anyone's commander is cast, its card is shown large for a moment, wrapped in a swirl of its colours.", [['full', 'Full'], ['short', 'Short'], ['off', 'Off']], app.cmdEntrance || 'full')}<!-- R19 commander -->
           ${seg('cardSize', 'Card size', 'Hand, previews and sample hands.', [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']], app.cardSize)}
@@ -169,6 +172,7 @@ export function render(view, params = {}) {
     </div>`;
   const $ = s => view.querySelector(s);
   view.querySelectorAll('[data-looks]').forEach(b => { b.onclick = () => openLooks(b.dataset.looks); });   // fork
+  view.querySelector('.theme-tiles').onclick = e => { const b = e.target.closest('[data-theme]'); if (b) { lookSet({ detail: { key: 'look', value: b.dataset.theme } }); saveApp(); } };   // fork
   $('#pingButton').onchange = e => { play.pingButton = e.target.value; savePlay(); };
   const savePlay = () => savePlaySettings(play);
   const saveApp = () => { saveAppSettings(app); applyAppSettings(app); };
@@ -177,6 +181,7 @@ export function render(view, params = {}) {
   const lookSet = e => {
     const { key, value } = e.detail;
     if (key === 'hurt') play.hurt = value; else app[key] = value;
+    if (key === 'look') view.querySelectorAll('[data-theme]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === value)));
     view.querySelectorAll(`[data-seg="${key}"] button[data-v]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(value))));
   };
   window.addEventListener('look-setting', function on(e) { if (view.isConnected) lookSet(e); else window.removeEventListener('look-setting', on); });
@@ -199,6 +204,14 @@ export function render(view, params = {}) {
     if (!b) return;
     play.stops.oppPace = b.dataset.v;
     $('#oppPace').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    savePlay();
+  };
+
+  $('#aiTalk').onclick = e => {   // fork
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    play.stops.aiTalk = b.dataset.v;
+    $('#aiTalk').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     savePlay();
   };
 

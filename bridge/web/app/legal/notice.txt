@@ -29,6 +29,11 @@ It stays under the GPL-3.0-or-later (see `LICENSE`).
 - **The look "The Traveller's Study"** (0.7.1): wood, felt, leather and planks made from CC0 (public domain) photographs by Poly Haven
   (american_walnut_veneer, leather_white, oak_wood_planks); map, parchment, vines and brass drawn for this app. Fonts: Alegreya and Alegreya Sans, by the Alegreya
   Project Authors, SIL Open Font License 1.1 (texts beside the fonts in `bridge/web/app/assets/look`).
+- **The themes "Frozen Citadel", "Old Kingdom", "Moonlit Grove", "Ember Forge" and "Star Tower"**: textures made from CC0 (public
+  domain) photographs by Poly Haven (bark_willow, blue_metal_plate, castle_brick_07, dark_rock, dark_wooden_planks, forest_leaves_02, japanese_stone_wall, leather_red_02,
+  leather_red_03, rock_boulder_cracked, rock_face_03, rock_tile_floor, rusty_metal_02, velour_velvet);
+  scenes, frames, ornaments and the profile picture emblems drawn for this app. No art, logo or font of any other game is used. Font of
+  "Frozen Citadel": Cinzel, by the Cinzel Project Authors, SIL Open Font License 1.1 (`cinzel-OFL.txt`, beside the others).
 - **The app in Spanish** (0.7.5): the app's own texts were translated for this version. **Spanish card database** (names, types and
   rules text of more than 30,000 cards) and the rules engine's messages: the Forge project's Spanish translation files and their
   translators (`cardnames-es-ES.txt`, `es-ES.properties` in `forge-gui/res/languages`, GPL-3.0). The official Spanish card texts are

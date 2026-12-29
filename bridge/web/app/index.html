@@ -18,8 +18,8 @@
 <link rel="stylesheet" href="online.css"><!-- R10: Play with friends (views/online.js) -->
 <link rel="stylesheet" href="common/a11y.css"><!-- R10: text size + high contrast for the shell and the table (keyed on <html>) -->
 <link rel="stylesheet" href="mobile.css"><!-- R21 mscreens: phone / tablet / touch layout, scoped to html.mobile / .phone / .tablet / .touch (common/device.js) -->
-<link rel="stylesheet" href="common/look.css" id="look"><!-- fork 0.7.1: the Traveller's Study; always the last stylesheet. Off = "Classic" (Settings, Display) and High contrast -->
-<script>try { const s = JSON.parse(localStorage.getItem('app.settings')) || {}; if (s.look === 'classic' || s.highContrast) document.getElementById('look').disabled = true; } catch { /* first start */ }
+<link rel="stylesheet" href="common/look.css" id="look"><!-- fork 0.7.1: the Traveller's Study; always the last stylesheet; the others: common/themes.js. Off = "Classic" and High contrast -->
+<script>try { const s = JSON.parse(localStorage.getItem('app.settings')) || {}; const l = document.getElementById('look'); if (s.look === 'classic' || s.highContrast) l.disabled = true; else if (/^(frost|realm|keep|warcamp|grove|forge|arcane)$/.test(s.look)) l.href = `common/look-${s.look}.css`; } catch { /* first start */ }
   try { const l = (JSON.parse(localStorage.getItem('app.settings')) || {}).lang || 'auto'; if (l === 'es' || l === 'auto' && /^es\b/i.test(navigator.language || '')) { document.documentElement.classList.add('lang-wait'); setTimeout(() => document.documentElement.classList.remove('lang-wait'), 3000); } } catch { /* first start */ }   // fork: no flash of English
 </script>
 <script src="common/prefsync.js"></script><!-- R9: saved settings mirror; must run before any module reads localStorage -->

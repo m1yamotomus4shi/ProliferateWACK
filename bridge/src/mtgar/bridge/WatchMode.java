@@ -85,14 +85,14 @@ final class WatchMode {
     private volatile boolean dirty = false;
     private java.lang.ref.WeakReference<Decider> decider = new java.lang.ref.WeakReference<>(null);
 
-    /** The pacing multiplier (Decider.paceFactor): Slow 1.6, Normal 1, Fast 0.5; "instant" (tests) and leaving = none. */
+    /** The pacing multiplier (Decider.paceFactor): as SmartStops.PACES (fork); "instant" (tests) and leaving = none. */
     double factor() {
         if (leaving) return 0;
         return switch (speed) {
-            case "slow" -> 1.6;
-            case "fast" -> 0.5;
+            case "slow" -> SmartStops.PACES.get("relaxed");
+            case "fast" -> SmartStops.PACES.get("fast");
             case "instant" -> 0;
-            default -> 1.0;
+            default -> SmartStops.PACES.get("normal");
         };
     }
 

@@ -167,3 +167,8 @@ dialog.lk::backdrop { background: rgba(3, 5, 12, .66); }
 .lk-matset input[type=range] { width: min(320px, 100%); accent-color: #f4b860; } .lk-btns { display: flex; flex-wrap: wrap; gap: 8px; } .lk-btns [hidden] { display: none; }
 .lk-tel { display: grid; justify-items: center; gap: 4px; } .lk-tel canvas { width: 172px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .2); } .lk-tel small { color: #a5b0c6; }
 .lk-file { cursor: pointer; } .lk-file input { position: absolute; width: 1px; height: 1px; opacity: 0; } .lk-file:focus-within { outline: 2px solid #f4b860; outline-offset: 2px; }
+/* the profile picture (common/faces.js) */
+.lk-badge { position: absolute; right: 16px; bottom: 14px; width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .45); background: center / cover; box-shadow: 0 2px 8px #000a; z-index: 2; } .lk-badge[hidden] { display: none; }
+.lk-crop canvas.lk-face { width: 220px; border-radius: 50%; }
+.lk[data-tab="theme"] .lk-all { grid-template-columns: minmax(0, 1fr); } .lk[data-tab="theme"] .lk-all > :first-child { display: none; }
+.lk-tabs { flex-wrap: wrap; }

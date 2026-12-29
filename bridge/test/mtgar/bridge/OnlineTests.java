@@ -538,7 +538,11 @@ final class OnlineTests {
             check(gus.nextOfType("chat", 5000) != null, "lobby chat reaches the other friend");
             Ws extra = Ws.open(lanBase + "/r/" + code);
             extra.send(obj("{'type':'hello','room':'" + code + "','name':'Late'}"));
-            check(extra.nextOfType("refused", 5000) != null, "a third friend is refused: the room is full");
+            // fork: a third friend takes the AI's place; the AI is back when they go. A fourth would be asked to watch (SpectatorTests)
+            check(extra.nextOfType("lobby", 5000) != null && hostSeat(on, "Late") != null, "a third friend takes the AI's place");
+            extra.send(obj("{'type':'leave'}"));
+            waitFor(() -> hostSeat(on, "Late") == null, 5000, "and leaves again");
+            check("ai".equals(ScriptPolicy.str(on.hostView().getAsJsonArray("seats").get(3).getAsJsonObject(), "kind")), "the AI has its seat again");
             waitFor(() -> {
                 int ready = 0;
                 for (var s : on.hostView().getAsJsonArray("seats")) if ("friend".equals(ScriptPolicy.str(s.getAsJsonObject(), "kind")) && s.getAsJsonObject().get("ready").getAsBoolean()) ready++;

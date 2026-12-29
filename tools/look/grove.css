@@ -1,0 +1,9 @@
+.btn, .tw-ibtn, .tw-table .tw-btnrow .tw-btn { color: #effff9; border-color: #0d0718; }
+.hero h1 em { filter: drop-shadow(0 0 12px rgba(143, 245, 210, .4)); }
+.btn.primary, .tw-primary-btn.tw-ready { box-shadow: var(--gold-edge), 0 0 18px rgba(143, 245, 210, .35); }
+/* what drifts by: one tile that only moves (no painting), behind the pages and very faintly over the table; it stands still on a phone (battery) */
+body::after, .tw-table::after { content: ""; display: block; position: fixed; inset: -560px 0 0; z-index: -1; pointer-events: none; background: url("../assets/look/grove/fx.svg") 0 0 / 560px 560px; opacity: .8; animation: look-drift 70s linear infinite reverse; }
+.tw-table::after { position: absolute; z-index: 0; opacity: .2; }
+@keyframes look-drift { to { transform: translate3d(0, 560px, 0); } }
+:root:is(.reduce-motion, .phone) :is(body, .tw-table)::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { :root:not(.motion-ok) :is(body, .tw-table)::after { animation: none !important; } }

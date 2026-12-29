@@ -20,7 +20,7 @@ function line() {
     const L = guest.state.lobby, s = guest.state.status;
     if (!L) return s === 'reconnecting' ? 'Connecting to your room again…' : 'Connecting to your room…';
     const me = L.seats.find(x => x.you) || {};
-    return `<b>You're in ${esc(L.host)}'s room</b> <span>${s === 'reconnecting' ? 'connecting again…' : me.ready ? 'you said you are ready' : 'you are not ready yet'}</span>`;
+    return `<b>You're in ${esc(L.host)}'s room</b> <span>${s === 'reconnecting' ? 'connecting again…' : L.watching ? "you're watching" : me.ready ? 'you said you are ready' : 'you are not ready yet'}</span>`;
   }
   if (host) {
     const friends = host.seats.filter(x => x.kind === 'friend'), ready = friends.filter(x => x.ready).length;

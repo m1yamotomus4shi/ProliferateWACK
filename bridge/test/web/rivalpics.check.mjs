@@ -29,6 +29,6 @@ export default async ({ eq, page, root }) => {
     eq('kept with the settings', /^(app|play|stackwise|tw|updates)\.[A-Za-z0-9_.\-]{1,100}$/.test([...kept.keys()].find(k => /aiPics/.test(k))), true);
     const src = f => fs.readFileSync(path.join(root, 'bridge/web/app', f), 'utf8');
     eq('no request with it', /fetch|XMLHttp|sendBeacon|api\./.test(src('common/rivalpics.js').replace(/\/\/.*/g, '')), false);
-    eq('the table draws it: tab, board and turn; not at a friend\'s table', [src('table/table.js').split('faceOf(').length - 1, /const faceOf = name => \(!isRemote && picHtml\(picNamed\(name\)\)\) \|\| esc\(initials\(name\)\)/.test(src('table/table.js'))], [4, true]);
+    eq('the table draws it: tab, board and turn, now and when a player\'s own picture comes in; (a spectator\'s place shows whom they sit behind too); not at a friend\'s table', [src('table/table.js').split('faceOf(').length - 1, /const faceOf = name => faceHtml\(name, false\) \|\| \(!isRemote && picHtml\(picNamed\(name\)\)\) \|\| esc\(initials\(name\)\)/.test(src('table/table.js'))], [7, true]);
   } finally { for (const [k, d] of Object.entries(was)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
 };

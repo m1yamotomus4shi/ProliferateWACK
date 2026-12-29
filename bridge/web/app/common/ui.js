@@ -174,7 +174,7 @@ function showPreview(target, x, y) {
   }
   if (previewFor !== target) {
     previewEl.innerHTML = '';
-    previewEl.appendChild(cardImage({ name, set: target.dataset.set, art: target.dataset.art }, { width: 250 }));
+    previewEl.appendChild(cardImage({ name, set: target.dataset.set, art: target.dataset.art, collectorNumber: target.dataset.num, exact: target.dataset.num != null }, { width: 250 }));
     previewFor = target;
   }
   placePreview(x, y);

@@ -384,7 +384,7 @@ export function createDialogs(ctx) {
   function zoneOf(c, d) {
     if (!c) return null;
     for (const p of ctx.state?.players || []) for (const z of Object.keys(ZONES)) {
-      if ((p[z] || []).some(x => x.id === c.id)) return (p.name === ctx.me ? 'Your ' : p.name + '’s ') + ZONES[z];
+      if ((p[z] || []).some(x => x.id === c.id)) return (p.name === ctx.you ? 'Your ' : p.name + '’s ') + ZONES[z];
     }
     if ((ctx.state?.stack || []).some(x => x.source?.id === c.id)) return 'On the stack';
     if (/librar/i.test(d?.prompt || '')) return 'Library';

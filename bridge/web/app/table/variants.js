@@ -109,7 +109,7 @@ export function createVariants(ctx, root) {
 
   function planeSection(v, s, die) {
     const sec = el('section', 'tw-vsec tw-vplanes');
-    const who = v.planarController === ctx.me ? 'you' : v.planarController;
+    const who = v.planarController === ctx.you ? 'you' : v.planarController;
     const head = el('div', 'tw-vhead', `<b>Plane</b>${who ? `<small>planar controller: ${esc(who)}</small>` : ''}`);
     sec.append(head);
     const row = el('div', 'tw-vrow');
@@ -126,7 +126,7 @@ export function createVariants(ctx, root) {
       btn.onclick = ev => { ev.stopPropagation(); roll(); };
       sec.append(btn);
       const lr = v.lastRoll;
-      if (lr) sec.append(el('div', 'tw-vlast tw-vroll-' + esc(lr.result), `${esc(lr.player === ctx.me ? 'You' : lr.player || '?')} rolled <b>${esc(ROLL_WORD[lr.result] || lr.result)}</b>${lr.turn !== s.turn ? ` <small>(turn ${lr.turn})</small>` : ''}`));
+      if (lr) sec.append(el('div', 'tw-vlast tw-vroll-' + esc(lr.result), `${esc(lr.player === ctx.you ? 'You' : lr.player || '?')} rolled <b>${esc(ROLL_WORD[lr.result] || lr.result)}</b>${lr.turn !== s.turn ? ` <small>(turn ${lr.turn})</small>` : ''}`));
     }
     return sec;
   }
@@ -134,7 +134,7 @@ export function createVariants(ctx, root) {
   function schemeSection(v, s) {
     const sec = el('section', 'tw-vsec tw-vschemes');
     const ae = v.archenemy;
-    sec.append(el('div', 'tw-vhead', `${SCHEME_SVG}<b>Archenemy: ${esc(ae === ctx.me ? 'You' : ae || '?')}</b>${v.schemeDeckSize != null ? `<small>scheme deck: ${v.schemeDeckSize}</small>` : ''}`));
+    sec.append(el('div', 'tw-vhead', `${SCHEME_SVG}<b>Archenemy: ${esc(ae === ctx.you ? 'You' : ae || '?')}</b>${v.schemeDeckSize != null ? `<small>scheme deck: ${v.schemeDeckSize}</small>` : ''}`));
     const row = el('div', 'tw-vrow');
     const fresh = v.lastScheme || null;   // the latest scheme stays shown until the next one (pulses on its own turn)
     const isNew = !!fresh && fresh.turn === s.turn;
@@ -158,7 +158,7 @@ export function createVariants(ctx, root) {
     const sec = el('section', 'tw-vsec tw-vteams');
     sec.append(el('div', 'tw-vhead', `${TEAM_SVG}<b>Teams</b><small>shared life</small>`));
     for (const t of v.teams || []) {
-      const names = t.players.map(n => (n === ctx.me ? 'You' : n)).join(' + ');
+      const names = t.players.map(n => (n === ctx.you ? 'You' : n)).join(' + ');
       sec.append(el('div', `tw-vteam ${t.yours ? 'tw-vteam-mine' : 'tw-vteam-them'}${t.out ? ' tw-vteam-out' : ''}`,
         `<span>${t.yours ? 'Your team' : 'Rivals'}: ${esc(names)}</span><b title="Shared team life">${t.life ?? '?'}</b>${t.poison ? `<small title="Shared poison counters">☠${t.poison}</small>` : ''}`));
     }

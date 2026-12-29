@@ -10,6 +10,7 @@
 import { url as apiUrl } from './api.js';
 import { peekCard } from './cards.js';
 import { langPrint, picsLang } from './lang.js';   // fork
+import { myProxy } from './proxies.js';   // fork
 
 const SS_KEY = 'stackwise.img.v2';
 const cache = new Map();          // key -> url | 'none'
@@ -41,16 +42,16 @@ function scryfallSlot() {
 }
 
 // t = {transient}: set when the answer was no answer (network error, Scryfall busy 429 or failing 5xx), not "not found"
-async function scryJson(path, t) {
+export async function scryJson(path, t, body) {
   await scryfallSlot();
   try {
-    const r = await fetch('https://api.scryfall.com' + path, { headers: { Accept: 'application/json' } });
+    const r = await fetch('https://api.scryfall.com' + path, body ? { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { Accept: 'application/json' } });
     if (!r.ok) { if (t && (r.status === 429 || r.status >= 500)) t.transient = true; return null; }
     return await r.json();
   } catch { if (t) t.transient = true; return null; }
 }
 
-function imageOf(j, name, version) {
+export function imageOf(j, name, version) {
   if (!j) return null;
   if (j.image_uris && j.image_uris[version]) return j.image_uris[version];
   const faces = j.card_faces || [];
@@ -139,6 +140,7 @@ function printing(card) {
       text: card.text, colors: card.colors || [], basePower: card.basePower, baseToughness: card.baseToughness,
       power: card.power, toughness: card.toughness };
   }
+  if (card.exact) return { name: card.name, set: card.set || '', collectorNumber: card.collectorNumber || '', art: card.art ?? '', token: false };   // fork: this very printing
   const mine = !card.token && listed.get(card.name);
   if (mine) return { name: card.name, ...mine, token: false };
   const known = !card.set || !card.collectorNumber ? peekCard(card.name) : null;
@@ -196,6 +198,7 @@ async function resolveRetry(c, version) {
 export function imageUrl(card, version = 'normal') {
   // R15 live-owner: a hidden card has no picture (it asked Scryfall for "(hidden)": a 404 in the console)
   if (!card || !card.name || /^\(hidden( card)?\)$/i.test(card.name)) return Promise.resolve(null);
+  if (version === 'normal' && !card.real && !card.token) { const u = myProxy(card.name); if (u) return Promise.resolve(u); }   // fork (real: the printed card is wanted)
   const c = printing(card);
   const key = c.scriptToken ? `${version}|tok2|${c.name}|${c.imageKey}|${c.tokenSet}|${c.tokenNumber}|${c.colors.join('')}|${c.tokenPT || ''}`
     : `${version === 'normal' && picsLang() ? picsLang() + '|' : ''}${version}|${c.name}|${c.set}|${c.collectorNumber}|${c.art}`;

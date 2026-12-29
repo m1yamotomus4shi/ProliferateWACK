@@ -2,15 +2,23 @@
 <!-- Proliferate fork: YouTube's player for "music together" (common/musicbox.js). GPL-3.0-or-later; see NOTICE.md.
      YouTube refuses nearly every song on a page whose address is a number (http://127.0.0.1, where the app lives), and plays
      them on http://localhost: the same computer, the same server. So the app shows this page, from there, in a frame. It only
-     passes messages on between the app and YouTube's player. -->
+     passes messages on between the app and YouTube's player. With win=1 it is a small window of its own instead, which the player can
+     minimise: YouTube's rules don't let an app hide its player, but where a window stands is the player's own choice. -->
 <html lang="en"><head><meta charset="utf-8"><title>Music player</title><meta name="referrer" content="strict-origin-when-cross-origin">
-<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; } iframe { display: block; width: 100%; height: 100%; border: 0; }</style></head><body>
+<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; } iframe { display: block; width: 100%; height: 100%; border: 0; }
+  body.win { display: flex; flex-direction: column; color: #e8dcc4; font: 13px/1.4 system-ui, sans-serif; background: #17110b; } body.win iframe { flex: 1; min-height: 200px; } p { margin: 0; padding: 7px 10px; } .none { flex: 1; display: grid; place-items: center; }</style></head><body>
 <script type="module">
 const PLAYER = 'https://www.youtube-nocookie.com';
 const q = new URLSearchParams(location.search), v = q.get('v') || '', list = q.get('list') || '';
+const own = q.get('win') === '1' && parent === window, host = own ? opener : parent, song = q.get('n') || '';
 let app = null;
 try { const o = new URL(q.get('app')); if (/^(127\.0\.0\.1|localhost)$/.test(o.hostname) && o.port === location.port) app = o.origin; } catch { /* not the app */ }
-if (app && parent !== window && (/^[\w-]{11}$/.test(v) || /^[\w-]{10,64}$/.test(list))) {
+if (own) {   // gone with the app
+  document.title = q.get('title') || 'Music'; document.body.className = 'win'; document.documentElement.lang = q.get('lang') || 'en';
+  setInterval(() => { if (!host || host.closed) close(); }, 1000);
+  if (!v) document.body.append(Object.assign(document.createElement('div'), { className: 'none', textContent: q.get('none') || '' }));
+}
+if (app && host && host !== window && (/^[\w-]{11}$/.test(v) || /^[\w-]{10,64}$/.test(list))) {
   const f = document.createElement('iframe');
   f.title = 'YouTube player';
   f.allow = 'autoplay; encrypted-media';
@@ -20,9 +28,10 @@ if (app && parent !== window && (/^[\w-]{11}$/.test(v) || /^[\w-]{10,64}$/.test(
   if (!v) { o.set('listType', 'playlist'); o.set('list', list); }
   f.src = `${PLAYER}/embed/${v || 'videoseries'}?${o}`;
   addEventListener('message', e => {
-    if (e.source === f.contentWindow && e.origin === PLAYER) parent.postMessage(e.data, app);
-    else if (e.source === parent && e.origin === app) f.contentWindow.postMessage(e.data, PLAYER);
+    if (e.source === f.contentWindow && e.origin === PLAYER) host.postMessage(own ? { n: song, data: e.data } : e.data, app);   // n: the page before may still have something to say
+    else if (e.source === host && e.origin === app) f.contentWindow.postMessage(e.data, PLAYER);
   });
   document.body.append(f);
+  if (own) document.body.append(Object.assign(document.createElement('p'), { textContent: q.get('say') || '' }));
 }
 </script></body></html>

@@ -92,11 +92,14 @@ public final class AppServer {
     }
 
     /** wsPort = the game WebSocket's port (TesterServer --ws-port, default 7779). */
+    final Proxies proxies;   // fork: the player's own card pictures
+
     AppServer(File myDecks, Path webDir, int wsPort) {
         this.myDecks = myDecks;
         this.wsPort = wsPort;
         File parent = myDecks.getAbsoluteFile().getParentFile();
         this.prefs = new Prefs((parent == null ? myDecks.getAbsoluteFile() : parent).toPath().resolve("prefs.json"));
+        this.proxies = new Proxies((parent == null ? myDecks.getAbsoluteFile() : parent).toPath().resolve("proxies"));   // fork
         this.value = new ValuePack(myDecks, webDir.resolve("app").toAbsolutePath().normalize());   // R10 value pack
         this.appDir = webDir.resolve("app").toAbsolutePath().normalize();
         this.windowPage = webDir.resolve("window.html").toAbsolutePath().normalize();
@@ -252,6 +255,9 @@ public final class AppServer {
             }
             if (out == null) return false;
             json(ex, out);
+        } else if (path.equals("/api/deck/proxy.jpg")) {   // fork
+            byte[] pic = proxies.picture(query(ex, "name"));
+            send(ex, pic == null ? 204 : 200, "image/jpeg", pic == null ? new byte[0] : pic, pic == null ? "no-store" : "max-age=86400");
         } else if (path.startsWith("/api/deck/") || path.startsWith("/api/game/") || path.equals("/api/card")
                 || path.startsWith("/api/practice/")) {   // R10 goldfish: /api/practice/cards (sandbox card names)
             JsonObject out;
@@ -284,6 +290,14 @@ public final class AppServer {
             return deleteDeck(body(ex));
         } else if (path.equals("/api/deck/restore") && method.equals("POST")) {
             return restoreDeck(body(ex));
+        } else if (path.equals("/api/deck/proxies")) {   // fork: "Convert to proxy"
+            if (!method.equals("POST")) return proxies.list();
+            JsonObject out = proxies.change(body(ex));
+            OnlineHost o = online;
+            if (o != null) o.proxiesChanged();
+            return out;
+        } else if (path.equals("/api/deck/printings")) {   // fork: "Change art"
+            return Printings.of(query(ex, "name"));
         } else if (path.equals("/api/card")) {
             return card(query(ex, "name"));
         } else if (path.equals("/api/game/start") && method.equals("POST")) {
@@ -1628,6 +1642,13 @@ public final class AppServer {
         return s != null && s.running() && s.tokens != null && token != null && s.tokens.contains(token);
     }
 
+    /** fork: the key to watch the friends' game that runs (WebSocketServer.watch), null = none runs. */
+    String watchKey() {
+        GameSession s = game;
+        WebSocketServer w = s == null || !s.running() || s.tokens == null ? null : s.ws;
+        return w == null ? null : w.watchKey;
+    }
+
     /** 0.7.1: the turn clock of the friends' game that runs, in minutes (0 = off). */
     void turnClock(int minutes) {
         GameSession s = game;
@@ -1645,6 +1666,18 @@ public final class AppServer {
     JsonObject friendsResult() {
         GameSession s = game;
         return s == null || s.tokens == null ? null : s.lastResult;
+    }
+
+    /** fork: the AIs of the running friends' game, null = none that talk. */
+    TableTalk talk() {
+        GameSession s = game;
+        return s == null || s.tokens == null || !s.running() ? null : s.talk;
+    }
+
+    /** fork: the name somebody has in the running game, null = no such seat. */
+    String nameAt(int seat) {
+        GameSession s = game;
+        return s == null || seat < 1 || seat > s.names.size() ? null : s.names.get(seat - 1);
     }
 
     /** 0.7.0: a message for the host's own table in a friends' game (chat); friends get theirs from OnlineHost. */
@@ -1713,6 +1746,7 @@ public final class AppServer {
         Runnable ended;
         WebSocketServer ws;
         StoppableChannel human;
+        volatile TableTalk talk;   // fork: what the AIs say, null = nothing
         Thread runner;
         /** R10 value pack: game-start options, seat 1's deck spec (for records), you were out before a stop. */
         volatile AiStyles.Setup setup = AiStyles.Setup.NONE;
@@ -1803,6 +1837,8 @@ public final class AppServer {
                         s.start();
                         ws = s;
                         human = new StoppableChannel(seat);
+                        if (tokens != null) human.onlookers = s.onlookers;   // fork
+                        human.talk = talk = tableTalk(s);
                         for (StoppableChannel r : remotes) if (r != null) r.host = human;
                         if (watch) WatchMode.register(human);   // R18 watch: before the runner starts (LiveGame reads it)
                         break;
@@ -1818,6 +1854,47 @@ public final class AppServer {
             runner = new Thread(this::run, "app-game");
             runner.setDaemon(true);
             runner.start();
+        }
+
+        /** fork: the AIs of this game talk: in the room's chat, or in one of its own when you play alone. */
+        private TableTalk tableTalk(WebSocketServer s) {
+            if (watch || practice) return null;
+            List<String> ais = new ArrayList<>(), people = new ArrayList<>();
+            for (int i = 0; i < names.size(); i++) (person(i) ? people : ais).add(names.get(i));
+            if (ais.isEmpty()) return null;
+            java.util.Deque<JsonObject> log = new java.util.ArrayDeque<>();   // alone: what was said
+            java.util.function.Consumer<JsonObject> alone = m -> {
+                synchronized (log) { log.addLast(m); while (log.size() > 40) log.removeFirst(); }
+                s.tell(1, m);
+            };
+            TableTalk t = new TableTalk(ais, people, new TableTalk.Out() {
+                @Override public void say(String ai, String text, String to) {
+                    if (tokens == null) alone.accept(OnlineHost.chatMessage(ai, text, to, true));
+                    else { OnlineHost o = online; if (o != null) o.aiSays(ai, text, to); }
+                }
+                @Override public void table(String person, JsonObject talk) { s.tell(names.indexOf(person) + 1, talk); }
+            });
+            if (tokens == null) s.setChat(m -> {
+                if (m.has("log")) {
+                    JsonObject o = new JsonObject();
+                    o.addProperty("type", "chatLog");
+                    JsonArray a = new JsonArray();
+                    synchronized (log) { log.forEach(a::add); }
+                    o.add("chat", a);
+                    if (t.bound()) o.add("talk", t.view(names.get(0)));
+                    return o;
+                }
+                String text = OnlineHost.cleanChat(m.has("text") ? m.get("text").getAsString() : "");
+                if (text.isEmpty()) return null;
+                TableTalk.Whisper w = m.has("to") ? new TableTalk.Whisper(m.get("to").getAsString(), text) : TableTalk.whisper(text, ais);
+                if (w != null && (w.to() == null || !ais.contains(w.to()) || w.text().isEmpty())) return OnlineHost.simple("info", "A whisper starts with a name: /w Name and your message.");
+                JsonObject mine = OnlineHost.chatMessage(names.get(0), w == null ? text : w.text(), w == null ? null : w.to(), false);
+                mine.addProperty("mine", true);
+                alone.accept(mine);
+                t.heard(names.get(0), w == null ? text : w.text(), w == null ? null : w.to());
+                return null;
+            });
+            return t;
         }
 
         private boolean portFree() {
@@ -1869,6 +1946,7 @@ public final class AppServer {
                 }
             } finally {
                 if (!"failed".equals(status)) status = stopped ? "stopped" : "over";
+                if (talk != null) talk.close();   // fork
                 if (!stopped) {   // the game thread ended by itself (failure): release the port
                     stopped = true;
                     // R22 gamestart: the table says why in words ({"type":"ended","reason"} + close 4001), not just
@@ -2014,6 +2092,8 @@ public final class AppServer {
             stopped = true;
             if (human != null) WatchMode.leave(human);   // R18 watch: a paused or pacing watch game ends at once
             if (human != null) GamePause.release(human);   // R19 pause: a paused game goes on at once, so it can end
+            if (human != null && human.onlookers != null) human.onlookers.close();   // fork
+            if (talk != null) talk.close();
             human.stopNow();   // a waiting receive() returns at once: the Decider concedes for you
             for (StoppableChannel r : remotes) if (r != null) r.stopNow();   // R10: friends' seats too
             if (runner != null) {
@@ -2075,6 +2155,16 @@ public final class AppServer {
             }
             if (!stopped) inner.send(message);
         }
+
+        volatile TableTalk talk;   // fork
+
+        @Override
+        public TableTalk talk() { return talk; }
+
+        volatile Onlookers onlookers;   // fork: who watches (a friends' game, on the host's seat)
+
+        @Override
+        public Onlookers onlookers() { return onlookers; }
 
         volatile StoppableChannel host;   // a friend's seat: the seat of whoever may stop the game (null = this one)
 

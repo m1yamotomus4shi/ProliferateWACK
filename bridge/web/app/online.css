@@ -40,6 +40,17 @@
 .ol-main { flex: 1; min-width: 0; }
 .ol-main .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ol-badges { max-width: 55%; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* fork: changing the seats while the room is open, and who watches */
+.ol-tools { display: flex; gap: 6px; flex: none; }
+.ol-tools .btn, .ol-watch-row .btn { white-space: nowrap; }
+.ol-row:has(> .ol-tools) { flex-wrap: wrap; }
+.ol-row:has(> .ol-tools) > .ol-main { flex: 1 1 130px; }
+.ol-row:has(> .ol-tools > [data-move]) > .ol-badges { order: 1; flex: 1 0 100%; max-width: none; padding-left: 46px; box-sizing: border-box; justify-content: flex-start; }
+.ol-seatbar { margin: 10px 0 4px; }
+.ol-watch-h { margin: 14px 0 8px; font-size: 14px; }
+.ol-watch-row { padding: 6px 12px; }
+.ol-watchers { margin: 10px 2px 0; } .ol-watchers:empty { display: none; }
+.ol-watcher { display: inline-block; margin: 0 4px 4px 0; padding: 1px 9px; border: 1px solid var(--line); border-radius: 99px; }
 .chip.ol-good { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
 .chip.ol-wait { color: var(--ink-dim); }
 .chip.ol-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }

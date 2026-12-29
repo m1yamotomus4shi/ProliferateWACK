@@ -670,7 +670,7 @@ visible; no beat before it, and nothing waits after your OWN spells and abilitie
 2500 (only if something blocks, also when the AI blocks your attack); combat damage 1800 (once per damage step; on your
 own turn only when an opponent blocked); plus a 400 beat between two consecutive actions of different kinds (not before a
 resolution). Times
-`oppPace` (Fast 0.5, Normal 1, Relaxed 1.6; default Normal), at most 40 s per turn x the factor (`-Dmtgar.paceCapMs`,
+`oppPace` (fork: Fast 0.6, Normal 1.4, Relaxed 2.4; default Normal. The AI also waits a moment before a land, a spell, an attack and at the start of its turn: `Decider.thinkMs`; what people do is shown at the old pace), at most 40 s per turn x the factor (`-Dmtgar.paceCapMs`,
 default 40000). The update is sent first (held-back updates flushed, so the action is on screen), then the pause is
 owed and paid when the game goes on without asking this seat (its next automatic pass, the next paced action, a new
 step or turn); a decision for this seat drops it, so a question is never delayed. None with smart stops off,

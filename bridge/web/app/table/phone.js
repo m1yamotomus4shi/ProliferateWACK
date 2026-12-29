@@ -336,7 +336,7 @@ export function createPhone(ctx, { root, signal }) {
     const casting = stack.querySelector('.tw-casting');
     const top = items[0];
     const h4 = stack.querySelector('h4');
-    const who = n => n === ctx.me ? 'you' : n;
+    const who = n => n === ctx.you ? 'you' : n;
     const txt = casting ? `Casting ${casting.querySelector('.tw-sitem-txt p')?.textContent || ''}` : top ? `${top.source?.name || top.name || 'Spell'} · ${who(top.controller)}` : '';
     if (h4 && h4.dataset.top !== txt) h4.dataset.top = txt;
     // a question that needs a stack item opens the list; it folds again once answered (if it opened by itself). One

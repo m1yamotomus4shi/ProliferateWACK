@@ -235,6 +235,20 @@ public class LiveGame {
         if (setup.houseRules()) HouseRules.attach(game);   // 2026-12-17: "Allow banned cards": log line, state.houseRules (table chip)
         if (setup.spreadAttacks() && seats.size() > 2) forge.ai.SmartAi.turnOn(game, forge.ai.SmartAi.TARGET);   // 0.3.4 (fb-0119, fb-0186): "AI attacks: Spread around", this game only
         for (Decider d : deciders.values()) game.subscribeToEvents(d);   // pushes "update" messages
+        Onlookers onlookers = seats.isEmpty() || seats.get(0).channel() == null ? null : seats.get(0).channel().onlookers();   // fork: spectators
+        if (onlookers != null) {
+            onlookers.bind(game);
+            onlookers.pause = pause;
+            pause.onlookers = onlookers;
+            for (Decider d : deciders.values()) d.onlookers = onlookers;
+            game.subscribeToEvents(onlookers);   // after the seats: an action shows when its pause begins, as it does for them
+        }
+        TableTalk talk = seats.isEmpty() || seats.get(0).channel() == null ? null : seats.get(0).channel().talk();   // fork: the AIs in the chat
+        if (talk != null && !TableTalk.teams(game)) {
+            Decider first = deciders.get(seats.get(0).name());
+            talk.bind(game, first == null ? null : first.stops::aiTalk);   // the host's setting counts for the table
+            game.subscribeToEvents(talk);
+        }
         List<Decider> inOrder = new ArrayList<>(deciders.values());
         inOrder.sort(Decider.BY_SEAT);
         game.getPhaseHandler().beforePriority = () -> {
@@ -467,6 +481,7 @@ public class LiveGame {
             if (msg.has("houseRules") && msg.get("state") != null && msg.get("state").isJsonObject()) msg.getAsJsonObject("state").addProperty("houseRules", true);   // 2026-12-17: the chip stays on the final board
             e.getValue().finish(msg, leftBehind || timedOut);
         }
+        if (onlookers != null) onlookers.finish(result);
         HouseRules.forget(game);   // 2026-12-17
         return result;
     }

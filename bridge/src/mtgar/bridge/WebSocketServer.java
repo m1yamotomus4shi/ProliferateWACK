@@ -271,6 +271,7 @@ public class WebSocketServer {
      * to come back. Only in games with more than one remote (bridge) seat; clients that don't know the message ignore it.
      */
     private void tellOthers(Seat from, JsonObject msg) {
+        tellWatchers(msg);
         if (seats.size() < 2) return;
         String text = msg.toString();
         for (Seat s : seats.values()) {
@@ -286,26 +287,95 @@ public class WebSocketServer {
      * fork: somebody points at a card: {"type":"ping","card":12,"by":"Gus","mine":false}. Only for the players whose own board
      * shows that card (its newest state), so nobody learns of a card they can't see. At most two a second for each player.
      */
-    private void pingCard(Seat from, JsonObject msg) {
+    private void pingCard(Object from, JsonObject msg) {   // from: a Seat, or a Watcher (fork)
         com.google.gson.JsonElement id = msg.get("card");
         if (id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isNumber()) return;
         long now = System.currentTimeMillis();
-        if (now - from.lastPing < 500) return;
+        Seat seat = from instanceof Seat x ? x : null;
+        Watcher watcher = from instanceof Watcher x ? x : null;
+        if (now - (seat != null ? seat.lastPing : watcher.lastPing) < 500) return;
         int card = id.getAsInt();
-        if (!shows(from.lastState, card)) return;
-        from.lastPing = now;
+        if (!shows(seat != null ? seat.lastState : openBoard, card)) return;
+        if (seat != null) seat.lastPing = now; else watcher.lastPing = now;
+        String by = seat != null ? seat.name : watcher.name;
+        if (shows(openBoard, card)) for (Watcher w : watchers.values()) w.send(pinged(card, by, w == watcher, watcher != null));
         for (Seat s : seats.values()) {
             synchronized (s) {
                 io.netty.channel.Channel c = s.connection;
                 if (c == null || !shows(s.lastState, card)) continue;
-                JsonObject m = new JsonObject();
-                m.addProperty("type", "ping");
-                m.addProperty("card", card);
-                m.addProperty("by", from.name);
-                m.addProperty("mine", s == from);
-                c.writeAndFlush(new TextWebSocketFrame(m.toString()));
+                c.writeAndFlush(new TextWebSocketFrame(pinged(card, by, s == from, watcher != null).toString()));
             }
         }
+    }
+
+    private static JsonObject pinged(int card, String by, boolean mine, boolean watcher) {
+        JsonObject m = new JsonObject();
+        m.addProperty("type", "ping");
+        m.addProperty("card", card);
+        m.addProperty("by", by);
+        m.addProperty("mine", mine);
+        if (watcher) m.addProperty("spectator", true);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ fork: people who only watch (docs/MULTIPLAYER.md "Spectators")
+
+    /** What a connection has to know to watch: only OnlineHost asks for it, for the people its host let in. */
+    final String watchKey = java.util.UUID.randomUUID().toString();
+    private final Map<io.netty.channel.Channel, Watcher> watchers = new ConcurrentHashMap<>();
+    /** The newest board as somebody without a seat sees it (Onlookers): what a newcomer gets, and which cards a watcher may point at. */
+    private volatile JsonObject openBoard, openOver, openPause;
+
+    private static final class Watcher {
+        final io.netty.channel.Channel channel;
+        final String name;
+        volatile long lastPing;
+        Watcher(io.netty.channel.Channel channel, String name) { this.channel = channel; this.name = name; }
+        void send(JsonObject m) { channel.writeAndFlush(new TextWebSocketFrame(m.toString())); }
+    }
+
+    private void tellWatchers(JsonObject m) {
+        if (watchers.isEmpty()) return;
+        String text = m.toString();
+        for (Watcher w : watchers.values()) w.channel.writeAndFlush(new TextWebSocketFrame(text));
+    }
+
+    final Onlookers onlookers = new Onlookers(new Onlookers.Out() {
+        @Override public boolean anyone() { return !watchers.isEmpty(); }
+        @Override public void keep(JsonObject state) { openBoard = state; openOver = null; }
+        @Override public void send(JsonObject m) {
+            synchronized (watchers) {   // a newcomer gets the board before or after this message, never neither
+                if (m.has("state")) { openBoard = m.getAsJsonObject("state"); openOver = "gameOver".equals(type(m)) ? m : null; }
+                if ("pause".equals(type(m))) openPause = m;
+                tellWatchers(m);
+            }
+        }
+    });
+
+    /** {"type":"watch","key":...,"name":"Ida"}: somebody comes in to watch, or asks for the board again. */
+    private void watch(io.netty.channel.Channel ch, JsonObject msg) {
+        synchronized (watchers) {
+            Watcher w = watchers.computeIfAbsent(ch, c -> new Watcher(c, msg.has("name") ? msg.get("name").getAsString() : "Spectator"));
+            JsonObject welcome = new JsonObject();
+            welcome.addProperty("type", "welcome");
+            welcome.addProperty("seat", 0);
+            welcome.addProperty("name", w.name);
+            welcome.addProperty("spectator", true);
+            welcome.addProperty("rejoined", true);
+            if (openBoard != null) welcome.add("state", openBoard);
+            if (openPause != null && openPause.get("paused").getAsBoolean()) {
+                JsonObject p = openPause.deepCopy();
+                p.remove("type");
+                welcome.add("pause", p);
+            }
+            w.send(welcome);
+            if (openOver != null) w.send(openOver);
+        }
+        for (Seat s : seats.values()) {
+            JsonObject open = s.pendingDecision;
+            if (open != null) waitingFor(s, open.has("kind") ? open.get("kind").getAsString() : "decision", false);
+        }
+        synchronized (clockLock) { if (clockLimit > 0) for (Seat s : seats.values()) tellClock(s); }
     }
 
     /** 0.7.1: what a player can say with one press on their portrait (table/react.js draws them). */
@@ -315,8 +385,14 @@ public class WebSocketServer {
     private void react(Seat from, JsonObject msg) {
         if (!(msg.get("r") instanceof com.google.gson.JsonPrimitive r) || !REACTIONS.contains(r.getAsString())) return;
         long now = System.currentTimeMillis();
-        if (seats.size() < 2 || now - from.lastReact < 1500) return;
+        if (seats.size() < 2 && watchers.isEmpty() || now - from.lastReact < 1500) return;
         from.lastReact = now;
+        JsonObject open = new JsonObject();
+        open.addProperty("type", "react");
+        open.addProperty("r", r.getAsString());
+        open.addProperty("by", from.name);
+        open.addProperty("mine", false);
+        tellWatchers(open);
         for (Seat s : seats.values()) {
             JsonObject m = new JsonObject();
             m.addProperty("type", "react");
@@ -366,7 +442,7 @@ public class WebSocketServer {
 
     /** {"type":"clock","seat":2,"name":"Gus","on":true,"ms":65000,"limit":120}; limit 0 = the clock is off. Hold clockLock. */
     private void tellClock(Seat of) {
-        if (seats.size() < 2) return;
+        if (seats.size() < 2 && watchers.isEmpty()) return;
         JsonObject m = new JsonObject();
         m.addProperty("type", "clock");
         m.addProperty("seat", of.number);
@@ -374,7 +450,8 @@ public class WebSocketServer {
         m.addProperty("on", of.thinkingSince > 0);
         m.addProperty("ms", of.thought + (of.thinkingSince > 0 ? System.currentTimeMillis() - of.thinkingSince : 0));
         m.addProperty("limit", clockLimit);
-        for (Seat s : seats.values()) tell(s.number, m);
+        if (seats.size() > 1) for (Seat s : seats.values()) tell(s.number, m);
+        tellWatchers(m);
     }
 
     /** 0.7.0: what a friends' room does with a message written at this table (returns the answer, or null). */
@@ -413,7 +490,7 @@ public class WebSocketServer {
     }
 
     private void waitingFor(Seat seat, String kind, boolean disconnected) {
-        if (seats.size() < 2) return;
+        if (seats.size() < 2 && watchers.isEmpty()) return;
         clock(seat, kind != null && !disconnected);
         JsonObject w = new JsonObject();
         w.addProperty("type", "waitingFor");
@@ -544,6 +621,14 @@ public class WebSocketServer {
                 // A polite "goodbye" frame, sent after any messages still queued (like gameOver)
                 c.writeAndFlush(new CloseWebSocketFrame()).addListener(ChannelFutureListener.CLOSE);
             }
+        }
+        for (Watcher w : watchers.values()) {   // fork
+            JsonObject ended = new JsonObject();
+            ended.addProperty("type", "ended");
+            ended.addProperty("reason", reason == null ? "The game is over." : reason);
+            ended.addProperty("room", true);
+            w.send(ended);
+            w.channel.writeAndFlush(new CloseWebSocketFrame(4001, "ended")).addListener(ChannelFutureListener.CLOSE);
         }
         try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         if (boss != null) boss.shutdownGracefully();
@@ -790,6 +875,15 @@ public class WebSocketServer {
                     answer = CardLookup.answer(msg);
                 }
                 ctx.channel().writeAndFlush(new TextWebSocketFrame(answer.toString()));
+                return;
+            }
+            // fork: somebody who only watches: the board again, and pointing at a card. Nothing else they send reaches the game.
+            Watcher watcher = watchers.get(ctx.channel());
+            if (watcher != null || mine == null && "watch".equals(type(msg))) {
+                if ("ping".equals(type(msg))) { if (watcher != null) pingCard(watcher, msg); return; }
+                if (watcher == null && !(msg.get("key") instanceof com.google.gson.JsonPrimitive k
+                        && java.security.MessageDigest.isEqual(watchKey.getBytes(), k.getAsString().getBytes()))) { reply(ctx, "error", "this game can't be watched"); return; }
+                if ("watch".equals(type(msg))) watch(ctx.channel(), msg);
                 return;
             }
             if ("ping".equals(type(msg))) {   // fork: point at a card
@@ -1051,6 +1145,7 @@ public class WebSocketServer {
 
         @Override
         public void channelInactive(ChannelHandlerContext ctx) {
+            watchers.remove(ctx.channel());   // fork
             // Only if this is still the seat's current connection (a rejoin may already have replaced it).
             if (mine == null || stopping) return;
             synchronized (mine) {

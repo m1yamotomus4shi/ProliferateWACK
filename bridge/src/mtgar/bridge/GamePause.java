@@ -55,6 +55,7 @@ final class GamePause {
     private Decider host;
     private volatile boolean paused = false, stopped = false;
     private volatile Game game;
+    volatile Onlookers onlookers;   // fork: who only watches is told too
 
     /** A person's seat of this game; the first one added is the host. */
     synchronized void add(Decider d, Channel channel) {
@@ -106,6 +107,8 @@ final class GamePause {
                 // a seat that is gone
             }
         }
+        Onlookers w = onlookers;
+        if (w != null) w.tell(m);
     }
 
     /** The game is over (LiveGame): a game that ended while paused tells every seat it is not paused any more. */
@@ -169,6 +172,7 @@ final class GamePause {
                 // a seat that is gone
             }
         }
+        if (onlookers != null) onlookers.asking(g);
         long t0 = System.currentTimeMillis();
         d.waitingSince = t0;   // the stall watchdog never counts a held game
         try {

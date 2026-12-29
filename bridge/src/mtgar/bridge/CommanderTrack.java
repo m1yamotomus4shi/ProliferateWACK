@@ -242,9 +242,9 @@ final class CommanderTrack {
         Card now = CardMarks.commanderNow(game, listed);   // the commander as it is now (Forge keeps an older copy in the list)
         Known k = of(game).look(game, listed, true, null);
         ZoneType zone = ViewJson.commanderZone(game, owner, listed, now);
-        boolean sees = sees(now, k, viewer.getView());
+        boolean sees = sees(now, k, ViewJson.eyes(viewer));
         // its owner also knows about their own library ("put a card from your hand on top")
-        boolean truth = k.unsettled ? casts(now, k, viewer.getView()) : k.open || sees || viewer == owner && zone == ZoneType.Library;
+        boolean truth = k.unsettled ? casts(now, k, ViewJson.eyes(viewer)) : k.open || sees || viewer == owner && zone == ZoneType.Library;
         if (!truth) zone = k.shown;
         JsonObject cj = new JsonObject();
         // no id for who can't see the card (in a hand or library): it would point at it once it is manifested
@@ -282,12 +282,12 @@ final class CommanderTrack {
      * "commanderDamage" of one player: combat damage from each commander; damage by one this viewer can't place isn't in it yet.
      * viewer null = the game is over: all of it.
      */
-    static JsonArray damage(Game game, Player hit, Player viewer) {
+    static JsonArray damage(Game game, Player hit, PlayerView viewer) {
         JsonArray out = new JsonArray();
         for (Map.Entry<Card, Integer> e : hit.getCommanderDamage()) {
             Card listed = e.getKey(), now = CardMarks.commanderNow(game, listed);
             Known k = of(game).look(game, listed, true, null);
-            boolean sees = viewer == null || sees(now, k, viewer.getView());
+            boolean sees = viewer == null || sees(now, k, viewer);
             int n = k.open || sees ? e.getValue() : k.damage.getOrDefault(hit.getId(), 0);
             if (n <= 0) continue;
             JsonObject d = new JsonObject();
@@ -309,7 +309,7 @@ final class CommanderTrack {
         Player viewer = null;
         for (Player p : game.getRegisteredPlayers()) if (p.getName().equals(seat1)) viewer = p;
         if (viewer == null && !over) return out;
-        for (Player hit : game.getRegisteredPlayers()) for (JsonElement e : damage(game, hit, over ? null : viewer)) {
+        for (Player hit : game.getRegisteredPlayers()) for (JsonElement e : damage(game, hit, over ? null : viewer.getView())) {
             JsonObject d = e.getAsJsonObject();
             String own = d.get("owner").getAsString();   // 2026-12-18 (QA): "your commander", not "You's commander"
             String whose = !watched && "You".equals(own) && own.equals(seat1) ? "your commander" : own + "'s commander";

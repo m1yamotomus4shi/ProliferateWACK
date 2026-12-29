@@ -10,6 +10,7 @@ import { checkAndUpdate } from '../common/updates.js';   // fork
 import { openLooks } from '../common/looksui.js';   // fork
 import { HURT } from '../table/hurt.js';
 import { FOILS, FINISHES, lookSettings, myPicture } from '../common/looks.js';   // fork
+import { LOOKS, lookName } from '../common/themes.js';   // fork
 import { onlineEnabled } from '../common/features.js';   // fork
 import { savedNames } from '../common/lobby.js';   // fork
 import { startGame, mountGame, lastWs, gameState } from '../common/game.js';
@@ -53,7 +54,10 @@ function lastRoom() {
 function looksRow() {
   const s = lookSettings(), sleeve = myPicture('sleeve'), mat = myPicture('mat'), name = (list, v) => (list.find(x => x[0] === v) || [])[1] || '';
   const tile = (tab, pic, title, now, add) => `<button type="button" class="look-tile" data-look="${tab}">${pic}<span><b>${title}</b><small>${esc(now)}</small><em>${add ? 'Add yours' : 'Change'}</em></span></button>`;
-  return tile('sleeve', `<i class="look-pic look-sleeve${sleeve ? '' : ' none'}">${sleeve ? `<img src="${sleeve}" alt="">` : '+'}</i>`, 'Sleeve', sleeve ? 'Your picture' : 'Card back', !sleeve)
+  const face = myPicture('face'), theme = loadAppSettings().look;
+  return tile('theme', `<i class="look-pic look-mat theme-pic theme-${lookName(theme)}"></i>`, 'Theme', LOOKS.find(l => l[0] === lookName(theme))[1])
+    + tile('face', `<i class="look-pic look-face${face ? '' : ' none'}">${face ? `<img src="${face}" alt="">` : '+'}</i>`, 'Profile picture', face ? 'Your picture' : 'Your first letter', !face)
+    + tile('sleeve', `<i class="look-pic look-sleeve${sleeve ? '' : ' none'}">${sleeve ? `<img src="${sleeve}" alt="">` : '+'}</i>`, 'Sleeve', sleeve ? 'Your picture' : 'Card back', !sleeve)
     + tile('mat', `<i class="look-pic look-mat${mat ? '' : ' none'}">${mat ? `<img src="${mat}" alt="">` : '+'}</i>`, 'Playmat', mat ? 'Your picture' : 'None yet', !mat)
     + tile('foil', `<i class="look-pic look-foil${s.foil === 'off' ? ' none' : ''}"></i>`, 'Foils', s.foil === 'off' ? 'Off' : `${name(FOILS, s.foil)} · ${name(FINISHES, s.finish)}`)
     + tile('fx', '<i class="look-pic look-fx">−8</i>', 'Animations', `Hits: ${name(HURT, loadPlaySettings().hurt || 'full').toLowerCase()}`);
@@ -106,7 +110,7 @@ export async function render(view) {
     </section>
 
     <!-- fork: the players' own look, not only in Settings -->
-    <div class="section-title" id="looksTitle"><h2>Your look</h2><span class="dim small">${friends ? 'Friends see your sleeve, playmat and foils' : 'How your side of the table looks'}</span></div>
+    <div class="section-title" id="looksTitle"><h2>Your look</h2><span class="dim small">${friends ? 'Friends see your picture, sleeve, playmat and foils' : 'How your side of the table looks'}</span></div>
     <div class="looks-row" id="looksRow">${looksRow()}</div>
 
     <div class="section-title"><h2>${friends ? 'Against the AI' : 'Choose your game'}</h2><span class="dim small home-forge">Rules and AI by <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>, the free open-source engine</span></div>

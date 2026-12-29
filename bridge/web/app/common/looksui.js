@@ -4,14 +4,17 @@
 import { FOILS, FINISHES, MATS, PICTURES, lookSettings, saveLook, myPicture, saveMyPicture, openPicture, drawPicture, finishPicture, finishMat, placeMat, matShape } from './looks.js';
 import { loadPlaySettings, savePlaySettings, loadAppSettings, saveAppSettings } from './store.js';
 import { createHurt, HURT } from '../table/hurt.js';
+import { lookTiles } from './themes.js';
+import { faceTiles, presetFace } from './faces.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const seg = (key, label, list, value) => `<div class="lk-row"><span>${label}</span><div class="lk-seg" role="group" aria-label="${esc(label)}">${list.map(([v, l]) =>
   `<button type="button" data-set="${key}" data-v="${v}" aria-pressed="${v === value}">${esc(l)}</button>`).join('')}</div></div>`;
-const TABS = [['foil', 'Foils'], ['sleeve', 'Sleeve'], ['mat', 'Playmat'], ['fx', 'Animations']];
+const TABS = [['theme', 'Theme'], ['face', 'Profile picture'], ['foil', 'Foils'], ['sleeve', 'Sleeve'], ['mat', 'Playmat'], ['fx', 'Animations']];
 const WORDS = {
   sleeve: { what: 'the back of your cards', none: 'The normal card back' },
   mat: { what: 'your half of the table', none: 'No playmat' },
+  face: { what: 'your profile picture', none: 'The first letter of your name' },
 };
 
 /** An example card for the foil preview: drawn here, so it needs no picture from anywhere. */
@@ -25,7 +28,7 @@ export function openLooks(tab = 'foil') {
   d.setAttribute('aria-label', 'Your look');
   d.innerHTML = `<header><h2>Your look</h2><button type="button" class="lk-x" aria-label="Close">×</button></header>
     <div class="lk-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}">${l}</button>`).join('')}</div>
-    <div class="lk-body lk-all"><div><div class="lk-mini" aria-hidden="true"><div class="lk-mini-mat"></div><span class="lk-foe">Your opponent</span>${SAMPLE}<div class="lk-back"></div></div><p class="lk-under">This is how your side looks</p></div><div class="lk-side" role="tabpanel"></div></div><p class="lk-msg" role="status"></p>`;
+    <div class="lk-body lk-all"><div><div class="lk-mini" aria-hidden="true"><div class="lk-mini-mat"></div><span class="lk-badge"></span><span class="lk-foe">Your opponent</span>${SAMPLE}<div class="lk-back"></div></div><p class="lk-under">This is how your side looks</p></div><div class="lk-side" role="tabpanel"></div></div><p class="lk-msg" role="status"></p>`;
   document.body.append(d);
   const body = d.querySelector('.lk-side'), msg = d.querySelector('.lk-msg');
   let img = null, view = null, dead = false;
@@ -47,6 +50,7 @@ export function openLooks(tab = 'foil') {
     mini.dataset.mat = s.mat;
     mini.querySelector('.lk-back').style.backgroundImage = sleeve ? `url("${sleeve}")` : '';
     mini.querySelector('.lk-mini-mat').style.backgroundImage = mat ? `url("${mat}")` : '';
+    const face = myPicture('face'), f1 = mini.querySelector('.lk-badge'); f1.hidden = !face; f1.style.backgroundImage = face ? `url("${face}")` : '';
   }
   /** Moves the card at the chosen speed, or lands a hit. */
   function play(what) {
@@ -63,7 +67,7 @@ export function openLooks(tab = 'foil') {
       if (key === 'animSpeed') localStorage.setItem('play.speed', String(v));
     }
     window.dispatchEvent(new CustomEvent('look-setting', { detail: { key, value: v } }));
-    play(key === 'hurt' ? 'hit' : 'move');
+    if (key !== 'look') play(key === 'hurt' ? 'hit' : 'move');
   }
 
   /** The playmat: your picture in your own table's frame, with cards on it; drag it to choose what shows. picture = a new one, else the saved one. */
@@ -95,7 +99,7 @@ export function openLooks(tab = 'foil') {
     draw();
     mover(c, zoom, () => { changed = true; use.hidden = false; draw(); });
   }
-  const othersBox = s => `<label class="lk-check"><input type="checkbox" data-others ${s.others ? 'checked' : ''}> Show the other players' sleeves and playmats</label>
+  const othersBox = s => `<label class="lk-check"><input type="checkbox" data-others ${s.others ? 'checked' : ''}> Show the other players' pictures, sleeves, playmats and proxies</label>
         <p class="lk-note">Everyone in your room sees it while you play together.</p>`;
   /** Drag, arrow keys, wheel and the zoom slider move the picture in canvas c. */
   function mover(c, zoom, draw) {
@@ -117,7 +121,9 @@ export function openLooks(tab = 'foil') {
     d.dataset.tab = tab;
     d.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     const s = lookSettings();
-    if (tab === 'foil') {
+    if (tab === 'theme') {
+      body.innerHTML = `${lookTiles(loadAppSettings().look)}<p class="lk-note">Only you see your theme. Your friends have their own.</p>`;
+    } else if (tab === 'foil') {
       body.innerHTML = `${seg('foil', 'Which cards', FOILS, s.foil)}${seg('finish', 'Finish', FINISHES, s.finish)}
         <p class="lk-note">Everyone at the table sees your foils. In a deck list, <code>*F*</code> after a card makes that one foil.</p>`;
     } else if (tab === 'fx') {
@@ -131,12 +137,13 @@ export function openLooks(tab = 'foil') {
     else {
       const has = myPicture(tab);
       body.innerHTML = `<label class="lk-drop"><input type="file" accept="image/*"><b>${has ? 'Choose another picture' : 'Choose a picture'}</b><small>or drop or paste one here: it becomes ${WORDS[tab].what}</small></label>
+        ${tab === 'face' ? faceTiles(has) : ''}
         ${has ? '<button type="button" class="lk-btn" data-act="none">Remove it</button>' : `<p class="lk-note">Now: ${WORDS[tab].none.toLowerCase()}.</p>`}
         ${othersBox(s)}`;
     }
   }
   async function take(file) {
-    if (tab === 'foil' || tab === 'fx') return;
+    if (tab === 'foil' || tab === 'fx' || tab === 'theme') return;
     say('Opening…');
     let got;
     try { got = await openPicture(file); } catch (e) { say(e.message, true); return; }
@@ -159,6 +166,8 @@ export function openLooks(tab = 'foil') {
     if (!b) return;
     if (b.classList.contains('lk-x')) d.close();
     else if (b.dataset.tab) { tab = b.dataset.tab; paint(); }
+    else if (b.dataset.theme) { keep('look', b.dataset.theme); body.querySelectorAll('[data-theme]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+    else if (b.dataset.face) presetFace(b.dataset.face).then(p => { saveMyPicture('face', p); if (!dead && tab === 'face') { paint(); say('Saved.'); } }).catch(err => say(err.message, true));
     else if (b.dataset.set) {
       const k = b.dataset.set, v = b.dataset.v;
       if (k === 'hurt' || k === 'cmdEntrance') keep(k, v); else if (k === 'animSpeed') keep(k, Number(v)); else saveLook({ [k]: v });

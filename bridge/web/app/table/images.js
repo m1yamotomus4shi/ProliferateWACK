@@ -210,6 +210,9 @@ async function resolveRetry(card) {
   }
 }
 
+let proxy = () => '';
+/** fork: f(card) -> a player's own picture for it, or '' (tablelooks.js). */
+export function setProxies(f) { proxy = f; }
 const printed = c => ({ ...c, name: c.picName, picName: null });
 /** Resolve the best working URL for a card (cached), or null. */
 export function imageUrl(card) {
@@ -218,6 +221,7 @@ export function imageUrl(card) {
   if (!card || !card.name || /^\(hidden( card)?\)$/i.test(card.name)) return Promise.resolve(null);
   // R15 live-modes: a rules object with no card types and no printing (Forge's "Planar Dice" effect) has no picture either
   if (!isKeyed(card) && !card.set && !card.token && Array.isArray(card.types) && !card.types.length) return Promise.resolve(null);
+  const own = proxy(card); if (own) return Promise.resolve(own);
   const key = keyOf(card);
   const known = cache.get(key);
   if (known) return Promise.resolve(known === 'none' ? null : known);
@@ -231,6 +235,7 @@ export function imageUrl(card) {
 /** Known url right now (no network), or null. */
 export function cachedUrl(card) {
   if (card && card.picName) card = printed(card);
+  const own = card && card.name && proxy(card); if (own) return own;
   const u = card && cache.get(keyOf(card));
   return u && u !== 'none' ? u : null;
 }

@@ -21,6 +21,12 @@ public interface Channel {
      */
     default void onSettings(java.util.function.Consumer<JsonObject> sink) {}
 
+    /** fork: who watches the game this seat is the first of (null = this game can't be watched). */
+    default Onlookers onlookers() { return null; }
+
+    /** fork: the AIs of this game talk (on the first seat; null = they don't). */
+    default TableTalk talk() { return null; }
+
     /**
      * 0.3.3 (J-2): this player conceded, or is gone for good ("gone": true), and nobody has read it yet because the game is
      * busy with somebody else: that message, taken out of the line, else null. Never waits.

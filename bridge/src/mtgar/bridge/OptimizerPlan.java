@@ -1466,7 +1466,9 @@ final class OptimizerPlan {
         return text + (text.contains("\n// Sideboard\n") ? "" : "\n// Sideboard\n") + "\n" + unused + "\n";
     }
 
-    private static String line(Map.Entry<PaperCard, Integer> e) {
+    private static String line(Map.Entry<PaperCard, Integer> e) { return printed(e) + (e.getKey().isFoil() ? " *F*" : ""); }   // fork: a foil stays one
+
+    private static String printed(Map.Entry<PaperCard, Integer> e) {
         String name = e.getKey().getName(), set = e.getKey().getEdition(), number = e.getKey().getCollectorNumber();
         PaperCard usual = FModel.getMagicDb().getCommonCards().getCard(name);
         String plain = e.getValue() + " " + name;

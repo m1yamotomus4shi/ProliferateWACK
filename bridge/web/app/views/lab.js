@@ -316,7 +316,7 @@ export async function render(view, params) {
   let cardsOff = null;   // fb-0136: stops the last drawing of the Cards tab
   function drawCards() {
     if (cardsOff) cardsOff();
-    cardsOff = renderCards($('#tabBody'), { editor: ed, find: n => overview.cards.get(n) || peekCard(n), loading: () => overview.loading });
+    cardsOff = renderCards($('#tabBody'), { editor: ed, find: n => overview.cards.get(n) || peekCard(n), loading: () => overview.loading, redraw: () => { if (tab === 'cards') drawCards(); } });
   }
 
   function showTab(t) {
@@ -326,7 +326,7 @@ export async function render(view, params) {
     view.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
     while (cleanups.length) { try { cleanups.pop()(); } catch { /* ignore */ } }
     const body = $('#tabBody');
-    body.innerHTML = '';
+    body.innerHTML = ''; body.style.minHeight = '';
     if (t === 'overview') renderOverview(body);
     if (t === 'cards') drawCards();
     if (t === 'hand') renderHand(body);

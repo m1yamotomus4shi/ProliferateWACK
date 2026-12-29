@@ -1,0 +1,15 @@
+/* dark hide, blood red cloth and iron; bone white letters */
+.hero { background: linear-gradient(90deg, rgba(16, 5, 3, .62), rgba(16, 5, 3, .46) 62%, transparent 80%), var(--moss) center / 640px; }
+.hero h1 em { background: linear-gradient(180deg, #ffe0c0, #ff7a4a 60%, #d8321a); -webkit-background-clip: text; background-clip: text; text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .8)); }
+.btn:not(.primary, .ghost), .btn.back-btn, .tw-ibtn, .tw-table .tw-btnrow .tw-btn, .lk-seg button, .lk-btn:not(.lk-main) { color: #ffe6cc; border-color: #160504; text-shadow: 0 1px 2px #1c0402; }
+dialog.modal .btn:not(.primary) { color: var(--ink); text-shadow: none; }
+.btn.primary:not(:disabled), .tw-primary-btn.tw-ready { color: #fff4e8; background: linear-gradient(180deg, #d0381c, #9c1608); border-color: #2a0603; text-shadow: 0 1px 2px #3a0803; box-shadow: inset 0 1px 0 rgba(255, 190, 150, .55), inset 0 -2px 4px rgba(40, 4, 0, .5), 0 0 20px rgba(255, 74, 38, .45); }
+.btn.primary:not(:disabled):hover, .tw-primary-btn.tw-ready:hover { background: linear-gradient(180deg, #de4a2a, #ad1c0c); }
+.mode-ico { background: radial-gradient(circle at 40% 30%, #9c2015, #3a0906); }
+body::before { background: radial-gradient(ellipse 80% 45% at 50% 114%, rgba(255, 70, 24, .3), transparent 70%), radial-gradient(ellipse 90% 90% at 45% 40%, transparent 40%, rgba(8, 2, 1, .62) 100%), var(--wood) 50% 0 / 1536px 880px; }
+/* what drifts by: one tile that only moves (no painting), behind the pages and very faintly over the table; it stands still on a phone (battery) */
+body::after, .tw-table::after { content: ""; display: block; position: fixed; inset: -540px 0 0; z-index: -1; pointer-events: none; background: url("../assets/look/warcamp/fx.svg") 0 0 / 540px 540px; opacity: .8; animation: look-drift 24s linear infinite reverse; }
+.tw-table::after { position: absolute; z-index: 0; opacity: .2; }
+@keyframes look-drift { to { transform: translate3d(0, 540px, 0); } }
+:root:is(.reduce-motion, .phone) :is(body, .tw-table)::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { :root:not(.motion-ok) :is(body, .tw-table)::after { animation: none !important; } }

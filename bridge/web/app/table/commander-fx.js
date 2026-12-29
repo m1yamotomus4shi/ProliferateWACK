@@ -742,7 +742,7 @@ export function createCommanderFx(ctx, { root, signal }) {
     if (!item) { current = null; return; }
     const { v } = item;
     const me = ctx.me, watching = !!ctx.watching;
-    const who = v.owner === me ? (watching ? "Your AI's commander" : 'Your commander') : `${v.owner}'s commander`;   // R18 watch: "Your AI"
+    const who = v.owner === me && !ctx.spectating ? (watching ? "Your AI's commander" : 'Your commander') : `${v.owner}'s commander`;   // R18 watch: "Your AI"
     const mode = queue.length ? 'short' : entranceMode();   // a queue (partners, a wipe-and-recast turn) plays short
     const id = v.c.id;
     const run = playEntrance(root, v.c, {

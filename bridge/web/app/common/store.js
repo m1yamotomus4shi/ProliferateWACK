@@ -32,7 +32,7 @@ const write = (key, value) => {
 // ------------------------------------------------------------------ table preferences (play.settings)
 export const PLAY_DEFAULTS = {
   stops: { enabled: true, myStops: ['MAIN1', 'MAIN2'], theirStops: [], stopWhenTargeted: true, stopWhenAttacked: true,
-           stopOnMassEffects: true, stopBeforeMyTurn: true, stopOnEveryOpponentSpell: false, endTurnInterrupts: true, aiPaceMs: 600, oppPace: 'normal' },
+           stopOnMassEffects: true, stopBeforeMyTurn: true, stopOnEveryOpponentSpell: false, endTurnInterrupts: true, aiPaceMs: 600, oppPace: 'normal', aiTalk: 'on' },
   autoPay: true,
   commanderHome: true,
   remembered: {},
@@ -53,6 +53,7 @@ export const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@ProliferateMTG';
 // The 3-minute how-to video (unlisted on the Proliferate channel).
 export const WALKTHROUGH_URL = 'https://youtu.be/RpMZd9-9kKg';
 
+import { wearLook } from './themes.js';   // fork
 export const KOFI_PLACEHOLDER = 'https://ko-fi.com/';
 export const SPONSORS_PLACEHOLDER = 'https://github.com/sponsors/';
 
@@ -67,7 +68,7 @@ export const APP_DEFAULTS = {
   palette: 'default',                // 'default' | 'cb'
   lang: 'auto',                      // fork 0.7.5: 'auto' (what the device speaks) | 'en' | 'es' (common/lang.js)
   langPics: false,                   // fork 0.7.5: pictures of cards printed in that language, when there are some
-  look: 'study',                     // fork 0.7.1: 'study' (the Traveller's Study, common/look.css) | 'classic' (the look until 0.7.0)
+  look: 'study',                     // fork: one of common/themes.js
   textSize: '100',                   // R10: '100' | '115' | '130' (common/a11y.css, <html data-text-size>)
   highContrast: false,               // R10: <html class="high-contrast"> (common/a11y.css)
   onlineInsights: null,              // R13: Deck Lab "Online deck insights" (common/insights.js): null = not asked yet, true/false
@@ -87,9 +88,7 @@ export function applyA11y(s = loadAppSettings()) {
   const size = String(s.textSize || '100');
   if (size === '115' || size === '130') root.dataset.textSize = size; else delete root.dataset.textSize;
   root.classList.toggle('high-contrast', !!s.highContrast);
-  const look = document.getElementById('look'), plain = s.look === 'classic' || !!s.highContrast;   // fork: the look is one stylesheet, on or off
-  if (look) look.disabled = plain;
-  root.dataset.look = plain ? 'classic' : 'study';
+  wearLook(s.look, !!s.highContrast);   // fork
 }
 try { applyA11y(); } catch { /* no document (tests) */ }
 

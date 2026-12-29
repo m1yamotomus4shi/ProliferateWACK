@@ -5,7 +5,8 @@ const ORDER = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Arti
 const NAMES = { Sorcery: 'Sorceries', Other: 'Other cards' };
 
 /**
- * The deck's cards in groups: [{ title, count, cards: [{ name, count, card }] }]. lines, commanders: from /api/check;
+ * The deck's cards in groups: [{ title, count, cards: [{ name, count, card, print, foil, lines }] }]. print: the printing its lines name
+ * ({set, collectorNumber, art}, or null); the same card in two printings is there twice (fork). lines, commanders: from /api/check;
  * find(name): the card's details, or nothing while they are unknown. Every readable line is in exactly one group.
  */
 export function groupCards(lines, commanders, find) {
@@ -16,8 +17,9 @@ export function groupCards(lines, commanders, find) {
     const type = card ? primaryType(card) : 'Other';
     const at = l.section === 'sideboard' ? 'side' : lead.has(l.name) ? 'lead' : ORDER.includes(type) ? type : 'Other';
     if (!groups.has(at)) groups.set(at, new Map());
-    const g = groups.get(at), old = g.get(l.name);
-    if (old) old.count += l.count || 1; else g.set(l.name, { name: l.name, count: l.count || 1, card });
+    const g = groups.get(at), key = `${l.name}|${l.set || ''}|${l.set ? l.collectorNumber || l.art : ''}|${l.foil ? 1 : ''}`, old = g.get(key);
+    if (old) { old.count += l.count || 1; old.lines.push(l); }
+    else g.set(key, { name: l.name, count: l.count || 1, card, print: l.set ? { set: l.set, collectorNumber: l.collectorNumber, art: l.art } : null, foil: !!l.foil, lines: [l] });
   }
   const title = at => at === 'lead' ? (groups.get(at).size > 1 ? 'Commanders' : 'Commander') : at === 'side' ? 'Sideboard and companion' : NAMES[at] || at + 's';
   return ['lead', ...ORDER, 'side'].filter(at => groups.has(at)).map(at => {

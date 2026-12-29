@@ -474,7 +474,8 @@ public class AiAttackController {
     public static Player choosePreferredDefenderPlayer(Player ai, boolean forCombatDmg) {
         return choosePreferredDefenderPlayer(ai, forCombatDmg, ai.getOpponents());
     }
-    private static Player choosePreferredDefenderPlayer(Player ai, boolean forCombatDmg, PlayerCollection opponents) {
+    private static Player choosePreferredDefenderPlayer(Player ai, boolean forCombatDmg, PlayerCollection rivals) {
+        final PlayerCollection opponents = SmartAi.fairGame(ai, rivals);   // Proliferate: deals made at the table
         if (opponents.size() < 2) {
             return opponents.getFirst();
         }
@@ -482,7 +483,7 @@ public class AiAttackController {
         Map<Player, Integer> threatScores = Maps.newHashMap();
         for (Player opp : opponents) {
             final int life = opp.getLife();
-            int score = ComputerUtil.evaluateBoardPosition(ai, opp);
+            int score = ComputerUtil.evaluateBoardPosition(ai, opp) + SmartAi.politics(ai, opp);
             int lowLifeThreshold = Math.min(20, opp.getStartingLife());
             if (life > 0 && life < lowLifeThreshold) {
                 // TODO commander damage
@@ -1086,7 +1087,7 @@ public class AiAttackController {
         double sum = 0;
         final Map<Player, Integer> threat = Maps.newHashMap();
         for (final Player opp : ai.getOpponents()) {
-            if (combat.getDefenders().contains(opp)) {
+            if (combat.getDefenders().contains(opp) && !SmartAi.spares(ai, opp)) {
                 opps.add(opp);
                 final int t = Math.max(1, ComputerUtil.evaluateBoardPosition(ai, opp));
                 threat.put(opp, t);
@@ -1120,7 +1121,8 @@ public class AiAttackController {
                 through /= 4;
             }
             final double strength = Math.max(0.5, Math.min(2, threat.get(opp) / average));
-            final double score = (through + 0.5) * strength * (1 + 10.0 / Math.max(5, opp.getLife()));
+            final double score = (through + 0.5) * strength * (1 + 10.0 / Math.max(5, opp.getLife()))
+                    * (SmartAi.politics(ai, opp) > 0 ? 3 : 1);
             if (score > bestScore) {
                 bestScore = score;
                 best = opp;
@@ -1429,6 +1431,7 @@ public class AiAttackController {
         final int aggression = declareAttackersOn(combat);
         final PlayerCollection others = ai.getOpponents();
         others.remove(defendingOpponent);
+        others.removeIf(p -> SmartAi.spares(ai, p));   // Proliferate
         List<Card> free = left;
         // creatures that stayed home rather than attack the preferred opponent are offered to the other opponents in threat order
         // TODO consider politics if sparing them might be better
@@ -1460,6 +1463,10 @@ public class AiAttackController {
             if (this.attackers.isEmpty() && ai.getOpponents().size() > 1) {
                 final PlayerCollection opps = ai.getOpponents();
                 opps.remove(defendingOpponent);
+                opps.removeIf(p -> SmartAi.spares(ai, p));   // Proliferate: rather no attack than a broken word
+                if (opps.isEmpty()) {
+                    return aiAggression;
+                }
                 defendingOpponent = Aggregates.random(opps);
                 refreshCombatants(defendingOpponent);
             }

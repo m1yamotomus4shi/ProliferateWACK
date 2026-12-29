@@ -20,6 +20,6 @@ export default async ({ eq, page, root }) => {
   eq('a Spanish deck list', L.englishList('Comandante\n1 Elfos de Llanowar\n\nMazo\n1x Anillo solar (CMM) 217\n4 Sol Ring\n2 Una carta mía'), 'Commander\n1 Llanowar Elves\n\nDeck\n1x Sol Ring (CMM) 217\n4 Sol Ring\n2 Una carta mía');
   eq('search by the Spanish name, accents or not', [L.namesLike('anillo solar', 1), L.namesLike('relampago', 1), L.nameHas('Sol Ring', 'anillo')], [['Sol Ring'], ['Lightning Bolt'], true]);
   // 0.7.5: a list called "said" hid the function that writes a chat line, so every message in a match failed
-  eq('the chat in a match can write its lines', [/import \{[^}]*\bsaid\b/.test(fs.readFileSync(path.join(root, 'bridge/web/app/table/chat.js'), 'utf8')), /\b(const|let|var) said\b/.test(fs.readFileSync(path.join(root, 'bridge/web/app/table/chat.js'), 'utf8'))], [true, false]);
+  eq('the chat in a match can write its lines', [/import \{[^}]*\bchatLine\b/.test(fs.readFileSync(path.join(root, 'bridge/web/app/table/chat.js'), 'utf8')), /\b(const|let|var) chatLine\b/.test(fs.readFileSync(path.join(root, 'bridge/web/app/table/chat.js'), 'utf8'))], [true, false]);
   L.use('en', { app: '', names: '' }); eq('English: as it is', [L.tr('Your turn'), L.englishList('1 Anillo solar')], ['Your turn', '1 Anillo solar']);
 };

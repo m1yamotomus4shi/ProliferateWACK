@@ -53,6 +53,21 @@ public final class ViewJson {
         return r == null ? null : r.get();
     }
 
+    /**
+     * fork: a viewer who has no seat (Onlookers): Forge's own rules then show what lies open on the table and nothing else. Not
+     * null, which Forge reads as "sees not even that"; no player ever has this id.
+     */
+    static final PlayerView NOBODY = new PlayerView(-1_000_000, null);
+
+    static PlayerView eyes(Player viewer) { return viewer == null ? NOBODY : viewer.getView(); }
+
+    /** fork: a card everybody at the table may look at (Telepathy, Courser of Kruphix), so somebody who only watches may too. */
+    private static boolean openToAll(Game game, Card c) {
+        for (Player p : game.getRegisteredPlayers()) if (!p.hasLost() && !CardView.get(c).canBeShownTo(p.getView())) return false;
+        return !c.isFaceDown() && !forge.game.SecretExile.isOpen(c);
+    }
+
+    /** viewer null (fork) = somebody who only watches: "spectator":true, and "you" is seat 1, whose side of the table they sit at. */
     public static JsonObject view(Game game, Player viewer) {
         // 0.3.3 (GitHub issue 6): the search for "can't be blocked" texts is made once, not once per creature
         try (var once = forge.game.staticability.BlockTextSources.open(game)) { return buildView(game, viewer); }
@@ -60,9 +75,10 @@ public final class ViewJson {
 
     private static JsonObject buildView(Game game, Player viewer) {
         LAST_VIEWED.set(new java.lang.ref.WeakReference<>(game));
-        PlayerView pv = viewer.getView();
+        PlayerView pv = eyes(viewer);
         JsonObject v = new JsonObject();
-        v.addProperty("you", viewer.getName());
+        v.addProperty("you", viewer == null ? game.getRegisteredPlayers().get(0).getName() : viewer.getName());
+        if (viewer == null) v.addProperty("spectator", true);
         if (game.getMaingame() != null) v.addProperty("subgame", game.getId());   // 0.3.3 (SG-1): only in a subgame: which one
         v.addProperty("turn", game.getPhaseHandler().getTurn());
         Object phase = game.getPhaseHandler().getPhase();   // null before the first turn
@@ -101,7 +117,18 @@ public final class ViewJson {
             pj.add("manaPool", pool);
             // R15 table-polish (boards-c C-8): during a Mindslaver turn the controlling player sees the controlled player's hand
             // (only while they control it; Forge's CardView.canBeShownTo already lets the mind-slave master see those cards)
-            if (p == viewer || (p.isControlled() && p.getControllingPlayer() == viewer)) {
+            if (viewer == null) {
+                boolean all = !p.getCardsIn(ZoneType.Hand).isEmpty();
+                for (Card hc : p.getCardsIn(ZoneType.Hand)) if (!openToAll(game, hc)) { all = false; break; }
+                if (all) {
+                    JsonArray open = new JsonArray();
+                    for (Card hc : p.getCardsIn(ZoneType.Hand)) open.add(card(hc, pv, true));
+                    pj.add("hand", open);
+                    pj.addProperty("handSeen", true);
+                }
+                forge.game.card.CardCollectionView lib = p.getCardsIn(ZoneType.Library);
+                if (!lib.isEmpty() && openToAll(game, lib.get(0))) pj.add("topCard", card(lib.get(0), pv, true));
+            } else if (p == viewer || (p.isControlled() && p.getControllingPlayer() == viewer)) {
                 pj.add("hand", cards(p.getCardsIn(ZoneType.Hand), pv));
                 if (p != viewer) pj.addProperty("handControlled", true);
             } else if (pv != null) {
@@ -115,7 +142,7 @@ public final class ViewJson {
                 if (all) { pj.add("hand", cards(p.getCardsIn(ZoneType.Hand), pv)); pj.addProperty("handSeen", true); }
             }
             if (p == viewer) pj.add("mayPlay", mayPlay(game, viewer, pv));   // R15 final-table (acceptance F4)
-            if (p != viewer) CardMarks.addTopCard(pj, p, pv);   // 0.3.3 (B90): "topCard"
+            if (p != viewer && viewer != null) CardMarks.addTopCard(pj, p, pv);   // 0.3.3 (B90): "topCard"
             CardMarks.addProtection(pj, p);   // 0.3.3 (D27): "preventNext", "lifeCant", "keywords"
             if (p == viewer) KnownTop.addTo(game, viewer, pj);   // R19 rules (#11): "nextDraw" while your top card is known to you
             pj.add("counters", counters(p));   // player counters, e.g. {"RAD":2} (rad, energy, experience...)
@@ -141,7 +168,7 @@ public final class ViewJson {
             // R14 engine: only where 21 commander damage is a loss (Commander; not Brawl or Oathbreaker: Forge applies the
             // loss only with the Commander variant, so the table must not count it there either)
             boolean commanderDamageCounts = game.getRules().hasAppliedVariant(forge.game.GameType.Commander);
-            if (commanderDamageCounts) commanderDamage = CommanderTrack.damage(game, p, viewer);   // 0.3.3 (E-10)
+            if (commanderDamageCounts) commanderDamage = CommanderTrack.damage(game, p, pv);   // 0.3.3 (E-10)
             pj.add("commanderDamage", commanderDamage);
             // 0.3.3 (hunt batch 2 #15): Platinum Emperion: damage doesn't lower this life total, so it isn't lethal (as SmartStops says it)
             // 0.3.3 (coordinator: Worship was called lethal; ST-6b): cantLoseLife = no damage is sure to kill you (Worship, Platinum
@@ -330,6 +357,7 @@ public final class ViewJson {
         }
         j.addProperty("name", c.getName());
         addLooks(j, c);
+        if (c.isInPlay() && c.getOwner() != null && c.getOwner() != c.getController()) j.addProperty("ownedBy", c.getOwner().getName());   // fork: whose picture it shows (tablelooks.js)
         if (c.isFaceDown()) faceDownLooks(j, c, viewer);   // R10 online: never the real printing, unless allowed to look
         else addRules(j, c);
         if (c.isCreature() && c.isInPlay()) {

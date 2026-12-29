@@ -2,6 +2,8 @@
 // end of table.css and in foil.css. GPL-3.0-or-later; see NOTICE.md.
 import { createHands } from './hands.js';
 import { lookOf, lookSettings, onLooks, isHosting, noteMatShape } from '../common/looks.js';
+import { myProxy } from '../common/proxies.js';
+import { setProxies } from './images.js';
 
 const url = u => (u ? `url("${u}")` : '');
 
@@ -22,6 +24,27 @@ export function createTableLooks(ctx, { root, signal, still }) {
     if (l.foil === 'off') return '';
     return c.foil || l.foil === 'all' && !c.token || l.foil === 'cmd' && c.commander ? l.finish : '';
   };
+
+  /** The owner's own picture for this card, or ''. A card's zone says whose it is; one that somebody else took says so itself. */
+  let ownState = null, owners = null;
+  const ownerOf = c => {
+    if (c.ownedBy) return c.ownedBy;
+    const st = ctx.state;
+    if (st !== ownState || !owners) {
+      ownState = st; owners = new Map();
+      const add = (x, name) => { if (!owners.has(x.id)) owners.set(x.id, x.ownedBy || name); (x.attachments || []).forEach(a => add(a, name)); };
+      for (const p of st?.players || []) for (const z of ['battlefield', 'hand', 'command', 'graveyard', 'exile']) for (const x of p[z] || []) if (x && x.id != null) add(x, p.name);
+    }
+    return owners.get(c.id) || (st?.stack || []).find(x => x.source?.id === c.id)?.controller || (ctx.watching || ctx.spectating ? '' : ctx.me);   // (a library being searched: nobody's zone here)
+  };
+  ctx.proxyFor = c => {
+    if (!c || c.faceDown || c.token || !c.name || c.name === '(hidden)') return '';
+    const who = ownerOf(c);
+    if (!who) return '';
+    return (who === ctx.me && !ctx.watching && !ctx.spectating ? myProxy(c.name) : lookOf(who, false).proxies?.get(c.name)) || '';
+  };
+  setProxies(ctx.proxyFor);
+  signal.addEventListener('abort', () => setProxies(() => ''), { once: true });
 
   const hands = createHands(ctx, { root, still });
   ctx.heldAt = hands.from;

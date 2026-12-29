@@ -153,8 +153,9 @@ export function createCards(ctx) {
       const pin = e.querySelector(':scope > .tw-ov > .tw-b-pin');
       if (pin) pin.title = why ? `Remembered: ${remSig}. Settings → Data or the table settings forget it` : 'Remembered answer';
     }
-    if (e._name !== c.name || e._print !== c.set + c.collectorNumber) {
-      e._name = c.name; e._print = c.set + c.collectorNumber;
+    const print = c.set + c.collectorNumber + (ctx.proxyFor?.(c) || '');   // fork: a player's own picture
+    if (e._name !== c.name || e._print !== print) {
+      e._name = c.name; e._print = print;
       // :scope > ... : a card's own parts only, never those of a card tucked under it (attachments, QA #5)
       const fr = e.querySelector(':scope > .tw-face > .tw-frame');
       fr.className = 'tw-frame ' + colorClass(c);

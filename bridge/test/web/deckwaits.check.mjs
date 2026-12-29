@@ -7,8 +7,8 @@ export default async ({ eq, root }) => {
   const links = [];
   class Socket { constructor() { this.readyState = 0; this.sent = []; links.push(this); } send(t) { this.sent.push(JSON.parse(t)); } close() { this.readyState = 3; } }
   const timers = [], none = () => {};
-  const make = new Function('WebSocket', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'versionProblem', 'lobbyLook', 'leaveLobby', 'takeLook', 'PROTOCOL', 'window', 'document',
-    `${src.slice(from, to + 3).replace('export ', '')}\nreturn connectLobby;`)(Socket, f => timers.push(f), none, () => 0, none, () => '', none, none, none, 1, { addEventListener: none, removeEventListener: none }, { addEventListener: none, removeEventListener: none, visibilityState: 'visible' });
+  const make = new Function('WebSocket', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'versionProblem', 'lobbyLook', 'leaveLobby', 'takeLook', 'proxiesFor', 'proxyRoom', 'PROTOCOL', 'window', 'document',
+    `${src.slice(from, to + 3).replace('export ', '')}\nreturn connectLobby;`)(Socket, f => timers.push(f), none, () => 0, none, () => '', none, none, none, none, none, 1, { addEventListener: none, removeEventListener: none }, { addEventListener: none, removeEventListener: none, visibilityState: 'visible' });
   const room = make('ws://x', { room: 'R', name: 'Ida' });
   const decks = l => l.sent.filter(m => m.type === 'deck').map(m => m.name), say = (l, m) => l.onmessage({ data: JSON.stringify(m) }), lobby = { type: 'lobby', seats: [] };
   const open = l => { l.readyState = 1; l.onopen(); };

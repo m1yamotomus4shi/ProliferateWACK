@@ -33,7 +33,7 @@ import com.google.gson.JsonParser;
  *
  *  - Question (UDP to 239.255.77.81:PORT, the broadcast addresses and 255.255.255.255, TTL 1): QUERY_MAGIC padded to at
  *    least MIN_QUERY bytes (so an answer is never much bigger than the question).
- *  - Answer (unicast to the asker): ANSWER_MAGIC + "\n" + {"name","code","port","app","protocol","format","open","started"}
+ *  - Answer (unicast to the asker): ANSWER_MAGIC + "\n" + {"name","code","port","app","protocol","format","open","watch","started"}
  *    (+ "address" when the friends' port listens on one address only). Nothing else: no deck, no other players' names.
  *  - Only while hosting: OnlineHost starts the Responder when the home-network listener opens and stops it when the room
  *    closes or "Home network" is switched off. Only the LAN: askers from other than private / link-local / loopback IPv4
@@ -316,6 +316,7 @@ final class LanDiscovery {
             o.addProperty("protocol", in.has("protocol") && in.get("protocol").isJsonPrimitive() ? in.get("protocol").getAsInt() : 1);
             o.addProperty("format", "constructed".equals(str(in, "format")) ? "constructed" : "commander");
             o.addProperty("open", in.has("open") && in.get("open").isJsonPrimitive() ? Math.max(0, Math.min(5, in.get("open").getAsInt())) : 0);
+            if (in.has("watch") && in.get("watch").isJsonPrimitive() && in.get("watch").getAsBoolean()) o.addProperty("watch", true);   // fork: room for spectators
             o.addProperty("started", in.has("started") && in.get("started").isJsonPrimitive() && in.get("started").getAsBoolean());
             return o;
         } catch (RuntimeException | IOException e) {

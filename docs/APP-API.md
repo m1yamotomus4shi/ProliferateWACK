@@ -118,6 +118,18 @@ stop     {}                -> {"ok":true,"state":"none"}
 ```
 Nothing is saved before `save`.
 
+### GET /api/deck/printings?name=Sol Ring   (fork: "Change art", Printings.java)
+`{"ok":true,"name","printings":[{"set":"C21","scry":"c21","setName","year","number":"263","art":1,"rarity"}]}`, newest first: only those a deck line can
+name so that it reads back as the same printing. The page writes the choice into the list (`1 Sol Ring (C21) 263 *F*`); pictures and
+foil, borderless, showcase... come from Scryfall's `/cards/collection`.
+
+### GET /api/deck/proxies · POST /api/deck/proxies · GET /api/deck/proxy.jpg?name=   (fork: "Convert to proxy", Proxies.java)
+```
+GET                                  -> {"ok":true,"proxies":[{"name":"Sol Ring","on":true,"v":"m9x1"}]}
+POST {"name","data":"<base64 JPEG>"}  keeps a picture for that card (at most 300 cards, 160 KB each); {"name","op":"on"|"off"|"delete"} changes one
+```
+The files are in the folder `proxies` beside the decks. The rules engine never hears of them.
+
 ### POST /api/deck/compare · /api/deck/update
 A new list for a saved deck. Compare saves nothing; update keeps the old version as a dated copy (never over an existing
 one) and writes the new list under the same file name. Update refuses a list with unknown cards or without a commander.

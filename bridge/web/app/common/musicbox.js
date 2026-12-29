@@ -12,6 +12,7 @@
 // Used by views/online.js (host and friend), game.js (a host who reloads at the table) and join.html (a plain browser on
 // the home network), so it needs nothing from the app's server except in hostMusic().
 import { hostLooks } from './looks.js';
+import { tr } from './lang.js';   // the music window's own words
 
 const PLAYER = 'https://www.youtube-nocookie.com';
 const VOLUME_KEY = 'app.musicVolume', PLACE_KEY = 'app.musicPlace';
@@ -86,9 +87,34 @@ function readPlaylist(list) {
   });
 }
 
+// ---- "Hide": the video in a small window of its own, which the player may minimise (player.html). The app itself never covers or hides it.
+const AWAY_KEY = 'app.musicAway';
+let away = null, awayN = 0, awayHas = null;   // awayHas: the song the window was opened with
+const isAway = () => !!away && !away.closed;
+function awayUrl(what) {
+  return `http://localhost:${location.port}/app/player.html?${new URLSearchParams({ ...what, win: 1, app: location.origin, lang: document.documentElement.lang || 'en', title: `${tr('Music')} · Proliferate`,
+    none: tr('Nothing is playing'), say: tr('You can minimise this window. Closing it puts the video back in the game.') })}`;
+}
+/** Only right after a click: browsers open no window otherwise. */
+function sendAway() {
+  if (isAway()) return true;
+  const w = 340, h = 290, x = (screen.availLeft || 0) + screen.availWidth - w - 24, y = (screen.availTop || 0) + screen.availHeight - h - 48;
+  // opened with the song in it: loading a second page into a window that is just opening can crash the browser
+  const now = listening && state?.now; awayHas = now ? { id: now.id, n: String(++awayN) } : null;
+  away = window.open(awayUrl(now ? { v: now.id, start: Math.max(0, Math.floor(roomPosition(state, stateAt, performance.now()))), n: awayHas.n } : {}), 'proliferate-music', `popup=yes,width=${w},height=${h},left=${x},top=${y}`);
+  if (!away) { musicTrouble('The browser blocked the music window. Allow pop-ups for this page and try again.'); return false; }
+  return true;
+}
+function callBack() { if (isAway()) away.close(); away = null; }
+window.addEventListener('pagehide', callBack);
+
 function youtubePlayer(box, id, start, volume, on) {
-  let frame, from = PLAYER;
-  if (ownPc()) ({ frame, origin: from } = playerFrame({ v: id, start: Math.max(0, Math.floor(start)) }));
+  let frame, from = PLAYER, n = '';
+  if (ownPc() && isAway()) {
+    const has = awayHas?.id === id; n = has ? awayHas.n : String(++awayN); awayHas = null; from = `http://localhost:${location.port}`;
+    frame = { contentWindow: away, remove() {} };
+    if (!has) away.location.replace(awayUrl({ v: id, start: Math.max(0, Math.floor(start)), n }));
+  } else if (ownPc()) ({ frame, origin: from } = playerFrame({ v: id, start: Math.max(0, Math.floor(start)) }));
   else {
   frame = document.createElement('iframe');
   frame.title = 'YouTube player';
@@ -105,7 +131,8 @@ function youtubePlayer(box, id, start, volume, on) {
   const hello = setInterval(() => post({ event: 'listening' }), 300);
   const heard = e => {
     if (e.source !== frame.contentWindow || e.origin !== from) return;
-    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (n && (!e.data || e.data.n !== n)) return;
+    let m; try { m = JSON.parse(n ? e.data.data : e.data); } catch { return; }
     if (!p.ready) {
       p.ready = true;
       clearInterval(hello);
@@ -128,7 +155,7 @@ function youtubePlayer(box, id, start, volume, on) {
   p.position = () => p.time + (p.state === PLAYING ? (performance.now() - p.timeAt) / 1000 : 0);
   p.remove = () => { clearInterval(hello); window.removeEventListener('message', heard); frame.remove(); };
   window.addEventListener('message', heard);
-  box.append(frame);
+  if (!n) box.append(frame);
   return p;
 }
 
@@ -295,6 +322,7 @@ async function addPlaylist(list) {
 
 const SIDE_KEY = 'app.musicSide';
 const side = () => load(SIDE_KEY, 'bottom') === 'top' ? 'top' : 'bottom';
+function shut() { expanded = false; el.classList.add('mb-folded'); paint(); place(); }
 const folded = () => el.classList.contains('mb-folded');
 function open() { expanded = true; el.classList.toggle('mb-folded', bar && !!state?.now); paint(); place(); }
 
@@ -302,9 +330,16 @@ function buildBar() {
   el.classList.add('mb-asbar', 'mb-folded');
   el.insertAdjacentHTML('beforeend', `<div class="mb-bar" hidden><span class="mb-note" aria-hidden="true">♫</span><div class="mb-bt"><b></b><span class="mb-dim"></span></div><span class="mb-time mb-dim"></span><span class="mb-bb"></span>
     <label class="mb-bv" title="Volume, only for you" hidden><input type="range" min="0" max="100" step="1" aria-label="Music volume, only for you"></label>
-    <button type="button" class="btn sm" data-queue aria-expanded="false">Queue</button><button type="button" class="mb-x" data-side></button><button type="button" class="mb-x" data-off title="Stop listening and close the bar" aria-label="Stop listening and close the bar">×</button><i class="mb-line"></i></div>`);
+    <button type="button" class="btn sm" data-queue aria-expanded="false">Queue</button><button type="button" class="btn sm" data-hide hidden></button><button type="button" class="mb-x" data-side></button><button type="button" class="mb-x" data-off title="Stop listening and close the bar" aria-label="Stop listening and close the bar">×</button><i class="mb-line"></i></div>`);
   el.append($('.mb-player'));   // stands at the table's side or over the bar, never on the cards
   $('[data-queue]').onclick = () => { el.classList.toggle('mb-folded'); paint(); };
+  $('[data-hide]').onclick = () => {
+    const back = isAway();
+    if (back) callBack(); else if (!sendAway()) return;
+    save(AWAY_KEY, !back); fresh();
+    if (!back) { expanded = false; el.classList.add('mb-folded'); }   // the Music button brings the bar back; the song plays on
+    paint(); place();
+  };
   $('[data-side]').onclick = () => { save(SIDE_KEY, side() === 'top' ? 'bottom' : 'top'); paint(); place(); };
   $('[data-off]').onclick = () => { expanded = false; el.classList.add('mb-folded'); stopListening(); paint(); place(); };
   const v = $('.mb-bv input'); v.value = volume(); v.oninput = () => { save(VOLUME_KEY, Number(v.value)); $('.mb-vol input').value = v.value; if (player) player.call('setVolume', volume()); };
@@ -327,11 +362,12 @@ function paintBar() {
     s.control || now.mine ? `<button type="button" class="mb-x" data-op="skip" data-n="${now.n}" title="Skip" aria-label="Skip this song">»</button>` : '',
     s.control && (s.queue.length > 1 || s.shuffle) ? `<button type="button" class="mb-x mb-shuffle" data-op="shuffle" aria-pressed="${!!s.shuffle}" title="${s.shuffle ? 'Shuffle is on' : 'Shuffle the waiting songs'}" aria-label="Shuffle">⇄</button>` : ''].join(''));
   $('.mb-bv').hidden = !listening;
+  const h = $('[data-hide]'), out = isAway(); h.hidden = !listening || !ownPc(); h.textContent = out ? 'Show the video' : 'Hide the video'; h.title = out ? 'Put the video back in the game' : 'The music plays on. The video moves to a small window that you can minimise';
   $('[data-queue]').textContent = s.queue.length ? `Queue (${s.queue.length})` : 'Add songs'; $('[data-queue]').setAttribute('aria-expanded', String(queue));
   const b = $('[data-side]'); b.textContent = up ? '↓' : '↑'; b.title = up ? 'Move the bar to the bottom' : 'Move the bar to the top'; b.setAttribute('aria-label', b.title);
   $('[data-fold]').hidden = true; $('[data-close]').setAttribute('aria-label', 'Close the queue');
   const t = document.querySelector('.tw-b-music');
-  if (t) { t.hidden = false; t.classList.toggle('tw-on', expanded); t.setAttribute('aria-expanded', String(expanded)); t.title = now ? `Music: ${now.title || 'YouTube video'}` : 'Music for the room'; t.onclick = () => expanded ? $('[data-off]').click() : open(); }
+  if (t) { t.hidden = false; t.classList.toggle('tw-on', expanded); t.setAttribute('aria-expanded', String(expanded)); t.title = now ? `Music: ${now.title || 'YouTube video'}` : 'Music for the room'; t.onclick = () => !expanded ? open() : isAway() ? shut() : $('[data-off]').click(); }
   tick(); strip();
 }
 
@@ -345,7 +381,7 @@ function tick() {
 /** The strip the bar has to itself, and the place of the video: the table keeps a corner free for it beside your board. */
 let striped = '';
 function strip() {
-  const shown = !!(bar && el && expanded), root = document.documentElement, video = shown && !!player, was = striped;
+  const shown = !!(bar && el && expanded), root = document.documentElement, video = shown && !!player && !isAway(), was = striped;
   striped = shown ? side() + video : '';
   root.classList.toggle('mb-bottom', shown && side() === 'bottom'); root.classList.toggle('mb-top', shown && side() === 'top');
   const table = document.querySelector('.tw-table'); table?.classList.toggle('tw-hasvid', video);
@@ -372,7 +408,7 @@ function paint() {
   $('[data-name]').textContent = mini ? now.title || 'YouTube video' : 'Music';
   $('[data-name]').title = mini ? `${now.title || 'YouTube video'} · added by ${now.by}${s.playing ? '' : ' · paused'}` : '';
   html('.mb-skip', mini && (s.control || now.mine) ? `<button type="button" class="mb-x" data-op="skip" data-n="${now.n}" aria-label="Skip this song" title="Skip">»</button>` : '');
-  $('.mb-player').hidden = !player;
+  $('.mb-player').hidden = !player || isAway();
   $('.mb-vol').hidden = !listening || bar;
   if (bar) paintBar();
   html('.mb-now', !now ? `<p class="mb-dim">${listening ? 'Nothing is playing. Add a song below.' : 'Add a song and everyone in the room can listen along.'}</p>`
@@ -397,7 +433,7 @@ function html(sel, text) { const n = $(sel); if (n.dataset.html !== text) { n.da
 // ------------------------------------------------------------------ playing in time
 
 function startListening() {
-  listening = true; held = false; save('app.musicSeen', true); if (bar) { expanded = true; el.classList.add('mb-folded'); }
+  listening = true; held = false; save('app.musicSeen', true); if (bar && ownPc() && load(AWAY_KEY, false)) sendAway(); if (bar) { expanded = true; el.classList.add('mb-folded'); }
   clearInterval(sync);
   sync = setInterval(follow, 1000);
   follow();
@@ -409,13 +445,19 @@ function stopListening() {
   listening = false; held = false; ourPause = false; shown = 0;
   clearInterval(sync); sync = 0;
   if (player) { player.remove(); player = null; }
+  callBack();
   if (bar) strip();
 }
 
+/** The song goes on in its new place. */
+function fresh() { if (player) { player.remove(); player = null; } shown = 0; if (listening) follow(); }
+
 function follow() {
   if (!el || !listening) return;
+  if (away && away.closed) { away = null; save(AWAY_KEY, false); if (player) { player.remove(); player = null; } shown = 0; open(); }   // closed by hand: the video is back in the game
   const now = state.now;
   if (!now) {
+    if (player && isAway()) away.location.replace(awayUrl({}));
     if (player) { player.remove(); player = null; shown = 0; paint(); }
     return;
   }

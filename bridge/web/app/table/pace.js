@@ -55,7 +55,7 @@ export function createPace(ctx, { root, signal, send, anim, watch, isRemote, toa
    * This table may pause: Watch the AI, or a game this computer hosts (vs the AI, or hosting friends). Not a friend's
    * table (the host pauses), not Practice (the dummy never acts; P opens the practice tools there).
    */
-  const canPause = () => !over && (watching() || (!isRemote && !practice));
+  const canPause = () => !over && !ctx.spectating && (watching() || (!isRemote && !practice));
   const key = () => (watching() ? 'Space or P' : 'P');
   const keyHint = () => (device.touch ? '' : ` (${key()})`);   // R23 table: no keys on a phone
 

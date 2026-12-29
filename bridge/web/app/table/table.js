@@ -20,6 +20,8 @@ import { play as playPing } from '../common/audio.js';
 import { createSfx } from './sfx.js';   // R6 audio: sounds + commander entrance (hooks marked "R6 audio")
 import { marksHtml, setMarks, dayNightHtml, MARKED_COUNTERS } from './marks.js';   // R10: player status markers
 import { createCaptions } from './captions.js';   // fb-0177
+import { faceHtml } from '../common/faces.js';   // fork
+import { onLooks } from '../common/looks.js';   // fork
 import { picNamed, picHtml } from '../common/rivalpics.js';   // fb-0153
 import { parseGameLog, mergeGameLog, claimWatch } from './gamelog.js';   // 0.3.3
 import { createCoin } from './coin.js';   // fork: the 3D coin
@@ -41,6 +43,7 @@ import { supportNote, bindSupportNote } from './supportnote.js';   // R10: occas
 import { createVariants } from './variants.js';   // R10 formats: planes, planar die, schemes, teams (variants.js)
 import { createTips } from './tips.js';   // R15 newcomer: the "?" help drawer and the first-game beginner tips
 import { createWatch } from './watch.js';   // R18 watch: "Watch the AI" (only when the state carries "watch")
+import { createSpectate } from './spectate.js';   // fork: watching a friends' game
 import { createPace } from './pace.js';   // R19 pause: Pause / Play + Slow / Normal / Fast in the top bar
 import { androidApp } from '../common/platform.js';   // R21 android: the phone app pauses a game when it goes to the background
 import { createCommanderFx } from './commander-fx.js';   // R19 commander: the commander entrance (the only special card display)
@@ -133,7 +136,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   // R10 online: a friend's table (ws://host:7780/r/CODE or wss://relay/g/CODE) plays a game that runs on the host, so
   // this computer's own /api/game/status knows nothing about it, and only the host starts a rematch
   const isRemote = remote ?? /\/(r|g)\/[A-Za-z0-9]+\/?$/.test(String(ws || ''));
-  const faceOf = name => (!isRemote && picHtml(picNamed(name))) || esc(initials(name));   // fb-0153: an AI opponent's picture (a friend's table has its own AIs)
+  const faceOf = name => faceHtml(name, false) || (!isRemote && picHtml(picNamed(name))) || esc(initials(name));
+  const myFace = () => (ctx.spectating ? faceOf(ctx.me) : !ctx.watching && faceHtml(ctx.me, true)) || esc(initials('You'));   // fork   // fb-0153: an AI opponent's picture (a friend's table has its own AIs)
   const canSaveLog = !isRemote && !document.documentElement.classList.contains('android');   // 2026-12-17: Save log
   const abort = new AbortController();
   const signal = abort.signal;
@@ -220,6 +224,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   createTips(ctx, { signal });   // R15 newcomer
   const watch = createWatch(ctx, { root, signal, send, exit: () => exit(), addLog: (lines, turn) => addLog(lines, ctx.state, turn) });   // R18 watch
   // R19 pause: one group in the top bar (replaces the animation-speed button and Watch the AI's own Pause / speed row)
+  const spectate = createSpectate(ctx, { root, signal, exit: to => exit(to) });   // fork
   const pace = createPace(ctx, { root, signal, send, anim, watch, isRemote, toast, onChange: () => { if (!$('.tw-settings').hidden) renderSettings(); } });
   watch.onChange = () => pace.draw();
 
@@ -835,9 +840,9 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     const b = againBtn(), note = $('.tw-over .tw-over-note');
     if (note) note.textContent = '';
     if (!b) return;
-    b.disabled = false; b.textContent = isRemote ? 'Play another' : 'Back to the room';
-    b.title = isRemote ? 'Back to the room, ready for the next game' : 'Start the next game from there';
-    b.onclick = () => exit('#/online?again=1');
+    b.disabled = false; const plays = isRemote && !ctx.spectating; b.textContent = plays ? 'Play another' : 'Back to the room';
+    b.title = plays ? 'Back to the room, ready for the next game' : 'Start the next game from there';
+    b.onclick = () => exit(ctx.spectating ? '#/online' : '#/online?again=1');
   }
   /** R2-12: {"type":"ended"} from the server, or a stopped game found after reconnect attempts. */
   function showEnded(m = {}) {
@@ -892,7 +897,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   function send(obj) {
     // QA4 A1: every answer (a reply carries the decision's seq) restarts the lost-decision watchdog's clock
     if (obj && obj.seq != null && obj.type == null) { lastAnswerAt = Date.now(); waitsSince = 0; if (stalledShown) stalledShown = false; }
-    if (online()) sock.send(JSON.stringify(obj));
+    if (online() && spectate.lets(obj)) sock.send(JSON.stringify(obj));
   }
   function lookup(name) {
     return new Promise(res => {
@@ -1005,6 +1010,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     switch (m.type) {
       case 'welcome':
         welcomedAt = Date.now(); failedTries = 0; everWelcomed = true; firstTries = 0;
+        if (m.spectator) { spectate.begin(); m.token = localStorage.getItem(tokenKey) || ''; }   // fork: the room's token opened this table; the game itself gives a spectator none
         localStorage.setItem(tokenKey, m.token); joinKey.done();
         ctx.me = m.name;
         setTimeout(() => chat.again(), 0);   // fork
@@ -1021,8 +1027,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
         if (gameOver) { outage = false; overBack(); break; }   // 0.3.3: the result stays on the screen; the next game's first message starts it
         if (m.state) { restoreLog(m.state); applyState(m.state); if ((m.state.turn || 0) > 0) completeLog().then(overOnArrival); }
         // R2-25: plain start-of-game copy
-        toast(m.rejoined || outage ? 'Reconnected' : `Shuffling… you're seat ${m.seat || 1}`);
-        if ((m.rejoined || outage) && !ctx.decision) setTimeout(quietResend, 1200);
+        toast(m.spectator && !outage ? "You're watching this game" : m.rejoined || outage ? 'Reconnected' : `Shuffling… you're seat ${m.seat || 1}`);
+        if ((m.rejoined || outage) && !ctx.decision && !m.spectator) setTimeout(quietResend, 1200);
         outage = false;
         if (ctx.state) renderTop(ctx.state);
         break;
@@ -1085,12 +1091,13 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
         if (m.text) { addLog([{ text: m.text, hidden: true }], ctx.state); toast(m.text, '', 5000); pushFeed(m.text); }
         break;   // (no updateOut: the board on screen is still the subgame's, the next one says it)
       }
-      case 'gameOver': if (resultAgain(m)) break; if (sandbox.gameOver(m, newGameReset)) break; showGameOver(m); watch.gameOver(m, $('.tw-over')); addWatchSaveLog(); break;   // R18 watch: its own results   // R10 goldfish: Reset = next game
+      case 'gameOver': if (resultAgain(m)) break; if (sandbox.gameOver(m, newGameReset)) break; showGameOver(m); watch.gameOver(m, $('.tw-over')); spectate.gameOver(m, $('.tw-over')); addWatchSaveLog(); break;   // R18 watch: its own results   // R10 goldfish: Reset = next game
       case 'sandbox': sandbox.onReply(m); break;         // R10 goldfish: a practice tool's answer
       case 'ended': showEnded(m); break;                 // R2-12: the server stopped the game
       case 'waitingFor': withFriends = true; $('.tw-b-ping').hidden = false; chat.ready(); showWaiting(m); break;          // R10 online: another human is deciding (or reconnecting)
-      case 'chat': if (m.text) { addLog([{ text: `${m.from || 'Friend'}: ${m.text}`, hidden: true }], ctx.state); chat.ready(); chat.show(m); } break;
-      case 'chatLog': chat.history(m.chat); break;
+      case 'chat': if (m.text) { if (!m.to && !m.ai) addLog([{ text: `${m.from || 'Friend'}: ${m.text}`, hidden: true }], ctx.state); chat.ready(); chat.show(m); } break;   // (whispers stay out of the log: it can be saved and shared)
+      case 'chatLog': chat.history(m.chat); chat.talk(m.talk); break;
+      case 'talk': chat.talk(m); break;
       case 'ping': ping.show(m); if (!m.mine) showCard.show(ctx.findCard(m.card), m.by, 'shows you', { force: true }); break;                      // fork: somebody points at a card
       case 'react': react.show(m); break;                    // fork: a quick word from a player
       case 'clock': turnClock.take(m); break;                // fork: the host's turn clock
@@ -1268,7 +1275,9 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     // turned face down on your side (Ixidron), then stolen: it was face down when you had it
     if (awayBase) for (const c of ctx.player(ctx.me)?.battlefield || []) if (c.faceDown) { const b = awayBase.bf.find(x => x.id === c.id); if (b) b.faceDown = true; }
     watch.onState(s);   // R18 watch
+    if (s.spectator) spectate.begin();   // fork
     pace.onState(s);    // R19 pause
+    spectate.draw();
     rememberCards(s);
     // R10: life chart samples. R15 final-table (acceptance F3): a batch's state can already be the next turn's; its life
     // totals are filed under the turn of the batch's last life change (updates carry "turn")
@@ -1392,7 +1401,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   }
   // 0.3.3 (hunt): the game reads a concession before somebody next gets priority; until it says so ("concede") you are still in
   ctx.outWaits = () => conceded === 'sent' && !gameOver && !ended && !ctx.player(ctx.me)?.eliminated;
-  ctx.isOut = () => !!conceded || !!ctx.player(ctx.me)?.eliminated;
+  ctx.isOut = () => !ctx.spectating && (!!conceded || !!ctx.player(ctx.me)?.eliminated);
   ctx.gameKey = () => wsUrl + '#' + (localStorage.getItem(tokenKey) || '');   // R15 table-polish: per-game keys (decide.js neverPay)
   ctx.outText = () => {
     const p = ctx.player(ctx.me);
@@ -1531,13 +1540,13 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       if (!o || o.life === p.life) continue;
       const d = p.life - o.life;
       const tt = lifeTurn ? { turn: lifeTurn } : {};
-      if (p.name === ctx.me) pushFeed(`You ${d < 0 ? 'lost' : 'gained'} ${Math.abs(d)} life (${o.life} → ${p.life})`, d < 0 ? 'bad' : 'good', { life: d, from: o.life, to: p.life, ...tt });
+      if (p.name === ctx.you) pushFeed(`You ${d < 0 ? 'lost' : 'gained'} ${Math.abs(d)} life (${o.life} → ${p.life})`, d < 0 ? 'bad' : 'good', { life: d, from: o.life, to: p.life, ...tt });
       else if (Math.abs(d) >= 5) pushFeed(`${p.name} ${d < 0 ? 'lost' : 'gained'} ${Math.abs(d)} life (${p.life})`, 'info', tt);
     }
   }
   function feedEvent(u) {
-    if (u.event === 'SpellAbilityCast' && u.spell && u.player && u.player !== ctx.me && u.name) pushFeed(`${u.player} cast ${u.name}`, 'cast', { cast: u.name, by: u.player });
-    if (u.event === 'PlayerEliminated' && u.player && u.reason !== 'IntentionalDraw') pushFeed(`${u.player === ctx.me ? 'You are' : u.player + ' is'} out (${reasonText(u.reason) || 'eliminated'})`, u.player === ctx.me ? 'bad' : 'info', { out: true });
+    if (u.event === 'SpellAbilityCast' && u.spell && u.player && u.player !== ctx.you && u.name) pushFeed(`${u.player} cast ${u.name}`, 'cast', { cast: u.name, by: u.player });
+    if (u.event === 'PlayerEliminated' && u.player && u.reason !== 'IntentionalDraw') pushFeed(`${u.player === ctx.you ? 'You are' : u.player + ' is'} out (${reasonText(u.reason) || 'eliminated'})`, u.player === ctx.you ? 'bad' : 'info', { out: true });
     // N19: who hit you (damage events name the source)
     if (u.event === 'DamageDealt' && u.target === ctx.me && u.amount > 0) {
       hits.push({ n: feedN, at: Date.now(), source: u.sourceName || 'Something', amount: u.amount, combat: !!u.combat });
@@ -1823,7 +1832,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     const active = s.activePlayer, mine = active === ctx.me;
     $('.tw-turn-who').textContent = !active ? 'Game starting…' : mine && !ctx.watching ? 'Your turn' : `${active}'s turn`;   // R18 watch: "Your AI's turn"
     $('.tw-turn-num').textContent = s.turn ? `Turn ${s.turn}` : '';
-    const av = $('.tw-turn-av'); { const w = active ? (mine ? 'You' : active) : ''; if (av._who !== w) { av._who = w; av.innerHTML = w && (mine ? esc(initials(w)) : faceOf(w)); } } av.classList.toggle('tw-me-av', mine);
+    const av = $('.tw-turn-av'); { const w = active ? (mine ? 'You' : active) : ''; if (av._who !== w) { av._who = w; av.innerHTML = w && (mine ? myFace() : faceOf(w)); } } av.classList.toggle('tw-me-av', mine);
     root.classList.toggle('tw-myturn', mine);
     setMarks($('.tw-daynight'), dayNightHtml(s));   // R10: day / night (game-wide)
     const rail = $('.tw-rail');
@@ -2158,7 +2167,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
         t.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); onTab(p.name); } }, { signal });
       }
       // 2026-12-18 (QA F14): the commander damage your commander(s) dealt this player, on the tab too (as on their panel)
-      { const out = (p.commanderDamage || []).filter(d => d.owner === ctx.me && d.damage && !p.eliminated), cd = t.querySelector('.tw-otab-cdmg');
+      { const out = (p.commanderDamage || []).filter(d => d.owner === ctx.you && d.damage && !p.eliminated), cd = t.querySelector('.tw-otab-cdmg');
         const csg = JSON.stringify(out);
         if (cd && cd._sig !== csg) {
           cd._sig = csg; cd.hidden = !out.length;
@@ -2624,13 +2633,13 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       const kind = kinds.get(c.id) || ((c.subtypes || []).includes('Aura') ? 'Aura' : (c.subtypes || []).includes('Equipment') ? 'Equipment' : '');
       let lab = e.querySelector(':scope > .tw-attlab');
       if (!lab) { lab = el('span', 'tw-attlab'); lab.setAttribute('aria-hidden', 'true'); e.append(lab); }
-      const who = attOwner.get(c.id), whose = who ? (who === ctx.me ? 'Yours' : `${who}’s`) : '';   // R15 table-polish
+      const who = attOwner.get(c.id), whose = who ? (who === ctx.you ? 'Yours' : `${who}’s`) : '';   // R15 table-polish
       e.classList.toggle('tw-att-foreign', !!who);
       const sig = c.name + '|' + kind + '|' + whose;
       if (lab._sig !== sig) {
         lab._sig = sig;
         lab.innerHTML = `${icon(kind === 'Aura' ? 'spark' : 'link')}<b>${esc(c.name || 'Attachment')}</b>${whose ? `<i class="tw-att-who">${esc(whose)}</i>` : ''}`;
-        e.setAttribute('aria-label', `${c.name || 'Attachment'}${whose ? ` (${who === ctx.me ? 'yours' : who + '’s'})` : ''}, attached to ${host._card?.name || 'a card'}`);
+        e.setAttribute('aria-label', `${c.name || 'Attachment'}${whose ? ` (${who === ctx.you ? 'yours' : who + '’s'})` : ''}, attached to ${host._card?.name || 'a card'}`);
       }
     });
   }
@@ -3307,19 +3316,19 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     // QA #6a: cards chosen for the bottom leave the hand at once (Forge's state lags a step behind)
     const hand = ctx.bottomed && !s.turn ? (p.hand || []).filter(c => !ctx.bottomed.has(c.id)) : (p.hand || []);
     if (s.turn && ctx.bottomed) ctx.bottomed = null;
-    replaceIfChanged($('.tw-hand'), hand.map(c => cards.get(c)));
+    replaceIfChanged($('.tw-hand'), ctx.spectating && !p.hand ? [spectate.hand(p)] : hand.map(c => cards.get(c)));   // fork: a spectator sees how many
     ctx.holdUp.mark();   // R26 mana: the "mana kept open" badge
     touch.refresh();   // R27 touch: a lifted card that left your hand goes back
     const box = $('.tw-me');
     if (!box.firstChild) {
       box.innerHTML = `<i class="tw-grip" title="Drag to move this panel. Double-click puts it back"></i><div class="tw-me-main"><div class="tw-me-chip" data-player="${esc(p.name)}">
-          <div class="tw-av tw-me-av" data-anchor="${esc(p.name)}"><span>${esc(initials('You'))}</span></div>
-          <div class="tw-life tw-life-big" title="Your life"><span class="tw-life-n">${fmtNum(p.life)}</span></div>
+          <div class="tw-av tw-me-av" data-anchor="${esc(p.name)}"><span>${myFace()}</span></div>
+          <div class="tw-life tw-life-big" title="${ctx.spectating ? esc(ctx.me) : 'Your life'}"><span class="tw-life-n">${fmtNum(p.life)}</span></div>
           <div class="tw-marks tw-me-marks" hidden></div>
           <div class="tw-me-stats"></div>
         </div>
-        <div class="tw-pool" title="Floating mana"></div></div>
-        <div class="tw-me-cmd" aria-label="Your command zone"></div>`;
+        ${ctx.spectating ? `<b class="tw-spec-name" translate="no">${esc(ctx.me)}</b>` : ''}<div class="tw-pool" title="Floating mana"></div></div>
+        <div class="tw-me-cmd" aria-label="${ctx.spectating ? 'Command zone' : 'Your command zone'}"></div>`;
       box.querySelector('.tw-life-n')._val = p.life;
       box.querySelector('.tw-me-chip').addEventListener('click', ev => { if (!ev.target.closest('button')) decide.onPlayerClick(ctx.me); }, { signal });
     }
@@ -3334,12 +3343,12 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       st.innerHTML = `<span class="tw-stat" data-zone="library" data-tip="Library: ${nCards(p.librarySize ?? 0)} left to draw">${icon('library')}${p.librarySize ?? 0}</span>`
         // R19 rules (#11): the top card of your library while you know it (a tutor put it there); only your own view has it
         + (p.nextDraw?.name ? `<span class="tw-stat tw-nextdraw" title="Only you can see this: the top card of your library, the next card you'll draw"><small>Next draw:</small> <b>${esc(p.nextDraw.name)}</b></span>` : '')
-        + `<button class="tw-stat tw-zone" data-zone="graveyard" data-tip="Your graveyard: ${nCards(p.graveyard?.length ?? 0)}. Click to see them.">${icon('grave')}${p.graveyard?.length ?? 0}</button>`
-        + `<button class="tw-stat tw-zone ${p.exile?.length ? '' : 'tw-zero'}" data-zone="exile" data-tip="Your exile: ${nCards(p.exile?.length ?? 0)}. Click to see them.">${icon('exile')}${p.exile?.length ?? 0}</button>`
+        + `<button class="tw-stat tw-zone" data-zone="graveyard" data-tip="${ctx.spectating ? 'Graveyard' : 'Your graveyard'}: ${nCards(p.graveyard?.length ?? 0)}. Click to see them.">${icon('grave')}${p.graveyard?.length ?? 0}</button>`
+        + `<button class="tw-stat tw-zone ${p.exile?.length ? '' : 'tw-zero'}" data-zone="exile" data-tip="${ctx.spectating ? 'Exile' : 'Your exile'}: ${nCards(p.exile?.length ?? 0)}. Click to see them.">${icon('exile')}${p.exile?.length ?? 0}</button>`
         + (p.poison ? `<span class="tw-stat tw-stat-bad" data-tip="Poison counters on you: ${p.poison}. ${ctx.poisonMax() === 15 ? 'Fifteen or more and your team loses.' : 'Ten or more and you lose.'}">${icon('poison')}${p.poison}</span>` : '')
         + Object.entries(p.counters || {}).filter(([k, v]) => v && !(p.status && MARKED_COUNTERS.test(k))).map(([k, v]) => `<span class="tw-stat" data-tip="${esc(k)} counters on you: ${v}">${esc(k)} ${v}</span>`).join('')
         + cd.map(d => `<span class="tw-stat tw-stat-cdmg ${d.damage >= 15 ? 'tw-stat-bad' : ''}" data-tip="Commander damage: ${esc(d.commander)} (${esc(d.owner)}) has dealt you ${d.damage}. 21 from one commander and you lose.">${icon('sword')}${d.damage}<small>/21</small></span>`).join('');
-      st.querySelectorAll('.tw-zone').forEach(b => b.onclick = ev => { ev.stopPropagation(); inspect.openZone(`Your ${b.dataset.zone}`, ctx.player(ctx.me)?.[b.dataset.zone] || []); });
+      st.querySelectorAll('.tw-zone').forEach(b => b.onclick = ev => { ev.stopPropagation(); inspect.openZone(ctx.spectating ? `${ctx.me}’s ${b.dataset.zone}` : `Your ${b.dataset.zone}`, ctx.player(ctx.me)?.[b.dataset.zone] || []); });
       const nd = st.querySelector('.tw-nextdraw');   // R19 rules: hover / right-click shows the card
       if (nd) { nd._card = seenCards.get(p.nextDraw.name) || { name: p.nextDraw.name, id: p.nextDraw.id }; ctx.bindInspect(nd); }
     }
@@ -3451,7 +3460,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       body.append(grid);
     });
     if (!bf.length) body.append(el('p', 'tw-dim tw-bo-empty', 'No permanents.'));
-    const who = boardView === ctx.me ? 'Your battlefield' : `${esc(boardView)}’s battlefield`;
+    const who = boardView === ctx.you ? 'Your battlefield' : `${esc(boardView)}’s battlefield`;
     v.innerHTML = `<div class="tw-viewer-box tw-boardov"><header><h3>${who}</h3><span class="tw-dim">${bf.length} permanent${bf.length === 1 ? '' : 's'}${canPick ? ' · tap a glowing card to choose it' : ''}</span><button class="tw-x" title="Close (Esc)" aria-label="Close">${icon('close')}</button></header></div>`;
     v.firstChild.append(body);
     // a footer within thumb reach: back to the table, and the question's main button (Attack (3), Blocks...) when it has one
@@ -3769,7 +3778,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     const add = (m, e, k) => { if (!m.has(e)) m.set(e, new Map()); const x = m.get(e); x.set(k, (x.get(k) || 0) + 1); };
     for (const c of ctx.state?.combat || []) {
       const a = ctx.visibleEl(c.id);
-      const def = c.attackingId != null ? (ctx.findCard(c.attackingId)?.name || 'a permanent') : (c.attacking === ctx.me ? 'You' : c.attacking);
+      const def = c.attackingId != null ? (ctx.findCard(c.attackingId)?.name || 'a permanent') : (c.attacking === ctx.you ? 'You' : c.attacking);
       const aName = c.name || ctx.findCard(c.id)?.name || 'an attacker';
       if (a) {
         a.classList.add('tw-incombat-a');
@@ -3917,7 +3926,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
         break;
       case 'PlayerEliminated':
         if (u.reason === 'IntentionalDraw') break;   // 0.3.3: a draw for the whole table: nobody was knocked out
-        anim.enqueue(() => anim.banner(`${esc(u.player === ctx.me ? 'You are' : u.player + ' is')} out`, esc(reasonText(u.reason)), 'tw-bad'));
+        anim.enqueue(() => anim.banner(`${esc(u.player === ctx.you ? 'You are' : u.player + ' is')} out`, esc(reasonText(u.reason)), 'tw-bad'));
         break;
       case 'CreatureDied':
         if (!ctx.midCaption) say(`${u.name} died`);
@@ -3961,7 +3970,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     if (dmg) return `${dmg[2]} damage to ${(s.players || []).some(p => p.name === dmg[3]) || dmg[3] === 'You' ? capP(dmg[3]) : capC(dmg[3])}`;
     for (const p of s.players || []) {
       const o = ctx.prevState?.players?.find(x => x.name === p.name);
-      if (o && o.life !== p.life) return `${capP(p.name)} ${p.life < o.life ? (p.name === ctx.me ? 'lose' : 'loses') : (p.name === ctx.me ? 'gain' : 'gains')} ${Math.abs(p.life - o.life)} life`;
+      if (o && o.life !== p.life) return `${capP(p.name)} ${p.life < o.life ? (p.name === ctx.you ? 'lose' : 'loses') : (p.name === ctx.you ? 'gain' : 'gains')} ${Math.abs(p.life - o.life)} life`;
     }
     return '';
   }
@@ -4116,7 +4125,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   midCapOn();
   function midCaption(line) {
     const turn = TURN_LINE.exec(line);
-    midCap.add(turn ? { k: 'turn', t: `Turn ${turn[1]}: ${turn[2] === 'You' || turn[2] === ctx.me ? 'your' : `${turn[2]}'s`} turn` } : plainLog(line));
+    midCap.add(turn ? { k: 'turn', t: `Turn ${turn[1]}: ${turn[2] === 'You' || turn[2] === ctx.you ? 'your' : `${turn[2]}'s`} turn` } : plainLog(line));
   }
 
   // ---------------------------------------------------------------- log, toasts, metrics, settings
@@ -4261,7 +4270,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   }
   function targetNames(it, st = ctx.state) {
     const find = id => { for (const p of st?.players || []) for (const z of ['battlefield', 'graveyard', 'exile', 'hand', 'command']) { const c = (p[z] || []).find(x => x.id === id); if (c) return c.faceDown && p.name !== ctx.me ? 'a face-down card' : c.name; } const s = (st?.stack || []).find(x => x.id === id || x.source?.id === id); return s?.source?.faceDown && s.controller !== ctx.me ? 'a face-down card' : s?.source?.name || null; };
-    return [...(it.targetPlayers || []).map(n => n === ctx.me ? 'You' : n), ...(it.targetCards || []).map(find), ...(it.targetStack || []).map(find)].filter(Boolean);
+    return [...(it.targetPlayers || []).map(n => n === ctx.you ? 'You' : n), ...(it.targetCards || []).map(find), ...(it.targetStack || []).map(find)].filter(Boolean);
   }
   // "Mana Swamp - {T}: Add {B}." / "Mana: ... Add {G}" lines (shown again with "Details")
   const isManaLine = x => /^Mana\b/i.test(x) || /^[^:]{1,60}-\s*\{T\}:\s*Add\s/.test(x);
@@ -4423,7 +4432,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     const want = [];   // oldest first: {sig, rows}
     for (const g of turns) {
       if (!g.lines.length) continue;
-      const who = g.a ? (g.a === ctx.me ? 'You' : g.a) : '';
+      const who = g.a ? (g.a === ctx.you ? 'You' : g.a) : '';
       // fork: the turn in short (logstory.js); a tap on its heading shows every line of it, "Show everything" those of all turns
       let more = '', lands = '', lines = g.lines;
       if (!details) {
@@ -4579,7 +4588,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       ${chk('stopOnEveryOpponentSpell', 'Every opponent spell', 'Full control: many more stops')}
       ${chk('endTurnInterrupts', '"End turn" still stops if I am targeted or attacked, or for a spell that hits everyone')}
       ${chk('autoEndTurn', 'End my turn automatically when I have nothing to play', 'No land drop, nothing affordable, no attackers: the turn passes with a short note')}
-      <label class="tw-field-l" title="How long each opponent action (attack, target, spell resolving) stays on screen. The AI still thinks at full speed. The top bar's Slow / Normal / Fast sets this with the animation speed.">Opponent pace <select class="tw-pace">${[['fast', 'Fast'], ['normal', 'Normal'], ['relaxed', 'Relaxed']].map(([v, l]) => `<option value="${v}" ${(s.oppPace || 'normal') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="tw-field-l" title="How long the AI takes before it acts, and how long each opponent action (attack, target, spell resolving) stays on screen. The top bar's Slow / Normal / Fast sets this with the animation speed.">Opponent pace <select class="tw-pace">${[['fast', 'Fast'], ['normal', 'Normal'], ['relaxed', 'Relaxed']].map(([v, l]) => `<option value="${v}" ${(s.oppPace || 'normal') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="tw-field-l" title="The AIs chat, answer you and make deals. In a game with friends the host's choice counts.">AI players in the chat <select class="tw-aitalk">${[['on', 'Talk'], ['answers', 'Only answer'], ['off', 'Quiet']].map(([v, l]) => `<option value="${v}" ${(s.aiTalk || 'on') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <h4>Extra stops</h4>
       <p class="tw-dim">Or click the small markers under the step names in the top bar (upper = your turn, lower = opponents').</p>
       <div class="tw-stopgrid"><b>Step</b><b>Mine</b><b>Theirs</b>
@@ -4632,6 +4642,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     panel.querySelector('.tw-x').onclick = () => { panel.hidden = true; };
     panel.querySelectorAll('input[data-key]').forEach(i => i.onchange = () => { (i.dataset.obj === 'stops' ? s : ctx.settings)[i.dataset.key] = i.checked; ctx.saveSettings(); if (i.dataset.key === 'midCaptions') midCapOn(); if (i.dataset.key === 'hands') looks.draw(); if (i.dataset.key === 'landsApart' || i.dataset.key === 'midCaptions') { render(); decide.render(); } });
     panel.querySelectorAll('input[data-step]').forEach(i => i.onchange = () => toggleStop(i.dataset.which, i.dataset.step));
+    panel.querySelector('.tw-aitalk').onchange = e => { s.aiTalk = e.target.value; ctx.saveSettings(); };   // fork
     panel.querySelector('.tw-pace').onchange = e => { s.oppPace = e.target.value; ctx.saveSettings(); pace.draw(); };   // R8: sent in smartStops; R19 pause: the top bar's speed follows
     panel.querySelector('.tw-looks').onclick = () => { panel.hidden = true; import('../common/looksui.js').then(m => m.openLooks()).catch(() => toast('Could not open it.', 'bad')); };   // fork
     { const pb = panel.querySelector('.tw-pingbtn'); if (pb) pb.onchange = e => { ctx.settings.pingButton = e.target.value; ctx.saveSettings(); }; }
@@ -4803,8 +4814,13 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   $('.tw-b-concede').onclick = () => askConcede();
   const coin = createCoin($('.tw-stage'), { still: () => reducedMotion() });   // fork
   const looks = createTableLooks(ctx, { root, signal, still: () => reducedMotion() });   // fork
+  onLooks(() => {   // fork: a profile picture came in or changed
+    const put = (sel, html) => root.querySelectorAll(sel).forEach(a => { const s = a.firstElementChild, h = html(a); if (s && s._face !== h) { s._face = h; s.innerHTML = h; } });
+    put('.tw-otab-av, .tw-opp-av', a => faceOf(a.dataset.anchor)); put('.tw-me-av:not(.tw-turn-av)', myFace);
+    const av = $('.tw-turn-av'); if (av._who) av.innerHTML = av._who === 'You' ? myFace() : faceOf(av._who);
+  }, signal);
   const ping = createPing({ root, button: $('.tw-b-ping'), send, signal, settings: () => ctx.settings, still: () => reducedMotion(), tell: toast,
-    card: id => ctx.findCard(id), isMine: id => (ctx.player(ctx.me)?.hand || []).some(c => c.id === id),
+    card: id => ctx.findCard(id), isMine: id => !ctx.spectating && (ctx.player(ctx.me)?.hand || []).some(c => c.id === id),
     log: text => addLog([{ text, hidden: true }], ctx.state), sound: () => playPing('peek', { gain: 3, pitch: 0 }),
     locate(id) {   // on the board, on the stack, or the pile it lies in
       const item = (ctx.state?.stack || []).find(x => x.source?.id === id), onStack = item && ctx.stackEl(item.id);
@@ -4829,10 +4845,11 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     small: () => root.classList.contains('tw-m'), life: () => $('.tw-me .tw-life'), vibrate: () => root.classList.contains('tw-touch') && ctx.settings.vibrate !== false,
     // what moves: the boards. Never your hand, the question, a button, or (on a phone) the chips that are fixed to the screen
     boards: () => [...root.querySelectorAll(root.classList.contains('tw-m') ? '.tw-field' : '.tw-opp, .tw-myfield')].filter(e => e.offsetWidth) });
-  const chat = createChat({ root, button: $('.tw-b-chat'), send, online: () => online(), tell: toast, signal, me: () => ctx.me, still: () => reducedMotion(), sound: () => playPing('peek', { gain: 2, pitch: 3 }) });   // fork
+  const chat = createChat({ root, button: $('.tw-b-chat'), send, online: () => online(), tell: toast, signal, me: () => ctx.me, still: () => reducedMotion(), sound: () => playPing('peek', { gain: 2, pitch: 3 }),   // fork
+    players: () => (ctx.state?.players || []).filter(p => p.name !== ctx.me).map(p => ({ name: p.name, out: !!p.eliminated })) });
   ctx.friendsHere = () => chat.ready();
   const react = createReact({ root, signal, send, online: () => online(), tell: toast, still: () => reducedMotion(),   // fork
-    anchor: name => ctx.playerAnchor(name ?? ctx.me), enabled: () => !$('.tw-b-ping').hidden && !gameOver,
+    anchor: name => ctx.playerAnchor(name ?? ctx.me), enabled: () => !$('.tw-b-ping').hidden && !gameOver && !ctx.spectating,
     picking: () => ctx.decision?.kind === 'target' && (ctx.decision.options || []).some(x => x.player === ctx.me),
     on: () => ctx.settings.reactions !== false, sound: () => playPing('peek', { gain: 2, pitch: 5 }) });
   const turnClock = createTurnClock({ root, signal, anchor: name => ctx.playerAnchor(name), me: () => ctx.me, over: () => gameOver });   // fork

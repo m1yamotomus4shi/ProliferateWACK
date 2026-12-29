@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="online.css">
 <link rel="stylesheet" href="common/look.css" id="look"><!-- fork 0.7.1 -->
+<script>try { const s = JSON.parse(localStorage.getItem('app.settings')) || {}, l = document.getElementById('look'); if (s.look === 'classic' || s.highContrast) l.disabled = true; else if (/^(frost|realm|keep|warcamp|grove|forge|arcane)$/.test(s.look)) l.href = `common/look-${s.look}.css`; } catch { /* the first visit */ }</script>
 </head>
 <body>
 <main class="ol-join-page" id="page">
@@ -22,19 +23,26 @@
   <section class="panel">
     <div class="panel-title"><h2>Room <span class="ol-code sm" id="code"></span></h2><span class="small dim" id="status">Connecting…</span></div>
     <div class="row" id="nameRow"><label class="field" style="flex:1">Your name<input type="text" id="name" maxlength="24" placeholder="Friend"></label>
-      <button type="button" class="btn primary" id="go" style="align-self:flex-end">Join</button></div>
+      <button type="button" class="btn primary" id="go" style="align-self:flex-end">Join</button>
+      <button type="button" class="btn" id="goWatch" style="align-self:flex-end" title="See the whole game without playing. You never see a hand">Just watch</button></div><!-- fork: spectators -->
     <div id="lobby" hidden>
       <span class="chip" id="tableBracket" style="margin-bottom:10px" hidden></span><!-- fork -->
       <div class="ol-list" id="seats"></div>
+      <p class="small ol-watchers" id="watchers"></p>
+      <div id="spec" hidden><div class="divider"></div>
+        <p><b>You're watching</b> <span class="dim">The table opens by itself when the game starts. You see the boards, the stack and the log, never a hand, and you can ping cards for everyone.</span></p>
+        <div class="row"><button type="button" class="btn primary" id="toTable" hidden>Watch the game</button><button type="button" class="btn" id="sit">Take a seat</button></div></div>
+      <div id="play">
       <div class="divider"></div>
       <label class="field">Deck list (Arena, MTGO or Moxfield export; put the commander under a "Commander" line)
         <textarea id="deckText" spellcheck="false" placeholder="Commander&#10;1 Lathril, Blade of the Elves&#10;&#10;Deck&#10;1 Llanowar Elves&#10;..."></textarea></label>
       <div class="row" style="margin-top:10px"><button type="button" class="btn" id="sendDeck">Use this list</button>
         <button type="button" class="btn ghost" id="randomDeck">Let the host pick a random precon</button>
-        <button type="button" class="btn ghost" id="looks">Sleeve, playmat, foils</button></div><!-- fork -->
+        <button type="button" class="btn ghost" id="looks">Your look</button></div><!-- fork -->
       <div id="deckNote" style="margin-top:10px"></div>
       <div id="house" style="margin-top:10px"></div><!-- 2026-12-17: the host's house rules, seen before ready -->
-      <div class="row" style="margin-top:14px"><button type="button" class="btn primary" id="ready" disabled>I'm ready</button></div>
+      <div class="row" style="margin-top:14px"><button type="button" class="btn primary" id="ready" disabled>I'm ready</button><button type="button" class="btn ghost" id="toWatch" hidden title="Gives up your seat; you see the boards, never a hand">Just watch</button></div>
+      </div>
       <div class="divider"></div>
       <div class="ol-chat-log" id="chat"></div>
       <div class="ol-quick" id="quick"></div>
@@ -46,9 +54,11 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script type="module">
 import { englishList, lang, LANGS } from '/app/common/lang.js';   // fork: in the language of this browser
-import { connectLobby, rememberSeat, QUICK_CHAT, said, seatLine, bracketBadge } from '/app/common/lobby.js';
+import { connectLobby, rememberSeat, QUICK_CHAT, chatLine, seatLine, bracketBadge, watchersLine } from '/app/common/lobby.js';
 import { showMusic, endMusic, musicTrouble } from '/app/common/musicbox.js';   // fork: music together
 import { openLooks } from '/app/common/looksui.js';
+import { faceHtml } from '/app/common/faces.js';
+import { onLooks } from '/app/common/looks.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const code = (location.pathname.split('/')[2] || '').toUpperCase();
@@ -68,37 +78,46 @@ let lobby = null, me = null, table = null;
 const note = (el, kind, text) => { $(el).innerHTML = text ? `<div class="notice ${kind}"><div>${esc(text)}</div></div>` : ''; };
 $('#quick').innerHTML = QUICK_CHAT.map(q => `<button type="button" class="btn sm" data-q="${esc(q)}">${esc(q)}</button>`).join('');
 $('#quick').onclick = e => { const b = e.target.closest('[data-q]'); if (b && lobby) lobby.chat(b.dataset.q); };
+const seatFace = (who, mine) => faceHtml(who, mine) || esc(who.slice(0, 1).toUpperCase());   // fork
+onLooks(() => document.querySelectorAll('.ol-face[data-who]').forEach(e => { e.innerHTML = seatFace(e.dataset.who, 'mine' in e.dataset); }));
 function paint(m) {
   me = m.seats.find(s => s.you) || null;
   $('#seats').innerHTML = m.seats.map(s => { const { who, deck } = seatLine(s);
-    return `<div class="ol-row ${s.kind === 'open' ? 'ol-open' : ''} ${s.you ? 'ol-you' : ''}"><span class="ol-num">${s.seat}</span><div class="ol-main"><div class="ol-who"><span${s.kind === 'friend' || s.kind === 'host' ? ' translate="no"' : ''}>${esc(who)}</span>${s.you ? ' <span>(you)</span>' : ''} ${bracketBadge(s.bracket, m.bracket)}</div><div class="dim small">${esc(deck || (s.kind === 'ai' ? 'AI' : ''))}</div></div><div class="ol-badges">${s.kind === 'friend' ? (s.ready ? '<span class="chip ol-good">Ready</span>' : '<span class="chip ol-wait">Not ready</span>') : `<span class="chip">${s.kind === 'host' ? 'Host' : s.kind === 'ai' ? 'AI' : 'Open'}</span>`}</div></div>`; }).join('');
+    return `<div class="ol-row ${s.kind === 'open' ? 'ol-open' : ''} ${s.you ? 'ol-you' : ''}">${s.kind === 'open' ? `<span class="ol-num">${s.seat}</span>` : `<span class="ol-face" aria-hidden="true"${s.kind === 'ai' ? '>AI' : ` data-who="${esc(who)}"${s.you ? ' data-mine' : ''}>${seatFace(who, !!s.you)}`}</span>`}<div class="ol-main"><div class="ol-who"><span${s.kind === 'friend' || s.kind === 'host' ? ' translate="no"' : ''}>${esc(who)}</span>${s.you ? ' <span>(you)</span>' : ''} ${bracketBadge(s.bracket, m.bracket)}</div><div class="dim small">${esc(deck || (s.kind === 'ai' ? 'AI' : ''))}</div></div><div class="ol-badges">${s.kind === 'friend' ? (s.ready ? '<span class="chip ol-good">Ready</span>' : '<span class="chip ol-wait">Not ready</span>') : `<span class="chip">${s.kind === 'host' ? 'Host' : s.kind === 'ai' ? 'AI' : 'Open'}</span>`}</div></div>`; }).join('');
   $('#ready').disabled = !me || !me.deck;
+  // fork: spectators
+  $('#watchers').innerHTML = watchersLine(m.watchers);
+  $('#spec').hidden = !m.watching; $('#play').hidden = !!m.watching;
+  $('#toTable').hidden = !m.playing; $('#sit').disabled = !m.canSit; $('#sit').hidden = !!m.resumeTurn;
+  $('#toWatch').hidden = !m.watchers || !!m.resumeTurn || !!m.started;
   $('#tableBracket').textContent = m.resumeTurn ? `Continues a saved game from turn ${Number(m.resumeTurn)}: keep this page open` : m.format === 'constructed' ? '' : m.bracket ? `Table: Bracket ${Number(m.bracket)}` : 'Table: any bracket';   // fork
   $('#tableBracket').hidden = !$('#tableBracket').textContent;
   for (const id of ['#ready', '#deckText', '#sendDeck', '#randomDeck']) $(id).hidden = !!m.resumeTurn;   // fork: the saved game has its decks
   $('#deckText').closest('label').hidden = !!m.resumeTurn;
   note('#house', 'warn', m.houseRules ? "House rules: banned cards allowed. The host allows cards from the banned list in everyone's own deck for this game. Ready up only if that is fine with you." : '');   // 2026-12-17
   $('#ready').textContent = me && me.ready ? 'Not ready' : "I'm ready";
-  $('#chat').innerHTML = (m.chat || []).map(c => `<div><b translate="no">${esc(c.from)}</b> ${said(c.text)}</div>`).join('') || '<div class="dim small">No messages yet.</div>';
+  $('#chat').innerHTML = (m.chat || []).map(c => `<div${c.to ? ' class="ol-whisper"' : ''}>${chatLine(c)}</div>`).join('') || '<div class="dim small">No messages yet.</div>';
 }
-$('#go').onclick = () => {
+function come(watch) {
   const name = $('#name').value.trim() || 'Friend';
   localStorage.setItem('join.name', name);
   $('#nameRow').hidden = true; $('#lobby').hidden = false;
-  lobby = connectLobby(url, { room: code, name, key: sessionStorage.getItem('join.key.' + code) || '',
+  lobby = connectLobby(url, { room: code, name, watch, key: sessionStorage.getItem('join.key.' + code) || '',
     onStatus: (st, t) => { $('#status').textContent = st === 'open' ? 'Connected' : t || (st === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'); },
     onLobby: m => { sessionStorage.setItem('join.key.' + code, m.key); paint(m); },
     onDeckOk: m => note('#deckNote', 'good', `${m.name}${m.commander ? ' · ' + m.commander : ''} · ${m.cards} cards${m.legality ? ' (not format-legal: ' + m.legality + ')' : ''}${m.banned ? '. ' + m.banned : ''}${m.bracket && !m.bracket.banned ? ` · Bracket ${Number(m.bracket.bracket)} (estimated)` : ''}`),
     onDeckError: t => note('#deckNote', 'bad', t),
-    onChat: m => { const d = document.createElement('div'); d.innerHTML = `<b translate="no">${esc(m.from)}</b> ${said(m.text)}`; $('#chat').append(d); },
+    onChat: m => { const d = document.createElement('div'); if (m.to) d.className = 'ol-whisper'; d.innerHTML = chatLine(m); $('#chat').append(d); },
     onNotice: t => note('#err', '', t),
     onMusic: m => showMusic(m, op => lobby && lobby.music(op)),   // fork
     onMusicError: t => musicTrouble(t),
-    onGone: t => { endMusic(); note('#err', 'bad', t); $('#lobby').hidden = true; $('#nameRow').hidden = false; lobby = null; },   // R15 live-friends: can try again
-    onStart: async m => {
+    onGone: (t, why, m) => { endMusic(); note('#err', 'bad', t); $('#goWatch').classList.toggle('primary', !!m?.canWatch); $('#lobby').hidden = true; $('#nameRow').hidden = false; lobby = null; },   // R15 live-friends: can try again
+    onStart: m => { rememberSeat(url, m.token); return openTable(); },
+  });
+}
+async function openTable() {
       if (!$('#tableLayer').hidden && !(table && table.over)) return;
       if (table) { table.unmount(); table = null; $('#tableLayer').innerHTML = ''; }
-      rememberSeat(url, m.token);
       const layer = $('#tableLayer');
       layer.hidden = false; $('#page').hidden = true;
       const box = document.createElement('div'); box.style.cssText = 'position:absolute;inset:0'; layer.append(box);
@@ -110,14 +129,17 @@ $('#go').onclick = () => {
         layer.innerHTML = ''; layer.hidden = true; $('#page').hidden = false;
         note('#err', 'bad', `The table could not load (${e && e.message || e}). Reload this page to go back to your seat.`);
       }
-    },
-  });
-};
+}
+$('#go').onclick = () => come(false);
+$('#goWatch').onclick = () => come(true);   // fork: spectators
+$('#toWatch').onclick = () => lobby && lobby.watch(true);
+$('#sit').onclick = () => lobby && lobby.watch(false);
+$('#toTable').onclick = () => openTable();
 // R15 live-friends: a reloaded page (this tab already has a seat key for the room) goes straight back in
 if (sessionStorage.getItem('join.key.' + code) && localStorage.getItem('join.name')) $('#go').click();
 $('#sendDeck').onclick = () => { const text = englishList($('#deckText').value); if (!text.trim()) { note('#deckNote', 'bad', 'Paste a deck list first.'); return; } note('#deckNote', '', 'The host is checking your deck…'); lobby.deck({ name: 'My deck', text }); };
 $('#randomDeck').onclick = () => { note('#deckNote', '', 'The host is picking a precon…'); lobby.deck({ random: true }); };
-$('#looks').onclick = () => openLooks('sleeve');   // fork: everyone at the table sees them
+$('#looks').onclick = () => openLooks('face');   // fork: everyone at the table sees them
 $('#ready').onclick = () => lobby && lobby.ready(!(me && me.ready));
 $('#name').addEventListener('keydown', e => { if (e.key === 'Enter') $('#go').click(); });
 </script>

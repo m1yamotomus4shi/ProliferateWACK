@@ -61,10 +61,10 @@ final class DiscoveryTests {
             check(raw.getBytes(StandardCharsets.UTF_8).length <= 4 * LanDiscovery.MIN_QUERY, "the answer is small (" + raw.length() + " bytes)");
             JsonObject a = JsonParser.parseString(raw.substring(raw.indexOf('\n') + 1)).getAsJsonObject();
             Set<String> keys = new TreeSet<>(a.keySet());
-            check(keys.equals(new TreeSet<>(List.of("name", "code", "port", "address", "app", "protocol", "format", "open", "started"))),
-                    "only name, code, port, address, app, protocol, format, open, started: " + keys);
+            check(keys.equals(new TreeSet<>(List.of("name", "code", "port", "address", "app", "protocol", "format", "open", "started", "watch"))),
+                    "only name, code, port, address, app, protocol, format, open, started, watch: " + keys);
             check("Hana".equals(a.get("name").getAsString()) && code.equals(a.get("code").getAsString()) && a.get("port").getAsInt() == lan
-                    && "127.0.0.1".equals(a.get("address").getAsString()) && a.get("open").getAsInt() == 2 && !a.get("started").getAsBoolean()
+                    && "127.0.0.1".equals(a.get("address").getAsString()) && a.get("open").getAsInt() == 3 && !a.get("started").getAsBoolean()
                     && a.get("protocol").getAsInt() == OnlineHost.PROTOCOL, "the answer: " + a);
             check(!raw.contains("Random") && !raw.contains(on.hostView().getAsJsonArray("seats").get(0).getAsJsonObject().get("deck").getAsString()),
                     "no deck in the answer");
@@ -100,7 +100,7 @@ final class DiscoveryTests {
             check(ask(q) == null, "home network off: nobody answers");
             JsonObject back = on.host(OnlineTests.obj("{'name':'Hana','format':'commander','deck':{'random':true},'seats':[{'kind':'friend'},{'kind':'ai'}],'lan':true,'online':false}"));
             String again = ask(q);
-            check(back.get("ok").getAsBoolean() && again != null && again.contains("\"open\":1"), "back on: answers again, with the new seat count: " + again);
+            check(back.get("ok").getAsBoolean() && again != null && again.contains("\"open\":2"), "back on: answers again, with the new seat count: " + again);
 
             // --- the room closes: silence, and the UDP port is free again
             on.stopHosting("test over");

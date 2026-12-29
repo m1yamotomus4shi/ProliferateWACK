@@ -29,10 +29,14 @@ no router settings. Or play against AI opponents and test your decks.
 - **Change your deck in the lobby**, set a bracket for the table, and chat, also during the game.
 - **Music together.** Add YouTube songs or playlists and everyone who listens hears the same moment.
 - **Ping a card** with the middle mouse button (or G), so everyone sees which one you mean.
+- **Rooms that adapt.** Add or remove AIs while the room is open; a friend can take an AI's seat.
+- **Just watch.** Spectators see the game and ping cards, and never see a hand.
 
 **At the table**
 
 - **Your own sleeves, playmats and foils.** Everyone at the table sees them.
+- **Change the art of any card** to another printing, foils and special versions included, or **convert it to a proxy** with your own picture.
+- **Talk with the AIs.** Ask for a truce or plan an attack together, and `/whisper` so nobody else reads it.
 - **You feel the hits:** the screen shakes and cracks when you take damage.
 - **A 3D coin** when a card flips one, like Okaun, Eye of Chaos.
 - **Hold Alt** for a close-up of a card. The box beside it explains words like "populate".
@@ -46,6 +50,7 @@ no router settings. Or play against AI opponents and test your decks.
 - **New cards by themselves**, every few hours, while the app is open and without a restart. The app also looks for its own new
   versions once a day and asks before it installs one.
 - **The newest Forge engine** and its cards.
+- **Themes**, such as Royal Keep, War Camp and Frozen Citadel, and your own profile picture.
 
 ## Download
 

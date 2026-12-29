@@ -297,6 +297,8 @@ and the open decision again).
 | `GET /api/online/lobby` | the host's view: `{hosting, code, format, started, lan:{enabled, listening, port, addresses, invite, link, error}, online:{enabled, status:"connecting|ready|error|off", code, relay, error}, seats[] (with "id", "app" and, in the game, "deciding": seconds the game has waited for that friend), chat[]}` |
 | `POST /api/online/start` | `{force}`: start; `{notReady:true}` when friends are not ready (force = AI takes their seats). Answers `{ws, players}` like `/api/game/start` |
 | `POST /api/online/kick` | `{id}`: before the start the friend leaves the room; during the game their seat concedes (`WebSocketServer.forfeit`) and their token can't rejoin |
+| `POST /api/online/seats` | (fork) change the seats while the room is open: add or remove one, an AI or a friend (`OnlineHost.hostSeats`) |
+| `POST /api/online/watch` | (fork) a friend from their seat to watching, or back (`OnlineHost.hostMoves`) |
 | `POST /api/online/away` | (fork) `{seat, do:"ai"\|"remove"}`: a friend's connection is gone during the game. `ai`: Forge's AI plays the seat until they reconnect, then they get it back; `remove`: they concede |
 | `POST /api/online/chat` | `{text}` |
 | `POST /api/online/stop` | close the room (and its game) |
@@ -488,6 +490,22 @@ replaces it, and a game played to its end removes it. Stopping a game or closing
   checked by the host (type, size) and passed on. Kept in memory until the room closes. Settings > Cards and table.
 - **Connection settings > TURN.** For networks where no direct connection works. Only the host enters an address, a user
   name and a password (long-lived ones; providers that hand out short-lived ones don't work here). Friends need nothing.
+
+- **Whispers and the AIs** (`TableTalk.java`): see `docs/TABLE-TALK.md`.
+- **Proxies** (`Proxies.java`, `Looks.java`, `common/proxies.js`). A player's own pictures for the cards of the deck they play go to the
+  room like sleeves do: `{"type":"look","kind":"proxy","card":"Sol Ring","part","of","data"}`, `card:""` with `of:0` = none any more. At most 60 for
+  each player, 160 KB each, JPEG only, in the host's memory only. Sent to hosts whose lobby says `proxies:true`. "Show the other players' pictures" turns them off.
+  `GET /api/online/looks?since=<rev>` gives the host's page only what is new.
+
+## Seats and spectators (fork)
+
+- **The host changes the seats while the room is open**: add or remove an AI, turn an AI's seat into one for a friend and back. A room whose
+  seats are all taken by AIs still lets friends in: the newcomer gets an AI's seat. Only a table full of people is full.
+- **Just watch.** `{"type":"hello",...,"watch":true}` takes no seat, also when the game is already running. A spectator sees what everybody at the table
+  can see and never a hand, a face-down card or a library. They can ping cards and write nothing to the game: the server takes `ping` from a
+  watcher's connection and drops everything else. The lobby lists them in `watchers`.
+- **Moving.** A friend may take a free seat or go back to watching; the host may ask somebody to watch. During the game a seat stays with its player.
+- Tests: `roomSeats spectatorSees spectatorRoom`.
 
 ## Connection check (fork)
 
