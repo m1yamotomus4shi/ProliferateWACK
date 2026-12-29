@@ -164,6 +164,46 @@ final class RepeatsTests {
         theirs(25, ";Impact Tremors;Soul Warden");
     }
 
+    // ------------------------------------------------------------------ fb-0321: Syr Konrad, the Grim with Mindcrank
+
+    /** fb-0321: every creature milled costs each opponent 1 life, and Mindcrank mills them for it: each AI's own library and graveyard change at every trigger. */
+    static void konradMindcrank() throws Exception {
+        long thought = PlayerReportTests.counter("THOUGHT"), before = PlayerReportTests.saved();
+        long[] t = { 0, 0 }, left = { -1 };
+        Run r = new Run();
+        boolean[] done = { false };
+        Bot[] me = { null };
+        me[0] = new Bot(d -> {
+            if (!is(d, "priority")) return null;
+            int mill = opt(d, "Each player mills");
+            if (t[0] == 0 && mill >= 0) { t[0] = System.nanoTime(); return pick(d, mill); }
+            if (t[0] != 0 && t[1] == 0 && BoardsQaTests.stackEmpty(d)) {
+                t[1] = System.nanoTime();
+                done[0] = true;
+                Game g = Decider.forChannel(me[0].server).game();
+                look(r, g);
+                left[0] = 0;
+                for (var p : g.getPlayers()) if (!p.getName().equals("You")) left[0] += p.getCardsIn(ZoneType.Library).size();
+                return concede();
+            }
+            return null;
+        });
+        me[0].smartStops = true;
+        sample(r, t, done);
+        String lib = many("Grizzly Bears;Island;Hill Giant", 14);
+        BoardsQaTests.play(BigNumberTests.board("p0life=40", "p0hand=Giant Growth", "p0battlefield=" + many("Swamp", 2) + ";Forest;Syr Konrad, the Grim;Mindcrank", "p0library=" + many("Swamp", 20),
+                "p1life=9000", "p2life=9000", "p3life=9000", "p1hand=" + HAND, "p2hand=" + HAND, "p3hand=" + HAND, "p1battlefield=" + FOE, "p2battlefield=" + FOE, "p3battlefield=" + FOE,
+                "p1library=" + lib, "p2library=" + lib, "p3library=" + lib), 300,
+                new BoardsQaTests.S("You", me[0]), new BoardsQaTests.S("Ann", null), new BoardsQaTests.S("Ben", null), new BoardsQaTests.S("Cat", null));
+        done[0] = true;
+        long saved = PlayerReportTests.saved() - before;
+        thought = PlayerReportTests.counter("THOUGHT") - thought;
+        System.out.println("  Konrad and Mindcrank: " + (t[1] - t[0]) / 1_000_000 + " ms, life " + r.life + ", cards left in the AIs' libraries " + left[0] + ", thought " + thought + ", saved " + saved + "\n    by part " + r.part + "\n    " + r.top(45));
+        check(t[1] != 0 && left[0] == 0, "the loop runs until every opponent's library is empty: " + left[0]);
+        check(r.life.get("Ann") < 9000 - 70, "each creature milled cost each opponent a life: " + r.life);
+        check(saved > 3 * thought / 2, "the AIs don't think everything through again for each milled card: saved " + saved + ", thought " + thought);
+    }
+
     // ------------------------------------------------------------------ fb-0162, fb-0203, fb-0206: Scute Swarm
 
     /** One land with n Scute Swarms out, beside these other cards of yours: from the land until the stack is empty again. */
@@ -241,6 +281,34 @@ final class RepeatsTests {
         System.out.println("  Cloudthresher cast with " + at[1] + " waiting, " + at[0] + " decisions saved by then, ended in " + end[0]);
         check(at[0] > 0, "the AIs were passing on the pile without thinking when the spell came: " + at[0]);
         check("Graveyard".equals(end[0]), "an AI counters the spell cast in the middle of the pile: " + end[0]);
+    }
+
+    /** fb-0263: what you could play on a board of 300 Scute Swarms is the same as Forge says, for a fraction of its work (it was asked at every trigger). */
+    static void plainBoard() throws Exception {
+        String[] wrong = { "never asked" };
+        long[] ms = { 0, 0 };
+        Bot[] me = { null };
+        me[0] = new Bot(d -> {
+            if (!is(d, "priority")) return null;
+            Game g = Decider.forChannel(me[0].server).game();   // (its thread waits for this answer)
+            forge.game.player.Player you = g.getPlayers().get(0);
+            wrong[0] = PlainBoard.is(g, you) ? "" : "not a plain board";
+            for (int round = 0; round < 4; round++) {
+                List<Object> ours = new ArrayList<>(), forges = new ArrayList<>();
+                long a = System.nanoTime();
+                for (Card c : g.getCardsInGame()) if (!c.isInZone(ZoneType.Library)) for (var sa : PlainBoard.possible(c, you, true)) { ours.add(sa.isSpell() ? c + "" + sa : sa); ours.add(PlainBoard.fullyTargetable(sa)); }
+                long b = System.nanoTime();
+                for (Card c : g.getCardsInGame()) if (!c.isInZone(ZoneType.Library)) for (var sa : c.getAllPossibleAbilities(you, true)) { forges.add(sa.isSpell() ? c + "" + sa : sa); forges.add(forge.ai.ComputerUtilAbility.isFullyTargetable(sa)); }
+                if (round > 0) { ms[0] += b - a; ms[1] += System.nanoTime() - b; }   // (the first round warms up)
+                if (!ours.equals(forges)) wrong[0] += "\n      ours   " + ours + "\n      Forge's " + forges;
+            }
+            return concede();
+        });
+        BoardsQaTests.play(BigNumberTests.board("p0life=40", "p1life=40", "p0hand=Giant Growth;Prey Upon;Forest;Naturalize", "p0battlefield=" + many("Forest", 40) + ";" + many("Scute Swarm", 300) + ";Llanowar Elves;Prodigal Sorcerer;Mind Stone",
+                "p1battlefield=Hill Giant;Slippery Bogle;Mind Stone;" + many("Island", 10)), 60, new BoardsQaTests.S("You", me[0]), new BoardsQaTests.S("Ann", null));
+        System.out.println("  three looks at the board: " + ms[0] / 1_000_000 + " ms, Forge's way " + ms[1] / 1_000_000 + " ms");
+        check(wrong[0].isEmpty(), "the same answers as Forge's: " + wrong[0]);
+        check(ms[0] * 4 < ms[1], "less than a quarter of the work: " + ms[0] / 1_000_000 + " ms against " + ms[1] / 1_000_000 + " ms");
     }
 
     /** A measurement, only when named. SWARM_BOARDS=100,300,100+Soul Warden */

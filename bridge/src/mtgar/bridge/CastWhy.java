@@ -11,7 +11,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
-import forge.ai.ComputerUtilAbility;
 import forge.ai.ComputerUtilMana;
 import forge.game.Game;
 import forge.game.ability.ApiType;
@@ -259,7 +258,7 @@ final class CastWhy {
     static boolean targetable(SpellAbility sa) {
         forge.game.cost.Cost cost = sa.getPayCosts();   // "one or more counters": none there, no use (Simic Manipulator is its own target at X = 0)
         if (cost != null && cost.hasManaCost() && cost.getCostMana().getXMin() > 0 && sa.getActivatingPlayer() != null && !enoughForX(sa, sa.getActivatingPlayer(), 1)) return false;
-        if (ComputerUtilAbility.isFullyTargetable(sa) || laterTargetable(sa)) return true;
+        if (PlainBoard.fullyTargetable(sa) || laterTargetable(sa)) return true;
         if (sa.isDisturb() && disturbTargetable(sa)) return true;
         // 0.3.3 (hunt batch 1 #7): either the kicked / gifted version or the plain one has its targets
         if (Boolean.TRUE.equals(flagBranchTargetable(sa, true)) || Boolean.TRUE.equals(flagBranchTargetable(sa, false))) return true;
@@ -341,7 +340,7 @@ final class CastWhy {
             Card back = sa.getAlternateHost(real);
             if (back == null) return false;
             sa.setHostCard(back);
-            return ComputerUtilAbility.isFullyTargetable(sa);
+            return PlainBoard.fullyTargetable(sa);
         } catch (RuntimeException e) {
             return false;
         } finally {
@@ -357,7 +356,7 @@ final class CastWhy {
         Integer was = sa.getXManaCostPaid();
         try {
             sa.setXManaCostPaid(x);
-            return ComputerUtilAbility.isFullyTargetable(sa);
+            return PlainBoard.fullyTargetable(sa);
         } finally {
             sa.setXManaCostPaid(was);
         }
@@ -499,7 +498,7 @@ final class CastWhy {
             if (sa == null || sa.getApi() != forge.game.ability.ApiType.Charm || sa.hasParam("MinCharmNum") || sa.hasParam("Optional")) return false;
             for (forge.game.spellability.AbilitySub m : forge.game.ability.effects.CharmEffect.makePossibleOptions(sa)) {
                 if (m.getActivatingPlayer() == null && sa.getActivatingPlayer() != null) m.setActivatingPlayer(sa.getActivatingPlayer());
-                if (ComputerUtilAbility.isFullyTargetable(m) || laterTargetable(m)) return false;
+                if (PlainBoard.fullyTargetable(m) || laterTargetable(m)) return false;
             }
             return true;
         } catch (RuntimeException e) {
@@ -886,7 +885,7 @@ final class CastWhy {
             Card host = sa.getHostCard();
             Player me = sa.getActivatingPlayer() != null ? sa.getActivatingPlayer() : host.getController();
             if (sa.getPayCosts() != null && sa.getPayCosts().hasManaCost() && sa.getPayCosts().getCostMana().getXMin() > 0) return AtZero.NOTHING;
-            if (xTargets(sa) && flagBranchTargetable(sa, true) == null && !ComputerUtilAbility.isFullyTargetable(sa)) return AtZero.NOTHING;
+            if (xTargets(sa) && flagBranchTargetable(sa, true) == null && !PlainBoard.fullyTargetable(sa)) return AtZero.NOTHING;
             if (sa.getApi() == ApiType.PermanentCreature) return glow || !diesAtOnce(sa, host, me) || rewarded(sa, host, me) ? AtZero.UNSURE : AtZero.NOTHING;
             boolean unsure = glow;
             for (SpellAbility s = sa; s != null; s = s.getSubAbility()) {

@@ -320,8 +320,8 @@ Against the AI	Contra la IA
 Choose your game	Elige tu partida
 Recent decks	Mazos recientes
 Your decks	Tus mazos
-Support Proliferate	Apoyar a Proliferate
-Enjoying Proliferate? It's free; tips keep it growing.	¿Te gusta Proliferate? Es gratis; las propinas lo ayudan a crecer.
+Support the WACK Version	Apoyar a la versión WACK
+Enjoying the WACK Version? It's free; tips keep it growing.	¿Te gusta la versión WACK? Es gratis; las propinas la ayudan a crecer.
 Support it ›	Apoyarlo ›
 Tell Proliferate you've tipped: this line won't come back	Dile a Proliferate que ya diste propina: esta línea no volverá
 Play. Test. <1>Refine.</1>	Juega. Prueba. <1>Mejora.</1>
@@ -3610,12 +3610,13 @@ Other side: %1, %2, power %3, toughness %4	Otro lado: %1, %2, fuerza %3, resiste
 Other side: %1, %2	Otro lado: %1, %2
 Other side: %1, power %2, toughness %3	Otro lado: %1, fuerza %2, resistencia %3
 # table/supportnote.js
+You are being attacked. To block nothing, wait a moment and press again, or click No blocks.	Te están atacando. Para no bloquear nada, espera un momento y vuelve a presionar, o haz clic en No bloquear.
 Enjoyed that?	¿Te gustó?
 Nice win.	Buena victoria.
 That was your %1 game in Proliferate.	Esa fue tu partida %1 en Proliferate.
 It is free for everyone; tips keep it going.	Es gratis para todos; las propinas lo mantienen vivo.
-Proliferate is free; tips keep it going.	Proliferate es gratis; las propinas lo mantienen vivo.
-♥ Support Proliferate	♥ Apoyar a Proliferate
+The WACK Version is free; tips keep it going.	La versión WACK es gratis; las propinas la mantienen viva.
+♥ Support the WACK Version	♥ Apoyar a la versión WACK
 Tell Proliferate you've tipped: this won't come back	Dile a Proliferate que ya diste propina: esto no volverá
 # table/tips.js
 Portraits	Retratos
@@ -4174,6 +4175,11 @@ Safety cap reached (%1 rounds%2)	Se llegó al límite de seguridad (%1 rondas%2)
 Repeated %1 times	Repetido %1 veces
 Another round could cost your last life (%1 a round, you have %2)	Otra ronda podría costarte tu última vida (%1 por ronda, tienes %2)
 Paying %1 life now could cost your last life	Pagar %1 vidas ahora podría costarte tu última vida
+You have %1 mana now, and much more would freeze the game	Tienes %1 de maná ahora, y mucho más congelaría la partida
+The board changed: %1 left the battlefield	El tablero cambió: %1 dejó el campo de batalla
+The board changed: %1 entered the battlefield	El tablero cambió: %1 entró al campo de batalla
+The board changed: %1 changed	El tablero cambió: %1 cambió
+Stopped before your life runs out (you have %1, a round takes up to %2)	Se detuvo antes de que te quedes sin vidas (tienes %1, una ronda quita hasta %2)
 The wrong order could kill a player now, so this one is yours	El orden equivocado podría matar a un jugador ahora, así que este es tuyo
 The same answer isn't possible (or isn't clear) any more: %1	La misma respuesta ya no es posible (o no está clara): %1
 Reorder replacement effects	Reordenar efectos de reemplazo
@@ -5471,7 +5477,8 @@ Card update progress	Progreso de la actualización de cartas
 Undo last update	Deshacer la última actualización
 Puts back the card files from before the last update (from its backup).	Devuelve los archivos de cartas de antes de la última actualización (desde su respaldo).
 New versions of Proliferate (new rules, fixes, features). Your decks, results and settings are kept when you update.	Versiones nuevas de Proliferate (reglas, arreglos y funciones nuevas). Tus mazos, resultados y ajustes se conservan al actualizar.
-Gathers your version and platform for a report you paste into Discord or GitHub. For a problem in a game, use Report a bug in the table's settings (S): it adds the board.	Reúne tu versión y plataforma en un informe que pegas en Discord o GitHub. Para un problema en una partida, usa Informar un error en los ajustes de la mesa (S): agrega el tablero.
+Proliferate is not answering right now; this screen keeps asking. If it stays like this, close Proliferate, wait two minutes and open it again.	Proliferate no responde en este momento; esta pantalla sigue preguntando. Si sigue así, cierra Proliferate, espera dos minutos y ábrelo de nuevo.
+Gathers your version and platform for a report you paste into a new issue on our GitHub page. For a problem in a game, use Report a bug in the table's settings (S): it adds the board.	Reúne tu versión y plataforma en un informe que pegas en un nuevo reporte de nuestra página de GitHub. Para un problema en una partida, usa Reportar un error en los ajustes de la mesa (S): agrega el tablero.
 Forget remembered answers	Olvidar respuestas recordadas
 The table can remember answers like "always yes" for a trigger. <1>%1 remembered.</1>	La mesa puede recordar respuestas como "siempre sí" para un disparo. <1>%1 recordadas.</1>
 %1 remembered.	%1 recordadas.
@@ -5555,13 +5562,11 @@ The card files from before the last update come back (from its backup). Restart 
 It includes your own hand.	Incluye tu propia mano.
 This is everything the report holds. Player names are replaced and file paths are removed. It includes your own hand. Nothing is sent: it is copied, and you paste it yourself.	Esto es todo lo que contiene el informe (está en inglés). Los nombres de los jugadores se reemplazan y las rutas de archivos se quitan. Incluye tu propia mano. No se envía nada: se copia, y tú lo pegas.
 This is everything the report holds. Player names are replaced and file paths are removed. Nothing is sent: it is copied, and you paste it yourself.	Esto es todo lo que contiene el informe (está en inglés). Los nombres de los jugadores se reemplazan y las rutas de archivos se quitan. No se envía nada: se copia, y tú lo pegas.
-<1>Could not copy the report.</1> Select the text, copy it (Ctrl+C) and paste it in Discord or GitHub yourself.	<1>No se pudo copiar el informe.</1> Selecciona el texto, cópialo (Ctrl+C) y pégalo tú en Discord o GitHub.
+<1>Could not copy the report.</1> Select the text, copy it (Ctrl+C) and paste it in a new issue on our GitHub page yourself.	<1>No se pudo copiar el informe.</1> Selecciona el texto, cópialo (Ctrl+C) y pégalo tú en un nuevo reporte de nuestra página de GitHub.
 Could not copy the report.	No se pudo copiar el informe.
 Add a sentence on what went wrong at the top. A screenshot helps too.	Agrega arriba una frase sobre qué salió mal. Una captura de pantalla también ayuda.
 Copy and open GitHub	Copiar y abrir GitHub
-Discord, under #bug-reports	Discord, en #bug-reports
 the GitHub form	el formulario de GitHub
-Report copied. Paste it in Discord, under #bug-reports.	Informe copiado. Pégalo en Discord, en #bug-reports.
 Report copied. Paste it in the GitHub form.	Informe copiado. Pégalo en el formulario de GitHub.
 # common/howto.js
 <1>Untap</1> Your tapped cards straighten up, ready to use again.	<1>Enderezar</1> Tus cartas giradas se enderezan, listas para usarse otra vez.
@@ -5865,17 +5870,17 @@ Version %1	Versión %1
 Buy me a coffee	Invítame un café
 Sponsor on GitHub	Apoyar en GitHub
 Links open in your browser.	Los enlaces se abren en tu navegador.
-I've supported Proliferate: no more tip reminders	Ya apoyé a Proliferate: no más recordatorios de propina
-♥ Thank you for supporting Proliferate!	♥ ¡Gracias por apoyar a Proliferate!
+I've supported the WACK Version: no more tip reminders	Ya apoyé a la versión WACK: no más recordatorios de propina
+♥ Thank you for supporting the WACK Version!	♥ ¡Gracias por apoyar a la versión WACK!
 <1>Coming soon</1> Tipping isn't open yet. Until then, the best help is below.	<1>Próximamente</1> Las propinas aún no están abiertas. Hasta entonces, la mejor ayuda está abajo.
-One-off tips of any size, with no platform fee — the whole tip (minus the payment processor's cut) goes to development.	Propinas únicas de cualquier tamaño, sin comisión de la plataforma: toda la propina (menos lo que cobra el procesador de pagos) va al desarrollo.
+One-off tips of any size, sent straight to the developer of the WACK Version.	Propinas únicas de cualquier tamaño, directo a quien desarrolla la versión WACK.
 One-time or monthly support from your GitHub account, for those who prefer it.	Apoyo único o mensual desde tu cuenta de GitHub, para quienes lo prefieran.
 Free forever. Powered by coffee.	Gratis para siempre. Funciona con café.
-Proliferate is free for the community: every feature works without paying, and always will. No accounts, ads, premium tiers or locked features. It is an independent project built in spare hours, and keeping the website and downloads online isn't free. If it has brought you some good games, a one-off tip helps it keep growing. Thank you!	Proliferate es gratis para la comunidad: todas las funciones sirven sin pagar, y siempre será así. Sin cuentas, anuncios, niveles premium ni funciones bloqueadas. Es un proyecto independiente hecho en ratos libres, y mantener en línea el sitio y las descargas no es gratis. Si te ha dado buenas partidas, una propina única lo ayuda a seguir creciendo. ¡Gracias!
+Every feature works without paying, and always will. No accounts, ads, premium tiers or locked features. Tips here support the WACK Version and its developer. They don't go to Smiles, who made the original Proliferate. Thank you!	Todas las funciones sirven sin pagar, y siempre será así. Sin cuentas, anuncios, niveles premium ni funciones bloqueadas. Las propinas de aquí apoyan a la versión WACK y a quien la desarrolla. No van a Smiles, que creó el Proliferate original. ¡Gracias!
 Where a tip goes	Adónde va una propina
-Keeping the website and downloads online, and the time behind each update: rules fixes, new cards and new features. Any amount is noticed and appreciated.	Mantener en línea el sitio y las descargas, y el tiempo detrás de cada actualización: arreglos de reglas, cartas nuevas y funciones nuevas. Cualquier cantidad se nota y se agradece.
+The time behind each update of the WACK Version: fixes, new cards and new features.	El tiempo detrás de cada actualización de la versión WACK: arreglos, cartas nuevas y funciones nuevas.
 Free ways to help	Formas gratuitas de ayudar
-<1>Report bugs</1>, share decks the AI struggles with, star the project, <2>subscribe on YouTube</2>, or tell a friend. It all helps.	<1>Informa errores</1>, comparte mazos que a la IA le cuestan, dale una estrella al proyecto, <2>suscríbete en YouTube</2>, o cuéntale a un amigo. Todo ayuda.
+<1>Report bugs</1>, share decks the AI struggles with, star the project, or tell a friend. It all helps.	<1>Informa errores</1>, comparte mazos que a la IA le cuestan, dale una estrella al proyecto o cuéntale a un amigo. Todo ayuda.
 Report bugs	Informa errores
 subscribe on YouTube	suscríbete en YouTube
 What a tip does — and doesn't do	Qué hace una propina, y qué no

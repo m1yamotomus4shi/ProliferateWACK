@@ -609,12 +609,18 @@ export function playEntrance(host, card, opts = {}) {
   }
 
   // ---- run
-  let raf = 0, t0 = 0, resolveDone, finished = false;
+  let raf = 0, t0 = 0, wait = 0, resolveDone, finished = false;
   const done = new Promise(r => { resolveDone = r; });
   function finish() {
     if (finished) return;
     finished = true;
     cancelAnimationFrame(raf);
+    clearTimeout(wait);
+    // 0.3.6 (found by Julian Neill in the tablet version): the game's signal lives as long as the game, and its listener kept
+    // every finished entrance with its two big canvases in graphics memory. Let go of the listener, the picture and the canvases
+    opts.signal?.removeEventListener('abort', finish);
+    img.onload = img.onerror = null;
+    for (const cv of [back, front]) cv.width = cv.height = 0;
     layer.remove();
     resolveDone();
   }
@@ -631,7 +637,7 @@ export function playEntrance(host, card, opts = {}) {
     if (t >= total) { finish(); return; }
     raf = requestAnimationFrame(tick);
   }
-  opts.signal?.addEventListener('abort', finish, { once: true });
+  if (opts.signal?.aborted) finish(); else opts.signal?.addEventListener('abort', finish, { once: true });
 
   // ---- start once the picture is ready (or after a short wait: the frame shows the name instead)
   const start = () => {
@@ -650,7 +656,7 @@ export function playEntrance(host, card, opts = {}) {
     raf = requestAnimationFrame(tick);
   };
   const showImg = url => {
-    if (!url) return false;
+    if (finished || !url) return false;   // (over already: a late picture starts nothing)
     let big = largeUrl(url);
     img.onload = () => { face.classList.add('tw-cfx-has-img'); start(); };
     img.onerror = () => { if (big !== url) { big = url; img.src = url; } else start(); };   // no large picture: the normal one
@@ -661,7 +667,7 @@ export function playEntrance(host, card, opts = {}) {
   if (!(known && showImg(known))) {
     imageUrl(card).then(u => { if (!showImg(u)) start(); }, start);
   }
-  setTimeout(start, opts.freeze != null ? 2500 : 650);
+  if (!finished) wait = setTimeout(start, opts.freeze != null ? 2500 : 650);
   return { done, skip, layer };
 }
 

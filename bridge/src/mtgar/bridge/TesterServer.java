@@ -145,6 +145,7 @@ public final class TesterServer {
 
     /** R21 android: one request from a host's own HTTP server: the same routes and slow-route split as start(). */
     public void dispatch(HttpCall ex) {
+        AppServer.arrived(ex);
         if (slow(ex.getRequestURI().getPath())) {
             try {
                 SLOW.execute(() -> serve(ex));
@@ -182,6 +183,7 @@ public final class TesterServer {
         server.setExecutor(pool("tester-http", 48));
         server.createContext("/", jdk -> {
             HttpCall ex = new JdkHttpCall(jdk);   // R21 arch: the routes see an HttpCall (Android serves them over Netty)
+            AppServer.arrived(ex);
             if (slow(ex.getRequestURI().getPath())) {
                 try {
                     SLOW.execute(() -> serve(ex));
@@ -234,18 +236,36 @@ public final class TesterServer {
         try {
             handle(ex);
         } catch (LinkageError e) {   // 0.3.3: a class could not be read. The page got no answer at all and waited for a minute
-            if (!FilesReplaced.lookNow()) throw e;
+            if (!FilesReplaced.lookNow()) {
+                failed(ex, e);
+                return;
+            }
             try {
                 send(ex, 200, "application/json", REPLACED);
             } catch (Exception ignored) {
                 ex.close();
             }
+        } catch (Error e) {
+            failed(ex, e);
         } catch (Exception e) {
             try {
                 send(ex, 500, "text/plain", String.valueOf(e).getBytes(StandardCharsets.UTF_8));
             } catch (Exception ignored) {
                 ex.close();
             }
+        } finally {
+            if (AppServer.saves(ex.getRequestMethod(), ex.getRequestURI().getPath())) AppServer.saveEnded();
+        }
+    }
+
+    /** An Error in a route: the JDK's server drops the connection without a word and logs nothing. Say it in the log, and answer. */
+    private static void failed(HttpCall ex, Error e) {
+        System.err.println("App server: " + ex.getRequestURI().getPath() + " failed: " + e);
+        e.printStackTrace();
+        try {
+            send(ex, 500, "text/plain", String.valueOf(e).getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            ex.close();
         }
     }
 
@@ -322,6 +342,9 @@ public final class TesterServer {
                 }
                 System.out.println("No app window for " + idle + " s" + (playing ? " (a game was left waiting)" : "")
                         + ": the server is exiting.");
+                AppServer.endBy(0);
+                AppServer.waitForSaves();
+                if (app != null) app.closeRoom("The host closed Proliferate.");   // friends only saw "Reconnecting"
                 System.exit(0);
             }
         }, "idle-exit");
@@ -333,8 +356,7 @@ public final class TesterServer {
     static final List<String> OUTSIDE_HOSTS = List.of("scryfall.com", "github.com", "ko-fi.com", "commanderspellbook.com",
             "edhrec.com", "tcgplayer.com", "cardkingdom.com", "cardmarket.com",
             "youtube.com", "youtu.be",
-            "proliferatemtg.com",
-            "discord.gg", "discord.com");   // 0.3.3: Report a bug opens the Discord #bug-reports invite   // 2026-12-20 Mac app: the download page (AppUpdate.DOWNLOAD_PAGE)   // 2026-12-20 owner: the Proliferate channel and its videos (common/store.js)
+            "proliferatemtg.com");   // 2026-12-20 Mac app: the download page (AppUpdate.DOWNLOAD_PAGE)   // 2026-12-20 owner: the Proliferate channel and its videos (common/store.js)
 
     /** The link to open in the default browser, or null: https only, an OUTSIDE_HOSTS site, default port, no user
      *  name, and nothing that could split or quote the command-line argument it becomes. */
@@ -445,7 +467,8 @@ public final class TesterServer {
             send(ex, 204, "text/plain", new byte[0]);
             return;
         }
-        if (path.startsWith("/api/")) { lastPageCall = System.currentTimeMillis(); pageClosed = false; }
+        // 0.3.7: a closing window hands over its last save next to its "closed"; handled second, it is stored, but no page came back
+        if (path.startsWith("/api/")) { lastPageCall = System.currentTimeMillis(); if (!AppServer.saves(ex.getRequestMethod(), path)) pageClosed = false; }
         if (path.equals("/api/app/open-url") && ex.getRequestMethod().equals("POST")) {   // 2026-12-18 QA m4
             json(ex, openOutside(body(ex)));
             return;

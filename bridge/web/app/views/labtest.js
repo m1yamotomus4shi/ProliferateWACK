@@ -335,13 +335,17 @@ export function renderTest(body, ctx) {
   }
 
   let missed = 0;   // status calls in a row without an answer
+  const ANSWER_MS = 15000;
+  const NO_ANSWER = 'Proliferate is not answering right now; this screen keeps asking. If it stays like this, close Proliferate, wait two minutes and open it again.';
   async function poll(initial = false) {
     clearTimeout(timer);
     let s;
-    try { s = await api.status(); } catch (e) {
+    try { s = await api.status(ANSWER_MS); } catch (e) {
       // 0.3.3 (hunt): one missed answer froze the progress for good: ask again (2 s, 4 s ... 15 s), said once per outage
       if (!alive) return;
       if (!missed && !initial) toast(e.message, 'bad');
+      const hint = $('#progress [data-hint]');   // 0.3.8: the clock stood still and nothing said why
+      if (hint) hint.textContent = NO_ANSWER;
       clearTimeout(timer);   // (Cancel polls too: never two loops)
       timer = setTimeout(poll, Math.min(15000, 2000 * 2 ** Math.min(missed++, 3)), initial);
       return;
@@ -445,7 +449,7 @@ export function renderTest(body, ctx) {
       cancel.onclick = async () => {
         cancel.disabled = true;
         cancel.dataset.busy = '1';
-        try { await api.cancelRun(); poll(); } catch (e) { toast(e.message, 'bad'); cancel.disabled = false; delete cancel.dataset.busy; }
+        try { await api.cancelRun(ANSWER_MS); poll(); } catch (e) { toast(e.message, 'bad'); cancel.disabled = false; delete cancel.dataset.busy; }
       };
     }
     const pct = s.total ? Math.round(100 * s.done / s.total) : 0;

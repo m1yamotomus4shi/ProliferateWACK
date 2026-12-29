@@ -31,3 +31,4 @@ try {
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(failed ? `${failed} CHECKS FAILED` : `ALL ${passed} WEB CHECKS PASSED`);
 process.exitCode = failed || !passed ? 1 : 0;
+setTimeout(() => process.exit(), 1500).unref();   // a check that left a timer running kept this program (and its memory) open for good

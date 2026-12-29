@@ -275,7 +275,11 @@ public final class ProliferateMain {
             Process window = Launcherless.openAppWindow(url, prefs);
             windowProcess = window;
             int serverPort = port;
-            Thread w = new Thread(() -> watchWindow(window, "http://127.0.0.1:" + serverPort, false), "window-watch");
+            Thread w = new Thread(() -> {
+                String base = "http://127.0.0.1:" + serverPort;
+                watchWindow(window, base, false);
+                if (window != null) endIfStuck(base, current::get, Launcherless.ownProfileLock());
+            }, "window-watch");
             w.setDaemon(true);
             w.start();
             String openUrl = url;
@@ -322,7 +326,7 @@ public final class ProliferateMain {
         Process window = windowProcess;
         if (isMac() && window != null && window.isAlive()) window.destroy();
         // Quit, idle exit and "restart to update" end with 0; anything else is a crash (or out of memory)
-        if (code != 0 && !shuttingDown) fail("Proliferate's server stopped unexpectedly (exit code " + code + ")."
+        if (code != 0 && !shuttingDown && !endedStuck) fail("Proliferate's server stopped unexpectedly (exit code " + code + ")."
                 + (code == 3 ? " It ran out of memory." : ""), log);
         System.exit(code);
     }
@@ -1026,6 +1030,35 @@ public final class ProliferateMain {
     }
 
     static long goneMillis = 12_000;   // not final: tests
+    static long stuckMillis = 60_000;  // not final: tests
+    static volatile boolean endedStuck;
+
+    /**
+     * 0.3.8 (Thor: "closed the tab, restarted the program and it's still there"): the window is closed, and the server this
+     * launcher started has not answered once for stuckMillis (its memory was full, for example): it can't hear that the window
+     * is gone and would stay until the PC restarts, so it is ended here. One that answers ends by itself (startIdleExit).
+     */
+    static void endIfStuck(String base, java.util.function.Supplier<Process> server, Path lock) {
+        if (lock == null || Launcherless.macFellBack) return;   // the default browser shows the app: its window may be open
+        long since = System.currentTimeMillis();
+        try {
+            for (Process p = server.get(); p != null && p.isAlive(); p = server.get()) {
+                if (answers(base + "/app/")) {
+                    if (!profileInUse(lock)) post(base + "/api/app/window-gone");   // the first one may not have arrived
+                    return;
+                }
+                if (System.currentTimeMillis() - since >= stuckMillis) {
+                    System.out.println("The window is closed and the server has not answered for " + stuckMillis / 1000 + " s; ending it.");
+                    endedStuck = true;
+                    p.destroyForcibly();
+                    return;
+                }
+                Thread.sleep(1000);
+            }
+        } catch (InterruptedException e) {
+            // the launcher is ending
+        }
+    }
 
     /** True once nothing has listened on base's port for goneMillis (asked every 2 s at most; lastUp[0] = last seen). */
     static boolean gone(String base, long[] lastUp) {

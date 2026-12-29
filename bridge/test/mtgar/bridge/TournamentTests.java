@@ -447,6 +447,74 @@ final class TournamentTests {
         }
     }
 
+    /**
+     * 0.3.8 (Thor on Discord: a test of 100 games stood at 2, and Cancel did nothing): a game that hangs in one turn ends as a
+     * game stopped by the time limit, the others go on, and its thread is really gone; the same when the memory is full, and when
+     * the test is cancelled while a game hangs.
+     */
+    static void hungTestGameEnds() throws Exception {
+        int turnSeconds = TestGameLimit.TURN_SECONDS, stopSeconds = TestGameLimit.STOP_SECONDS, fullSeconds = TestGameLimit.FULL_SECONDS;
+        double full = TestGameLimit.FULL;
+        try {
+            TestGameLimit.STOP_SECONDS = 3;
+            TestGameLimit.TURN_SECONDS = 20;
+            JsonObject o = hang(4, false);
+            LiveTests.check("done".equals(o.get("status").getAsString()) && o.get("done").getAsInt() == 4, "the other games are played and the test ends: " + o);
+            LiveTests.check(o.get("limit").getAsInt() == 1, "one game counts as stopped by the time limit: " + o);
+            LiveTests.check(!o.get("left").getAsBoolean(), "the hung game's thread is gone");
+            TestGameLimit.TURN_SECONDS = 10_000;
+            o = hang(4, true);
+            LiveTests.check("cancelled".equals(o.get("status").getAsString()) && o.get("tookMs").getAsLong() < 3000, "Cancel ends the test at once: " + o);
+            LiveTests.check(!o.get("left").getAsBoolean(), "cancelled: the hung game's thread is gone too");
+            TestGameLimit.FULL = 0;   // as if the memory was full from here on
+            TestGameLimit.FULL_SECONDS = 15;
+            o = hang(1, false);
+            LiveTests.check("done".equals(o.get("status").getAsString()) && o.get("limit").getAsInt() == 1 && !o.get("left").getAsBoolean(), "the memory is full: the hung game goes: " + o);
+        } finally {
+            TestGameLimit.TURN_SECONDS = turnSeconds;
+            TestGameLimit.STOP_SECONDS = stopSeconds;
+            TestGameLimit.FULL_SECONDS = fullSeconds;
+            TestGameLimit.FULL = full;
+        }
+    }
+
+    /** A test whose first game hangs in turn 5; cancel = cancelled then. {status, done, limit, left: its thread still runs, tookMs} */
+    private static JsonObject hang(int games, boolean cancel) throws Exception {
+        List<String> p = LiveGame.preconNames();
+        DeckTester.Config c = new DeckTester.Config();
+        c.seats.addAll(List.of("precon:" + p.get(2), "precon:" + p.get(3)));
+        c.games = games;
+        c.maxRounds = 6;
+        c.threads = 1;
+        c.results = Files.createTempDirectory("hang-results").toString();
+        DeckTester.Progress prog = new DeckTester.Progress();
+        java.util.concurrent.atomic.AtomicReference<Thread> hung = new java.util.concurrent.atomic.AtomicReference<>();
+        long[] n = {0};
+        DeckTester.testLog = m -> { if (m.equals("turn 5") && hung.compareAndSet(null, Thread.currentThread())) while (true) n[0]++; };
+        try {
+            Thread t = new Thread(() -> { try { new DeckTester(c, prog).run(); } catch (Exception e) { prog.error = e.toString(); } });
+            t.setDaemon(true);
+            t.start();
+            for (int i = 0; i < 600 && hung.get() == null; i++) Thread.sleep(100);
+            LiveTests.check(hung.get() != null, "the first game hangs: " + prog.status + " " + prog.error);
+            long t0 = System.currentTimeMillis();
+            if (cancel) prog.cancel();
+            t.join(100_000);
+            JsonObject o = new JsonObject();
+            o.addProperty("tookMs", System.currentTimeMillis() - t0);
+            hung.get().join(12_000);
+            o.addProperty("status", prog.status);
+            o.addProperty("done", prog.done);
+            o.addProperty("left", hung.get().isAlive());
+            int limit = 0;
+            if (prog.resultsDir != null) for (String line : Files.readAllLines(Path.of(prog.resultsDir, "games.csv")).stream().skip(1).toList()) if ("true".equals(line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)")[8])) limit++;
+            o.addProperty("limit", limit);
+            return o;
+        } finally {
+            DeckTester.testLog = null;
+        }
+    }
+
     /** A run that goes from "starting" to "running" is active the whole time, whenever somebody asks (restartSavesTests: "no tournament" a moment after its start). */
     private static void startIsSeen() throws Exception {
         TesterServer s = new TesterServer(Files.createTempDirectory("start-decks").toFile(), Files.createTempDirectory("start-results").toFile(), Files.createTempDirectory("start-web").resolve("tester.html").toFile());

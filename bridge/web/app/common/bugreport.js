@@ -2,12 +2,11 @@
 // 0.3.3 (owner: a button that gathers what a bug report needs). Builds a plain-text report: app version and platform,
 // and at the table the game (format, turn, step, every board, the stack, the open question, the last log lines).
 // Player names become "You" / "Opponent 1..." and anything that looks like a file path or an e-mail address is cut.
-// The player sees the whole text first; nothing is sent anywhere: it is copied, and the player pastes it into Discord
-// #bug-reports or a GitHub issue themselves.
+// The player sees the whole text first; nothing is sent anywhere: it is copied, and the player pastes it into a new issue
+// on this version's GitHub page themselves.
 
 import { dialog, esc, toast } from './ui.js';
 
-export const DISCORD_URL = 'https://discord.gg/Yka6ZMcmhU';
 export const ISSUES_URL = 'https://github.com/m1yamotomus4shi/ProliferateWACK/issues/new';
 
 const get = async url => { try { const r = await fetch(url, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
@@ -209,13 +208,13 @@ async function copy(text) {
 export const reportIntro = (text, watching = false) => `This is everything the report holds. Player names are replaced and file paths are removed.${!watching && /^    hand: (?!-$)/m.test(text) ? ' It includes your own hand.' : ''} Nothing is sent: it is copied, and you paste it yourself.`;
 
 /**
- * Show the report, then copy it and open Discord #bug-reports or a new GitHub issue (the player pastes it there).
+ * Show the report, then copy it and open a new issue on this version's GitHub page (the player pastes it there).
  * game: as for gameSection, or null outside a game.
  */
 export async function reportBug(game = null, again = '') {
   const text = again || await buildReport(game);
   const body = `<p>${reportIntro(text, !!(game && game.state && game.state.watch))}</p>
-    ${again ? '<p role="alert" style="color:var(--bad)"><b>Could not copy the report.</b> Select the text, copy it (Ctrl+C) and paste it in Discord or GitHub yourself.</p>' : ''}
+    ${again ? '<p role="alert" style="color:var(--bad)"><b>Could not copy the report.</b> Select the text, copy it (Ctrl+C) and paste it in a new issue on our GitHub page yourself.</p>' : ''}
     <textarea class="bug-text" rows="14" style="width:100%;font-family:var(--mono, monospace);font-size:12px" spellcheck="false">${esc(text)}</textarea>
     <p class="small dim">Add a sentence on what went wrong at the top. A screenshot helps too.</p>`;
   let edited = text;
@@ -233,9 +232,7 @@ export async function reportBug(game = null, again = '') {
   const ok = await copy(edited);
   // 0.3.3 (hunt): say what happened; a failed copy keeps the report on screen instead of opening an empty form
   if (!ok) return reportBug(game, edited);
-  toast(`Report copied. Paste it in ${v === 'discord' ? 'Discord, under #bug-reports' : 'the GitHub form'}.`, 'good', 9000);
-  const url = v === 'discord' ? DISCORD_URL
-    : `${ISSUES_URL}?title=${encodeURIComponent('Bug: ')}&labels=bug`;
-  window.open(url, '_blank', 'noopener');
+  toast('Report copied. Paste it in the GitHub form.', 'good', 9000);
+  window.open(`${ISSUES_URL}?title=${encodeURIComponent('Bug: ')}&labels=bug`, '_blank', 'noopener');
   return ok;
 }

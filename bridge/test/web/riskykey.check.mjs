@@ -49,7 +49,7 @@ export default async ({ eq, page, root }) => {
         arrows: { aiming: false, snap: null, startAim() {}, stopAim() {}, settle() {}, follow() {} }, dialogs: { current: null, open() {}, close() {} } };
       const decide = createDecider(ctx), button = at['.tw-primary-btn'] ||= new Node_();
       button.click = () => { if (!button.disabled) button.onclick?.(); };
-      const src = read('web/app/table/table.js'), from = src.indexOf('  function pressPrimary() {'), press = src.slice(from, src.indexOf('\n  }\n', from) + 4);
+      const src = read('web/app/table/table.js'), from = src.indexOf('  let lastPress = '), press = src.slice(from, src.indexOf('\n  }\n', from) + 4);
       const key = new Function('ctx', 'decide', '$', 'toast', 'windowOpen', 'dialogs', 'arrows', 'gameOver', 'ended', `${press}; return pressPrimary;`)(ctx, decide, q => at[q], ctx.toast, () => false, ctx.dialogs, ctx.arrows, false, false);
       let seq = 10;
       const ask = d => { ctx.decision = { type: 'decision', seq: ++seq, min: 1, max: 1, ...d }; decide.render(); ctx.decisionAt = 0; };
@@ -76,6 +76,21 @@ export default async ({ eq, page, root }) => {
       const t = table(); t.pay(text, more); t.key();
       eq(`${what}: the key pays as before`, [t.toasts, t.last()?.choose], [[], [0]]);
     }
+    // fb-0324: Space pressed again and again to get through the steps stops at the blocks; a pause, or a click, blocks nothing
+    const clock = performance.now; let now = 50000;
+    try {
+      performance.now = () => now;
+      const block = t => t.ask({ kind: 'block', min: 0, max: 1, prompt: 'Declare blockers', attackers: [{ id: 70, name: 'Craw Wurm', power: 6, toughness: 4 }], options: [{ id: 3, label: 'Hill Giant blocks Craw Wurm', attacker: { id: 70, name: 'Craw Wurm' }, card: { id: 57, name: 'Hill Giant', types: ['Creature'] } }] });
+      for (const every of [500, 900, 1200, 1450]) {
+        const t = table(); t.ctx.state.players[0].life = 40;
+        t.ask({ kind: 'priority', prompt: 'You have priority', options: [{ id: 7, label: 'Pass', button: 'pass' }] }); t.key(); const n = t.sent.length;
+        block(t); t.ctx.decisionAt = now; for (let i = 0; i < 4; i++) { now += every; t.key(); }
+        eq(`Space every ${every} ms does not pass the blocks, and says why`, [n, t.sent.length, /block nothing/.test(t.toasts[0] || '')], [1, 1, true]);
+        now += 1600; t.key(); eq('... after a pause it does', [t.sent.length, t.last()?.choose], [2, []]); now += 5000; t.ctx.state = { ...t.ctx.state };   // (or its cards are drawn once more after this check)
+      }
+      const t = table(); t.ctx.state.players[0].life = 40; now += 100; t.key(); block(t); t.ctx.decisionAt = now; now += 1100; t.button.click();
+      eq('a click on No blocks as before', t.last()?.choose, []); t.ctx.state = { ...t.ctx.state };   // (or its cards are drawn once more after this check)
+    } finally { performance.now = clock; }
     // the key help and the setting say it
     const { TABLE_KEYS_HTML } = await page('common/howto.js'), says = /"could" or "may pay life" needs a click/;
     eq('the key help and the setting name the exception', [says.test(TABLE_KEYS_HTML), read('web/app/table/table.js').split('\n').filter(l => l.includes('Space accepts') && l.includes("chk('autoPayPreview'")).map(l => says.test(l))], [true, [true]]);

@@ -1697,6 +1697,7 @@ public class AiController {
         final long timeoutNanos = TimeUnit.SECONDS.toNanos(game.getAITimeout());
         AITimeoutTracker.begin(id, timeoutNanos);
         Object limit = null;
+        final SafeDecision safe = new SafeDecision(player, "its blocks"); // Proliferate (fb-0387)
         try {
             // constructed before arming and inside the try: a throwing constructor can no longer leak begin()/arm()
             final AiBlockController block = new AiBlockController(defender, defender != player);
@@ -1709,6 +1710,13 @@ public class AiController {
                 AITimeoutTracker.disarm(limit); // the fallback below must not be cut short again
                 limit = null;
                 block.completeRequiredBlocks(combat); // creatures that must block still do
+            }
+        } catch (final RuntimeException | StackOverflowError e) {
+            if (e instanceof AITimeoutTracker.Expired || !safe.goesOn(e, null)) {
+                throw e;
+            }
+            for (final Card blocker : CardLists.filterControlledBy(combat.getAllBlockers(), defender)) {
+                combat.undoBlockingAssignment(blocker); // no blocks
             }
         } finally {
             if (limit != null) {
@@ -1983,6 +1991,7 @@ public class AiController {
         final long timeoutNanos = TimeUnit.SECONDS.toNanos(game.getAITimeout());
         AITimeoutTracker.begin(id, timeoutNanos);
         Object limit = null;
+        final SafeDecision safe = new SafeDecision(player, "its attack"); // Proliferate (fb-0387)
         try {
             limit = AITimeoutTracker.arm(AITimeoutTracker.deadlineNanos(id, timeoutNanos), false);
             lastAttackAggression = aiAtk.declareAttackers(combat);
@@ -1995,6 +2004,13 @@ public class AiController {
             aiAtk.attackOthersWithLeftOut(combat); // Proliferate: creatures that can't attack the chosen player
         } catch (AITimeoutTracker.Expired e) {
             // out of time: attack with what was decided so far; the validity check below repairs an illegal declaration
+        } catch (final RuntimeException | StackOverflowError e) {
+            if (!safe.goesOn(e, null)) {
+                throw e;
+            }
+            for (final Card own : CardLists.filterControlledBy(combat.getAttackers(), attacker)) {
+                combat.removeFromCombat(own); // no attack; what must attack is added below
+            }
         } finally {
             if (limit != null) {
                 AITimeoutTracker.disarm(limit);

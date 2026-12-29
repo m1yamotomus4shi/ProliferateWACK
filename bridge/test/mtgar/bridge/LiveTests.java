@@ -166,7 +166,13 @@ public class LiveTests {
         run("repeatReminder", only, RepeatsTests::repeatReminder);   // fb-0197
         run("squirrelTriggers", only, RepeatsTests::squirrelTriggers);   // fb-0183
         run("swarmTriggers", only, RepeatsTests::swarmTriggers);   // fb-0203, fb-0206
+        run("konradMindcrank", only, RepeatsTests::konradMindcrank);   // fb-0321
+        run("plainBoard", only, RepeatsTests::plainBoard);   // fb-0263
         run("swarmAnswer", only, RepeatsTests::swarmAnswer);
+        run("countersWithoutPlayer", only, CountersTargetTests::countersWithoutPlayer);   // Shadrix Silverquill without a target player
+        run("controlCircle", only, CountersTargetTests::controlCircle);
+        run("halvesGone", only, CountersTargetTests::halvesGone);
+        run("arcbondDies", only, CountersTargetTests::arcbondDies);
         if (!only.isEmpty()) run("squirrelMeasure", only, RepeatsTests::squirrelMeasure);   // fb-0183, measurements: only when named
         if (!only.isEmpty()) run("squirrelMeasureAi", only, RepeatsTests::squirrelMeasureAi);
         if (!only.isEmpty()) run("swarmMeasure", only, RepeatsTests::swarmMeasure);   // fb-0162, fb-0203, fb-0206
@@ -265,6 +271,7 @@ public class LiveTests {
         run("tournamentCrashKeepsPods", only, TournamentTests::tournamentCrashKeepsPods);       // 0.3.3: saved after every pod, "unfinished" in Past runs
         run("tournamentDeckRenamed", only, TournamentTests::tournamentDeckRenamed);             // 0.3.3: decks are read once, at the start
         run("tournamentFailedGame", only, TournamentTests::tournamentFailedGame);               // 0.3.3: a failed game is said, not hidden
+        run("hungTestGameEnds", only, TournamentTests::hungTestGameEnds);   // 0.3.8 (Thor): one hung game of a deck test
         run("restartSavesTests", only, TournamentTests::restartSavesTests);                     // 0.3.3: Quit / Restart now stop and save first
         run("youtubeLinksOpen", only, YouTubeLinkTests::youtubeLinksOpen);        // 2026-12-20: links to the YouTube channel open (YouTubeLinkTests)
         run("youtubeNoTracking", only, YouTubeLinkTests::youtubeNoTracking);      // 2026-12-20: plain links, no embeds, one prompt per launch
@@ -415,6 +422,7 @@ public class LiveTests {
         run("starterDecksOnce", only, ReleaseTests::starterDecksOnce);   // 0.3.3
         run("oneStartAtATime", only, ReleaseTests::oneStartAtATime);   // 0.3.3
         run("secondClickLeaves", only, ReleaseTests::secondClickLeaves);   // 0.3.3
+        run("stuckServerIsEnded", only, ReleaseTests::stuckServerIsEnded);   // 0.3.8 (Thor)
         run("busyAppIsWaitedFor", only, ReleaseTests::busyAppIsWaitedFor);   // 0.3.3
         run("logOfRunningCopyStays", only, ReleaseTests::logOfRunningCopyStays);   // 0.3.3
         run("otherInstallBusy", only, ReleaseTests::otherInstallBusy);   // 0.3.3

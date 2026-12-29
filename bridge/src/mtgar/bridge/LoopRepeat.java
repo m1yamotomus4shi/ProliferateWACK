@@ -38,7 +38,8 @@ import forge.game.spellability.SpellAbility;
  *    with one of your own triggers on top is passed. It stops (a {"type":"loop","running":false,"reason":...} message,
  *    then the question is asked as usual) on: Stop (requestStop, from {"type":"settings","smartStops":{"loopStop":true}}),
  *    any other question, an opponent casting a spell or activating an ability, nobody of the order left to target, the
- *    count reached, the safety cap (CAP answers), your library running low (LibraryGuard), the game ending. While it runs, {"type":"loop","running":true,...}
+ *    count reached, the safety cap (CAP answers), your library running low (LibraryGuard), a round that
+ *    could take your last life or that changed the board (RoundGuard), the game ending. While it runs, {"type":"loop","running":true,...}
  *    reports progress at most every PROGRESS_MS (and when the target changes), and board updates are batched
  *    (Decider.coalesceMs).
  */
@@ -58,6 +59,7 @@ final class LoopRepeat {
         int count;
         int lastTick = -1;
         LibraryGuard library = new LibraryGuard();   // 0.3.3 (E-2)
+        RoundGuard guard = new RoundGuard();
         int board = -1, growth = 0;   // 0.3.3 (A135): permanents at the last counted repeat, and how many the last one added
         JsonObject answer;      // {"player":name} | {"card":id,"name":name} | {"label":text}
         boolean mixed;          // answered differently (a player target: never mixed)
@@ -74,6 +76,7 @@ final class LoopRepeat {
         List<String> order = new ArrayList<>();
         int limit, done, cap = CAP;
         LibraryGuard library = new LibraryGuard();   // 0.3.3 (E-2)
+        RoundGuard guard = new RoundGuard();
         long lastProgress;
         final Map<String, JsonObject> answers = new LinkedHashMap<>();
     }
@@ -100,7 +103,9 @@ final class LoopRepeat {
     // ---------------------------------------------------------------- hooks
     void onEvent(GameEvent event, Game game, Player me) {
         if (event instanceof GameEventSpellResolved) resolvedTick++;
+        for (Entry x : streak.values()) x.guard.seen(RoundGuard.life(me));
         if (plan == null) return;
+        plan.guard.seen(RoundGuard.life(me));
         if (event instanceof GameEventGameOutcome) { end("The game is over"); return; }
         if (event instanceof forge.game.event.GameEventSpellAbilityCast e && e.si() != null && !e.si().isTrigger() && e.sa() != null) {
             forge.game.player.PlayerView who = e.si().getActivatingPlayer();
@@ -158,6 +163,10 @@ final class LoopRepeat {
                     + (want.has("player") && optionWhere(q, o -> !o.has("button") && (o.has("card") || o.has("player") && me != null && me.getOpponents().stream().noneMatch(x -> x.getName().equals(str(o, "player"))))) >= 0 ? ". Aim the next ones at something other than an opponent." : ""));
             return null;
         }
+        if (main && !p.guard.round(game, me)) { end(p.guard.changed()); return null; }
+        int life = RoundGuard.life(me);
+        if (main && p.guard.couldKill(life)) { end(p.guard.stopped(life)); return null; }
+        if (paysLastLife(want, life)) { end("Paying " + lifePaid(want) + " life now could cost your last life"); return null; }
         int id;
         String target = null;
         if (want.has("player") && !p.order.isEmpty()) {
@@ -210,7 +219,10 @@ final class LoopRepeat {
             e.growth = e.board < 0 ? 0 : Math.max(0, now2 - e.board);
             e.board = now2;
             e.library.round(cards, LibraryGuard.waiting(game, decider.player()));
+            e.guard.round(game, decider.player());
         }
+        int life = RoundGuard.life(decider.player());
+        if (e.guard.couldKill(life) || e.answer != null && paysLastLife(e.answer, life)) return q;
         if (!LibraryGuard.room(cards, e.library.cost())) return q;   // 0.3.3 (E-2): too few cards for a repeat
         if (!mayDecline() && e.library.owed(cards, LibraryGuard.waiting(game, decider.player()))) return q;   // 0.3.3 (J-20): what waits on the stack needs them
         if (declined || e.count < OFFER_AT || e.mixed || e.answer == null) return q;
@@ -271,6 +283,7 @@ final class LoopRepeat {
         p.limit = "count".equals(mode) ? Math.max(1, Math.min(p.cap, intOf(loop.get("n"), 10))) : p.cap;
         p.done = 1;   // this answer is the first
         p.library = e.library.copy();
+        p.guard = e.guard.copy();
         for (Map.Entry<String, Entry> x : streak.entrySet()) {
             Entry o = x.getValue();
             if (!o.mixed && o.answer != null && !x.getKey().equals(sig)) p.answers.put(x.getKey(), o.answer);
@@ -296,10 +309,18 @@ final class LoopRepeat {
     /** 0.3.3 (J-20): the loop asks "you may" each round (Curiosity): what waits on the stack can still be turned down. */
     private boolean mayDecline() { return streak.keySet().stream().anyMatch(k -> k.startsWith("confirm|")); }
 
+    private static String lifePaid(JsonObject answer) { return CycleRepeat.lifePayment(List.of(str(answer, "label"))); }
+
+    private static boolean paysLastLife(JsonObject answer, int life) {
+        String n = lifePaid(answer);
+        return n != null && life <= Integer.parseInt(n);
+    }
+
     private void end(String reason) {
         Plan p = plan;
         if (p == null) return;
         plan = null;
+        for (Entry e : streak.values()) e.guard = p.guard.copy();
         for (Entry e : streak.values()) e.library = p.library.copy();   // 0.3.3 (J-20): else the next offer took all rounds of this repeat for one
         stopRequested = false;
         // the streak stays: the next loop question offers again at once (not after Stop: it declines, see autoReply);

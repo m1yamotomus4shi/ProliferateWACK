@@ -85,6 +85,7 @@ final class AiChoiceTests {
         { "aiKeepOneTeam", "always" },
         { "aiWipeAtX", "always" },
         { "aiIndestructible", "always" },
+        { "aiBlinkEachOther", "always" }, { "aiMistakeGoesOn", "always" },
         { "logOtherWords", "always" },
         { "aiGift", "always" },
         { "aiProliferate", "always" },
@@ -106,6 +107,8 @@ final class AiChoiceTests {
             case "aiCounterWhat" -> counterWhat();
             case "aiPactAndHaste" -> pactAndHaste();
             case "aiBlink" -> blink();
+            case "aiBlinkEachOther" -> blinkEachOther();
+            case "aiMistakeGoesOn" -> mistakeGoesOn();
             case "aiOverload" -> overload();
             case "aiFetchTaxSteal" -> fetchTaxSteal();
             case "aiBlinkMore" -> blinkMore();
@@ -443,7 +446,7 @@ final class AiChoiceTests {
     }
 
     /** Casts the card once, at the creature of that name. */
-    private static Function<JsonObject, JsonObject> castAt(String card, String at) {
+    static Function<JsonObject, JsonObject> castAt(String card, String at) {
         Function<JsonObject, JsonObject> once = castOnce(card);
         return d -> is(d, "target") && opt(d, at) >= 0 ? pick(d, opt(d, at)) : once.apply(d);
     }
@@ -535,6 +538,72 @@ final class AiChoiceTests {
         f.check(e.cast("Opponent", "Ephemerate").isEmpty(), "Ephemerate can't save from Day of Judgment, it is kept: " + e.cast("Opponent", "Ephemerate"));
         Seat g = board(2, 1, castAt("Doom Blade", "Colossal Dreadmaw"), "p1hand=Ephemerate", "p1battlefield=Plains;" + maws(1), "p0hand=Doom Blade", "p0battlefield=Swamp;Swamp");
         f.check(g.on("Opponent", "Colossal Dreadmaw") == 1, "it does save the Dreadmaw from Doom Blade");
+        f.done();
+    }
+
+    /**
+     * fb-0387: creatures that blink something as they enter, two of them together: each was asked what the other gives, without
+     * end, and the StackOverflowError ended the game (Flickerwisp cast next to Restoration Angel; our own deck Phantom Premonition).
+     */
+    private static void blinkEachOther() throws Exception {
+        Findings f = new Findings();
+        String plains = "p1battlefield=" + many("Plains", 5);
+        Seat a = board(2, 3, null, "activeplayer=p1", "p1hand=Flickerwisp", plains + ";Restoration Angel", "p0battlefield=Forest;Hill Giant");
+        f.check(!a.cast("Opponent", "Flickerwisp").isEmpty(), "Flickerwisp next to Restoration Angel is cast, the game goes on: " + a.log);
+        Seat b = board(2, 3, null, "p1hand=Flickerwisp", plains + ";Flickerwisp;Hill Giant", "p0battlefield=Forest;Colossal Dreadmaw");
+        f.check(!b.cast("Opponent", "Flickerwisp").isEmpty(), "a second Flickerwisp, with a Dreadmaw against it: " + b.log);
+        Seat c = board(2, 3, null, "p1hand=Felidar Guardian", plains + ";Restoration Angel;Flickerwisp;Mulldrifter", "p0battlefield=Forest;Hill Giant");
+        f.check(!c.cast("Opponent", "Felidar Guardian").isEmpty() && c.has("-> [Mulldrifter"), "Felidar Guardian next to two others that blink: it takes Mulldrifter, who draws: " + c.log);
+        Seat d = board(2, 3, null, "p1hand=Ephemerate", "p1battlefield=Plains;Restoration Angel;Felidar Guardian;Flickerwisp");
+        f.check(d.seen != null, "Ephemerate with three that only blink each other: " + d.log);
+        f.done();
+    }
+
+    /** An AI that fails whenever it thinks inside the method "where" (one of its decisions); before = what it does to the game first. Returns how the game went on, or the error that ended it. */
+    private static String failing(String where, java.util.function.Supplier<Throwable> error, java.util.function.Consumer<forge.game.player.Player> before, Function<JsonObject, JsonObject> brain, String... lines) {
+        java.util.concurrent.atomic.AtomicInteger failed = new java.util.concurrent.atomic.AtomicInteger();
+        forge.ai.SmartAi.test = (p, piece) -> {
+            if (!p.getGame().isSimulationCopy() && StackWalker.getInstance().walk(s -> s.anyMatch(f -> f.getMethodName().equals(where) && f.getClassName().startsWith("forge.ai.")))) {
+                failed.incrementAndGet();
+                if (before != null) before.accept(p);
+                AiChoiceTests.<RuntimeException>sneak(error.get());
+            }
+            return true;
+        };
+        try {
+            Seat s = board(2, 4, brain, lines);
+            boolean on = s.seen != null && s.seen.toString().contains("\"turn\":4") || s.game != null && s.game.getPhaseHandler().getTurn() >= 4;
+            String r = failed.get() == 0 ? "never failed" : on ? "goes on" : "stopped early";
+            System.out.println("  " + where + ": failed " + failed + " times, " + r);
+            return r;
+        } catch (Exception | AssertionError e) {
+            Throwable t = e;
+            while (t.getCause() != null) t = t.getCause();
+            System.out.println("  " + where + ": the game ended with " + t);
+            return "ended: " + t.getClass().getSimpleName();
+        } finally {
+            forge.ai.SmartAi.test = null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> void sneak(Throwable t) throws T { throw (T) t; }
+
+    /** fb-0387, the net under it: an error while the AI thinks (nothing in the game has changed) costs it that one decision, not everybody the game. */
+    private static void mistakeGoesOn() throws Exception {
+        Findings f = new Findings();
+        String p1 = "p1battlefield=" + many("Plains", 5) + ";Serra Angel;Hill Giant", p0 = "p0battlefield=Forest;Hill Giant;Colossal Dreadmaw";
+        for (java.util.function.Supplier<Throwable> e : List.<java.util.function.Supplier<Throwable>>of(StackOverflowError::new, () -> new IllegalStateException("made up"))) {
+            String kind = e.get().getClass().getSimpleName();
+            f.check(failing("chooseSpellAbilityToPlay", e, null, null, "p1hand=Flickerwisp", p1, p0).equals("goes on"), kind + ": what to play");
+            f.check(failing("prepareSingleSa", e, null, null, "activeplayer=p1", "p1hand=Flickerwisp", p1, p0).equals("goes on"), kind + ": a target for its trigger");
+            f.check(failing("declareAttackers", e, null, null, "p1hand=", p1, p0).equals("goes on"), kind + ": its attack");
+            f.check(failing("declareBlockersFor", e, null, attackAll(), "p1hand=", p1, p0).equals("goes on"), kind + ": its blocks");
+            f.check(failing("confirmTrigger", e, null, null, "activeplayer=p1", "p1hand=Restoration Angel", "p1battlefield=" + many("Plains", 4) + ";Mulldrifter", p0).equals("goes on"), kind + ": you may");
+        }
+        // what must still end it: the game was changed on the way, or the error isn't one of thinking
+        f.check(failing("chooseSpellAbilityToPlay", () -> new IllegalStateException("made up"), p -> p.setLife(p.getLife() - 1, null), null, "p1hand=Flickerwisp", p1, p0).equals("ended: IllegalStateException"), "half changed: ends as before");
+        f.check(failing("chooseSpellAbilityToPlay", () -> new forge.game.LeftGameStop("made up"), null, null, "p1hand=Flickerwisp", p1, p0).startsWith("ended"), "the game's own stop signal goes through");
         f.done();
     }
 

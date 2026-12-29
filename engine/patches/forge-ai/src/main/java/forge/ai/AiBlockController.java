@@ -1134,7 +1134,7 @@ public class AiBlockController {
             return null;
         }
         return c.getName() + "|" + c.isToken() + "|" + c.getNetPower() + "|" + c.getNetToughness() + "|" + c.getDamage() + "|"
-                + c.getCounters() + "|" + c.getKeywords().stream().map(k -> k.getOriginal()).sorted().toList();
+                + c.getCounters() + "|" + c.getKeywords().stream().map(k -> k.getOriginal()).sorted().collect(java.util.stream.Collectors.toList());
     }
 
     /**

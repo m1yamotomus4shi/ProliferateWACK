@@ -21,10 +21,13 @@ const makeServer = (prefs = null) => {
 async function open(src, server, box) {
   let gone = false; const on = {}, ticks = [], hear = (t, f) => (on[t] = on[t] || []).push(f), fire = t => (on[t] || []).forEach(f => f());
   const doc = { visibilityState: 'visible', currentScript: { src: 'http://127.0.0.1:8120/app/common/prefsync.js' }, addEventListener: hear };
+  // a browser's own storage; whoever writes to it, prefsync hears it (0.3.7). `soon`: what waits its 0.1 s
+  class Storage { get length() { return box.size; } key(i) { return [...box.keys()][i] ?? null; } getItem(k) { return box.has(k) ? box.get(k) : null; } setItem(k, v) { box.set(k, String(v)); } removeItem(k) { box.delete(k); } }
+  const store = new Storage(), soon = new Map(); let id = 0, queued = 0;
   const g = { URL, Promise, JSON, Number, String, Object, Blob: class { constructor(p) { this.text = p.join(''); this.size = Buffer.byteLength(this.text); } }, console, document: doc, addEventListener: hear,
-    localStorage: { get length() { return box.size; }, key: i => [...box.keys()][i] ?? null, getItem: k => (box.has(k) ? box.get(k) : null), setItem: (k, v) => box.set(k, String(v)), removeItem: k => box.delete(k) },
-    location: { href: 'http://127.0.0.1:8120/app/' }, setTimeout: () => 0, clearTimeout() {}, setInterval: f => ticks.push(f),
-    navigator: { sendBeacon: (u, blob) => { if (blob.size > 65536) return false; if (server.up) server.post(blob.text); return true; } },   // true = queued: nobody hears whether it arrived
+    Storage, localStorage: store, Date, Math,
+    location: { href: 'http://127.0.0.1:8120/app/' }, setTimeout: (f, ms) => { if (ms > 1000) return 0; soon.set(++id, f); return id; }, clearTimeout: i => soon.delete(i), setInterval: f => ticks.push(f),
+    navigator: { sendBeacon: (u, blob) => { if ((queued += blob.size) > 65536) return false; if (server.up) server.post(blob.text); return true; } },   // true = queued: nobody hears whether it arrived
     fetch: async (u, o) => {   // as browsers do: over 64 KB no keepalive, and without it a request ends with its page
       if (o.keepalive && Buffer.byteLength(o.body) > 65536) throw new TypeError('Failed to fetch');
       if (!server.up || (gone && !o.keepalive)) throw new TypeError('Failed to fetch');
@@ -32,7 +35,7 @@ async function open(src, server, box) {
     XMLHttpRequest: class { open() {} send() { setImmediate(() => { if (!server.up) return this.onerror(); this.status = 200; this.responseText = JSON.stringify(server.get()); this.onload(); }); } } };
   g.window = g;
   vm.runInNewContext(src, g); await settle();
-  return { box, info: g.__prefsync, set: (k, v) => box.set(k, v), tick: async () => { ticks.forEach(f => f()); await settle(); },
+  return { box, info: g.__prefsync, store: (k, v) => store.setItem(k, v), onClose: f => hear('pagehide', f), moment: async () => { const l = [...soon.values()]; soon.clear(); l.forEach(f => f()); await settle(); }, waits: () => soon.size, set: (k, v) => box.set(k, v), tick: async () => { ticks.forEach(f => f()); await settle(); },
     minimise: async () => { doc.visibilityState = 'hidden'; fire('visibilitychange'); await settle(); }, restore: async () => { doc.visibilityState = 'visible'; fire('visibilitychange'); await settle(); },
     close: async () => { gone = true; fire('pagehide'); doc.visibilityState = 'hidden'; fire('visibilitychange'); await settle(); } };
 }
@@ -90,6 +93,18 @@ export default async ({ eq, root, here }) => {
     a2.set(S, 'size sm'); await a2.close();
     await open(now, server, other);
     eq('and back again', other.get(S), 'size sm');
+  }
+  { // 0.3.7: a deck changed about 2 s before the app is closed came back one step earlier
+    const { server, box } = start(), B = 'stackwise.builder', card = 'x'.repeat(40000); let w = await open(now, server, box);
+    w.store(B, 'step 1'); w.store(B, 'step 2'); w.store('stackwise.cards.1', 'a cache'); const n = server.posts; await w.moment();
+    eq('a change is on its way a moment later, in one request (Quit from outside, a restart, the PC goes down)', [server.prefs.keys[B], server.posts - n], ['step 2', 1]);
+    w.onClose(() => w.store(B, card + ' step 3')); w.set(D, 'list 2');   // a page that stores its last change while it closes, after prefsync has sent
+    await w.close();
+    eq('stored while closing: sent too', [server.prefs.keys[B] === card + ' step 3', server.prefs.keys[D]], [true, 'list 2']);
+    w = await open(now, server, box);
+    eq('and the next start does not put the older one over it', box.get(B) === card + ' step 3', true);
+    await w.minimise(); w.store(B, 'step 4'); await settle();
+    eq('minimised: at once', [server.prefs.keys[B], w.waits()], ['step 4', 0]);
   }
   { // 0.3.2's own data, its settings of every kind, unchanged after the first start of this version; and back to 0.3.2
     const data = JSON.parse(fs.readFileSync(path.join(here, 'v0.3.2/data.json'), 'utf8')), before = data.prefs.keys;

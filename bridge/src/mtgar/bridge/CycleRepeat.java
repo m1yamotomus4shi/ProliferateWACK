@@ -36,7 +36,7 @@ import forge.game.player.Player;
  *    player, on: Stop (Decider.stopLoop, also the memory warning), any question that isn't the next one of the cycle (a
  *    new choice, a different prompt), an answer that is no longer possible or not clear, an opponent's spell or ability,
  *    a new step, N rounds done, the game ending, before your library runs out (LibraryGuard), and before a round that could cost your last life (the recorded rounds
- *    cost life, or a step pays life you don't have). Progress and the end are {"type":"loop"} messages, so the dock's
+ *    cost life, or a step pays life you don't have), and when a round changed a board that the round before had left alone (RoundGuard). Progress and the end are {"type":"loop"} messages, so the dock's
  *    counter and Stop work as for LoopRepeat. Any three rounds by hand after that are offered again (not after "No thanks").
  *
  * Reminders (fb-0197): a question asked only to remind you of something you could do while your own spell or ability waits
@@ -48,6 +48,12 @@ final class CycleRepeat {
     static final int CAP = Integer.getInteger("mtgar.cycleCap", 500);
     /** 0.3.3 (A135: Kiki-Jiki to 400 copies ran out of memory and the game was a draw): most permanents one repeat may add. */
     static final int GROW_CAP = Integer.getInteger("mtgar.growCap", 200);
+
+    /**
+     * fb-0245 (eleven Nyxbloom Ancients and a Basalt Monolith: 531,000 mana a round, twenty rounds took two minutes and 1.4 GB): floating mana at
+     * which a repeat ends and none is offered. Forge keeps one entry per mana, and every question goes through all of them.
+     */
+    static final int MANA_CAP = Integer.getInteger("mtgar.manaCap", 100_000);
 
     /** The most rounds one repeat may run when each adds this many permanents. */
     static int capFor(int growth) { return growth <= 0 ? CAP : Math.max(1, Math.min(CAP, GROW_CAP / growth)); }
@@ -87,6 +93,7 @@ final class CycleRepeat {
         int pos, rounds, limit, lifeCost, cap = CAP, growth;
         String source;
         LibraryGuard library = new LibraryGuard();   // 0.3.3 (E-2)
+        final RoundGuard guard = new RoundGuard();   // a round that costs more life than the recorded ones, or changes the board
         long lastProgress;
         final List<String> passed = new ArrayList<>();   // the same as CycleRepeat.passed, for the round running now
         int alone = -1;   // what waited alone at the start of the round running now (see alone())
@@ -120,6 +127,7 @@ final class CycleRepeat {
     // ---------------------------------------------------------------- hooks
     void onEvent(GameEvent event, Game game, Player me) {
         if (event instanceof GameEventSpellResolved) resolvedTick++;
+        if (plan != null) plan.guard.seen(RoundGuard.life(me));
         if (event instanceof GameEventGameOutcome) { end("The game is over"); return; }
         if (event instanceof forge.game.event.GameEventSpellAbilityCast e && e.si() != null && !e.si().isTrigger()) {
             forge.game.player.PlayerView who = e.si().getActivatingPlayer();
@@ -148,6 +156,9 @@ final class CycleRepeat {
             if (p.rounds >= p.limit) { end(p.rounds >= p.cap ? "Safety cap reached (" + p.cap + " rounds" + (p.growth > 0 ? ", as each adds permanents" : "") + ")" : "Repeated " + p.rounds + " times"); return null; }
             int life = me == null ? Integer.MAX_VALUE : me.getLife();
             if (p.lifeCost > 0 && life <= p.lifeCost) { end("Another round could cost your last life (" + p.lifeCost + " a round, you have " + life + ")"); return null; }
+            if (me != null && me.getManaPool().totalMana() >= MANA_CAP) { end("You have " + me.getManaPool().totalMana() + " mana now, and much more would freeze the game"); return null; }
+            if (!p.guard.round(game, me)) { end(p.guard.changed()); return null; }
+            if (p.guard.couldKill(life)) { end(p.guard.stopped(life)); return null; }
         }
         // 0.3.3 (E-2: Kiki-Jiki + Zealous Conscripts + Elemental Bond drew the whole library): never your last cards
         int cards = LibraryGuard.size(me);
@@ -234,6 +245,7 @@ final class CycleRepeat {
         if (!first.q.equals(questionSig(kind, q))) return q;
         JsonObject r = replay(first, q);
         if (r == null || !r.has("choose")) return q;
+        if (decider.player() != null && decider.player().getManaPool().totalMana() >= MANA_CAP) return q;
         int cards = LibraryGuard.size(decider.player());
         if (!LibraryGuard.room(cards, libraryCost(cards))) { heldBack = true; return q; }   // 0.3.3 (E-2): too few cards for a repeat
         if (LibraryGuard.beneath(game) > 0 && !newTrigger(first.alone, alone(game, decider.player()))) return q;   // (maybe at another question of the round)

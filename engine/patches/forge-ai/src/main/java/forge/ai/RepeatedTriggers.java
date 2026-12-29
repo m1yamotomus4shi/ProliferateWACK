@@ -30,6 +30,11 @@ import forge.game.zone.ZoneType;
  * fb-0203, fb-0206 (Scute Swarm beside Soul Warden or Impact Tremors): each token sets off one more trigger, so the stack doesn't get
  * shorter by one each time. What counts is that nothing waits on it that the AI hasn't thought about: every spell, ability and
  * trigger with targets is the same one as before, and of no kind of trigger there are more than when it last thought in full.
+ *
+ * fb-0321 (Syr Konrad, the Grim with Mindcrank: each milled creature costs a life, each life mills a card): the AI's own library and
+ * graveyard change at every trigger. The library counts in bands like life, and so does the size of the graveyard; a card in it is
+ * news only when the AI could play something from it right now. A pile that never holds {@link #LONG} at once but keeps coming is a
+ * long one from the LONG-th on, one full thought about something new does for every long pile, and how many wait counts in bands too.
  */
 final class RepeatedTriggers {
     /** How many decisions were saved, in all games (for tests). */
@@ -46,6 +51,7 @@ final class RepeatedTriggers {
     /** One kind of trigger passed on: how many of it came by, and whether many triggers waited when the first one did. */
     private static final class Pile {
         private int seen;
+        private int came;         // like seen, but not started again when something changed
         private boolean big;
         private long situation;   // when it was last passed on, with every life total as it was
     }
@@ -53,6 +59,7 @@ final class RepeatedTriggers {
     private final Map<String, Pile> piles = new HashMap<>();   // empty: the last decision was about something else, or not a pass
     private long roughly;     // the situation at the last decision, with life in bands
     private final Map<String, Integer> known = new HashMap<>();   // of each kind: the most that waited when it thought in full
+    private final Map<Integer, Boolean> usable = new HashMap<>();   // usable() of each card in the graveyard, since the last full thought
     private final Map<SpellAbilityStackInstance, String> keys = new IdentityHashMap<>();   // key() of each stack item, worked out once
     private SpellAbilityStackInstance passedOn;   // the item of the last decision
     private long others;      // the stack items that are no such trigger, at the last decision
@@ -75,7 +82,8 @@ final class RepeatedTriggers {
             return false;
         }
         if (situation(true) != roughly || moreThanKnown()) {
-            piles.values().forEach(p -> p.seen = 0); // something changed: count again from here
+            // something changed: count again from here. The thought that comes now does for the other long piles too (fb-0321)
+            piles.values().forEach(p -> p.seen = p.big ? p.seen : 0);
             return false;
         }
         final Pile pile = piles.get(top);
@@ -109,6 +117,7 @@ final class RepeatedTriggers {
             return;
         }
         THOUGHT.incrementAndGet();
+        usable.clear();
         slow = System.nanoTime() - began > SLOW_NANOS;
         kinds().forEach((kind, n) -> known.merge(kind, n, Math::max));
         remember(item, top);
@@ -118,6 +127,7 @@ final class RepeatedTriggers {
         piles.clear();
         known.clear();
         keys.clear();
+        usable.clear();
         passedOn = null;
     }
 
@@ -129,6 +139,9 @@ final class RepeatedTriggers {
             piles.put(top, pile);
         }
         pile.seen++;
+        if (++pile.came >= LONG) {
+            pile.big = true;
+        }
         passedOn = item;
         others = others();
         pile.situation = situation(false);
@@ -149,7 +162,7 @@ final class RepeatedTriggers {
 
     /** Does a kind of trigger wait that this AI hasn't thought about, or more of one than when it did? */
     private boolean moreThanKnown() {
-        return kinds().entrySet().stream().anyMatch(e -> e.getValue() > known.getOrDefault(e.getKey(), 0));
+        return kinds().entrySet().stream().anyMatch(e -> band(e.getValue()) > band(known.getOrDefault(e.getKey(), 0)));
     }
 
     /** Everything else on the stack: spells, activated abilities and triggers with targets. */
@@ -201,6 +214,11 @@ final class RepeatedTriggers {
                 + String.valueOf(item.getStackDescription()).replaceAll(" \\(\\d+\\)", "");
     }
 
+    /** Could this AI play something from this card in its graveyard right now (flashback, an ability that works there)? */
+    private boolean usable(final Card c) {
+        return usable.computeIfAbsent(c.getId(), id -> !c.getAllPossibleAbilities(player, true).isEmpty());
+    }
+
     /** Everything this AI's answer hangs on, except what the pile itself makes for somebody else. */
     private long situation(final boolean bands) {
         final PhaseHandler ph = game.getPhaseHandler();
@@ -211,8 +229,17 @@ final class RepeatedTriggers {
             h = h * 31 + p.getPoisonCounters();
         }
         h = h * 31 + player.getManaPool().totalMana();
-        h = h * 31 + player.getCardsIn(ZoneType.Library).size();
-        for (final ZoneType zone : new ZoneType[] { ZoneType.Hand, ZoneType.Graveyard, ZoneType.Command }) {
+        final int library = player.getCardsIn(ZoneType.Library).size();
+        final int graveyard = player.getCardsIn(ZoneType.Graveyard).size();
+        h = h * 31 + (bands ? band(library) : library);
+        h = h * 31 + (bands ? band(graveyard) : graveyard);
+        for (final Card c : player.getCardsIn(ZoneType.Graveyard)) {
+            if (!bands || usable(c)) {
+                h = h * 31 + c.getId();
+            }
+        }
+        h = h * 31 + 7;
+        for (final ZoneType zone : new ZoneType[] { ZoneType.Hand, ZoneType.Command }) {
             for (final Card c : player.getCardsIn(zone)) {
                 h = h * 31 + c.getId();
             }

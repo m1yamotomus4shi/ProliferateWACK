@@ -58,7 +58,7 @@ export const KOFI_PLACEHOLDER = 'https://ko-fi.com/';
 export const SPONSORS_PLACEHOLDER = 'https://github.com/sponsors/';
 
 export const APP_DEFAULTS = {
-  donateUrl: 'https://ko-fi.com/smiles7888',   // the owner's Ko-fi page (primary; 2026-12-10)
+  donateUrl: 'https://ko-fi.com/pipopingo',   // fork 0.8.2: the Ko-fi page of the WACK Version
   sponsorsUrl: SPONSORS_PLACEHOLDER, // GitHub Sponsors (backup)
   showSupportBanner: true,
   animSpeed: 1,                      // 0.5 | 1 | 2 | 0 (instant)
@@ -75,7 +75,12 @@ export const APP_DEFAULTS = {
   sound: false,
 };
 
-export function loadAppSettings() { return Object.assign({}, APP_DEFAULTS, read('app.settings', {})); }
+const OLD_KOFI = /^https:\/\/ko-fi\.com\/smiles7888\/?$/i;   // fork 0.8.2: the original project's page, kept in the saved settings of whoever ever saved any
+export function loadAppSettings() {
+  const s = Object.assign({}, APP_DEFAULTS, read('app.settings', {}));
+  if (OLD_KOFI.test(s.donateUrl)) s.donateUrl = APP_DEFAULTS.donateUrl;
+  return s;
+}
 export function saveAppSettings(s) { write('app.settings', s); applyA11y(s); }
 
 /**

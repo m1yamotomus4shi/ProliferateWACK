@@ -544,7 +544,13 @@ public class PlayerControllerAi extends PlayerController {
         }
         // There is no way this doTrigger here will have the same target as stored above
         // So it's possible it's making a different decision here than will actually happen
-        if (!brains.doTrigger(sa, false)) {
+        final SafeDecision safe = new SafeDecision(player, "you may"); // Proliferate (fb-0387)
+        try {
+            ret = brains.doTrigger(sa, false);
+        } catch (final RuntimeException | StackOverflowError e) {
+            if (!safe.goesOn(e, sa)) {
+                throw e;
+            }
             ret = false;
         }
         if (storeChoices) {
@@ -1030,7 +1036,15 @@ public class PlayerControllerAi extends PlayerController {
 
     @Override
     public List<SpellAbility> chooseSpellAbilityToPlay() {
-        return brains.chooseSpellAbilityToPlay();
+        final SafeDecision safe = new SafeDecision(player, "what to play"); // Proliferate (fb-0387)
+        try {
+            return brains.chooseSpellAbilityToPlay();
+        } catch (final RuntimeException | StackOverflowError e) {
+            if (safe.goesOn(e, null)) {
+                return null; // pass
+            }
+            throw e;
+        }
     }
 
     @Override
@@ -1683,6 +1697,18 @@ public class PlayerControllerAi extends PlayerController {
     }
 
     private boolean prepareSingleSa(final Card host, SpellAbility sa, boolean isMandatory) {
+        final SafeDecision safe = new SafeDecision(player, "the targets of a trigger"); // Proliferate (fb-0387)
+        try {
+            return prepareSingleSa0(host, sa, isMandatory);
+        } catch (final RuntimeException | StackOverflowError e) {
+            if (safe.goesOn(e, sa)) {
+                return SafeDecision.anyTargets(sa);
+            }
+            throw e;
+        }
+    }
+
+    private boolean prepareSingleSa0(final Card host, SpellAbility sa, boolean isMandatory) {
         if (sa.getApi() == ApiType.Charm) {
             if (!CharmEffect.makeChoices(sa)) {
                 return false;
@@ -1757,7 +1783,15 @@ public class PlayerControllerAi extends PlayerController {
 
     @Override
     public boolean chooseTargetsFor(SpellAbility currentAbility) {
-        return brains.doTrigger(currentAbility, true);
+        final SafeDecision safe = new SafeDecision(player, "targets"); // Proliferate (fb-0387)
+        try {
+            return brains.doTrigger(currentAbility, true);
+        } catch (final RuntimeException | StackOverflowError e) {
+            if (safe.goesOn(e, currentAbility)) {
+                return SafeDecision.anyTargets(currentAbility);
+            }
+            throw e;
+        }
     }
 
     @Override

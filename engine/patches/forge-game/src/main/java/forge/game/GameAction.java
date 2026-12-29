@@ -1065,6 +1065,10 @@ public class GameAction {
 
         // run Game Commands early
         c.runChangeControllerCommands();
+        if (game.getZoneOf(c) != oldBattlefield || !controller.equals(c.getController())) {   // Proliferate: one of them has moved it already, or it is somebody else's now
+            controllerChangeZoneCorrection(c);
+            return;
+        }
 
         game.getTriggerHandler().suppressMode(TriggerType.ChangesZone);
 

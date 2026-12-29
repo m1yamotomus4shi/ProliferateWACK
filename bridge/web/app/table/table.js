@@ -4982,7 +4982,10 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
   const topWindow = () => findTop(c => $('.' + c));
   const windowOpen = () => !!topWindow();
   ctx.windowOpen = windowOpen; ctx.topWindow = topWindow;
+  let lastPress = -1e9;
   function pressPrimary() {
+    const since = performance.now() - lastPress;
+    lastPress = performance.now();
     if (windowOpen()) return;   // 0.3.3 (hunt): reading a graveyard or exile: Space / Enter passed priority behind it
     // R8 (owner: "Space doing nothing"): Space presses a question window's main button, like Enter
     if (dialogs.current && !dialogs.minimized) { if (dialogs.confirmDefault()) ctx.metrics.clicks++; return; }
@@ -4990,6 +4993,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     if (arrows.aiming && decide.pickSnapped()) { ctx.metrics.clicks++; return; }   // R8: Space picks the snapped target
     const b = $('.tw-primary-btn');
     if (!b.disabled && b.onclick && decide.clickHint()) toast(decide.clickHint());   // 0.3.3: a risky Auto-pay needs a click
+    // Space pressed every second or so, to get through the steps, went on through "No blocks" (rest of fb-0324)
+    else if (!b.disabled && b.onclick && b.dataset.pause && since < 1500) toast('You are being attacked. To block nothing, wait a moment and press again, or click No blocks.');
     else if (!b.disabled && b.onclick) { ctx.metrics.clicks++; b.click(); }
     else if (!ctx.decision) decide.queuePrimary();     // R2-14: Space in the gap after your own answer
     else if (decide.payHint()) toast(decide.payHint());

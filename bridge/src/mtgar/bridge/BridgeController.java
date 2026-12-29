@@ -2718,8 +2718,9 @@ public class BridgeController extends PlayerControllerHuman {
         StackCost.SEEN.set(prices);
         // The affordability check is Forge AI code; run it under an AI controller so it never prompts us.
         try { player.runWithController(() -> {
+            boolean plain = PlainBoard.is(game, player);
             for (Card card : cards) {
-                for (SpellAbility sa : card.getAllPossibleAbilities(player, true)) {
+                for (SpellAbility sa : PlainBoard.possible(card, player, plain)) {
                     if (!CastWhy.targetable(sa)) continue;   // 0.3.3: X-dependent targets (see CastWhy.targetable)
                     if (CastWhy.noLegalMode(sa)) continue;   // soak B12: a modal spell with no mode that has its targets
                     if (needMayPlay.contains(card) && sa.getMayPlay() == null) continue;

@@ -79,15 +79,21 @@ public final class Platform {
     public static final int ANDROID_MAX_GAMES = 50;
 
     private static volatile IntConsumer exit = System::exit;
+    private static volatile boolean hosted;   // setExit was used: this process is not only the app's
 
     /** R21 android: what "Quit" does (default System.exit; the Android app closes its Activity instead, plan A7). */
     public static void setExit(IntConsumer e) {
         exit = e == null ? System::exit : e;
+        hosted = e != null;
     }
 
     /** Ends the app (AppServer's /api/app/quit): System.exit on the desktop, the host's hook elsewhere. */
     static void exit(int code) {
         exit.accept(code);
+    }
+    /** 0.3.7: ends it although something hangs (AppServer.endBy): nothing is waited for, not even what System.exit waits for. */
+    static void halt(int code) {
+        if (hosted) exit.accept(code); else Runtime.getRuntime().halt(code);
     }
 
     private static volatile java.util.function.Consumer<Boolean> multicastLock;

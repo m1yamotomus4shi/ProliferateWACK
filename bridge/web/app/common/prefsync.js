@@ -9,7 +9,8 @@
 //      keys when the server has none (this also creates prefs.json, which tells the launcher the own profile is safe);
 //      when both have keys, the newer side wins per key (the server copy when it changed since this profile last
 //      synced, else this profile) and keys only one side has are kept.
-//   2. then mirrors every change: every few seconds, when the window is hidden (minimised) and on pagehide (sendBeacon).
+//   2. then mirrors every change: a moment after it was stored (0.3.7: it took up to 3 s, and Quit lost what was newer), every
+//      few seconds, at once while the window is hidden (minimised) or closing (pagehide, sendBeacon).
 //      0.3.3 (lost data): the server's savedAt is kept after every save. A beacon gives no answer, so a save on minimising
 //      left the older mark: if the server then stopped, what was typed after that lost to the server's older copy at the
 //      next start. So does the mark when the server's newer copy was taken over at load. Nothing in the stored data changed.
@@ -112,14 +113,19 @@
       .then(function (r) { return r.ok ? r.json() : { ok: false }; });
   }
 
-  var busy = false;
+  // 0.3.7: which page sent it and in which order. The server handles requests side by side: an older one that comes in last never
+  // puts its values over newer ones (AppServer.Prefs)
+  var page = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), n = 0;
+  var busy = false, again = false, queued = null, leaving = false;   // queued: what a closing page has already handed over (nobody hears whether it arrived)
   function sync(beacon, now0) {   // now0: do not wait for a save that is under way
-    if (busy && !beacon && !now0) return;
+    if (busy && !beacon && !now0) { again = true; return; }
     var now = snapshot();
-    var d = known ? diff(known, now) : { set: now, remove: [] };   // no prefs.json yet: create it (even if empty)
+    var base = beacon && queued || known;   // all that a closing page sends together has to fit in 64 KB: nothing twice
+    var d = base ? diff(base, now) : { set: now, remove: [] };   // no prefs.json yet: create it (even if empty)
     if (!d) return;
-    busy = true;
+    busy = true; again = false; d.page = page; d.n = ++n;
     var sent = now;
+    if (beacon) queued = now;
     var p = send(d, beacon).then(function (r) {
       if (r && r.ok && !r.unsure) {   // a beacon: not known; if the page stays after all, the next save asks again and gets the savedAt
         known = sent;
@@ -127,14 +133,31 @@
         if (r.savedAt) mark(r.savedAt);
       }
     }, function () { /* server gone: try again on the next tick */ });
-    p.then(function () { busy = false; }, function () { busy = false; });
+    p.then(function () { busy = false; if (again) sync(false); });
   }
 
   sync(false);
   setInterval(function () { sync(false); }, 3000);
-  var leaving = false;
   addEventListener('pagehide', function () { leaving = true; sync(true); });
-  addEventListener('pageshow', function () { leaving = false; });
+  addEventListener('pageshow', function () { leaving = false; queued = null; });
+  // every change of a setting is heard, whoever stores it. Also one stored by a page that is already closing, after the line above:
+  // Chrome runs pagehide in the order it was asked for, "capture" or not, so the Deck Builder, the Deck Lab and the import store last
+  var soon = 0;
+  function changed(k) {
+    if (!appKey(k)) return;
+    if (leaving) { sync(true); return; }
+    clearTimeout(soon);
+    if (document.visibilityState === 'hidden') sync(false, true); else soon = setTimeout(function () { sync(false); }, 100);
+  }
+  try {
+    ['setItem', 'removeItem'].forEach(function (name) {
+      var own = Storage.prototype[name];
+      Storage.prototype[name] = function (k) {
+        own.apply(this, arguments);
+        if (this === localStorage) try { changed(String(k)); } catch (e) { /* the few seconds above remain */ }
+      };
+    });
+  } catch (e) { /* the few seconds above remain */ }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && !leaving) sync(false, true); });
   }
 })();

@@ -72,6 +72,10 @@ final class InstallTests {
         m.put("binaryDeckFile", InstallTests::binaryDeckFile);
         m.put("storeLogPath", InstallTests::storeLogPath);
         m.put("settingsNoticeOnlyOnFailedWrite", InstallTests::settingsNoticeOnlyOnFailedWrite);
+        m.put("quitWaitsForTheLastSave", InstallTests::quitWaitsForTheLastSave);
+        m.put("lateSaveIsNoPageBack", InstallTests::lateSaveIsNoPageBack);
+        m.put("quitEndsAlthoughSomethingHangs", InstallTests::quitEndsAlthoughSomethingHangs);
+        m.put("olderSettingNeverWins", InstallTests::olderSettingNeverWins);
         m.put("macBrowserNative", InstallTests::macBrowserNative);
         m.put("oldCardUpdateAfterUnzip", InstallTests::oldCardUpdateAfterUnzip);
         m.put("oldCardUpdateFileInUse", InstallTests::oldCardUpdateFileInUse);
@@ -1090,6 +1094,175 @@ final class InstallTests {
         ProliferateMain.deleteTree(file);
         String saved = post(s, new java.io.ByteArrayInputStream(good.getBytes(StandardCharsets.UTF_8)));
         check(Files.isRegularFile(file) && notice(Notices.SETTINGS) == null, "the next good save does: " + saved);
+        ProliferateMain.deleteTree(dir);
+    }
+
+    /** 0.3.7: Quit and Restart ended the server at once: what an open page was still sending, or sent a moment later, was lost. */
+    static void quitWaitsForTheLastSave() throws Exception {
+        Path dir = Files.createTempDirectory("prolif-lastsave"), decks = Files.createDirectories(dir.resolve("decks")), web = Files.createDirectories(dir.resolve("web"));
+        TesterServer t = new TesterServer(decks.toFile(), Files.createDirectories(dir.resolve("results")).toFile(), web.resolve("tester.html").toFile());
+        int port;
+        try (java.net.ServerSocket free = new java.net.ServerSocket(0)) { port = free.getLocalPort(); }
+        t.enableApp(port + 1);
+        Path file = dir.resolve("prefs.json");
+        t.start(port);
+        var ended = new java.util.concurrent.CompletableFuture<String>();
+        Platform.setExit(code -> {   // what is on the disk at the moment the process would end
+            try {
+                ended.complete((Files.exists(file) ? Files.readString(file) : "no settings") + " decks: " + String.join(", ", decks.toFile().list()));
+            } catch (IOException e) { ended.complete(e.toString()); }
+        });
+        try (var slow = new java.net.Socket("127.0.0.1", port)) {
+            byte[] body = "{\"name\":\"Under way\",\"text\":\"1 Sol Ring\",\"format\":\"constructed\"}".getBytes(StandardCharsets.UTF_8);
+            var out = slow.getOutputStream();
+            out.write(("POST /api/deck/save HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.write(body, 0, 10);
+            out.flush();
+            Thread.sleep(300);
+            send(port, "/api/app/quit", "{}");
+            Thread.sleep(500);   // the page: up to 0.4 s and 0.1 s in prefsync.js after the player's last change
+            send(port, "/api/prefs", "{\"set\":{\"stackwise.builder\":\"last step\"}}");
+            Thread.sleep(900);
+            check(!ended.isDone(), "still waiting for the deck that is being saved");
+            out.write(body, 10, body.length - 10);
+            out.flush();
+            String then = ended.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            check(then.contains("last step") && then.contains("Under way.txt"), "the last change and the deck are on the disk: " + then);
+        } finally {
+            Platform.setExit(null);
+        }
+        ProliferateMain.deleteTree(dir);
+    }
+    /**
+     * 0.3.7: a closing window says "closed" and hands over its last save at the same moment. The save handled second counted as "the page is
+     * back": the program went on without a window for 150 s, with a game open for 15 minutes. Each case is a server of its own.
+     * Fork: a game left open ends with its window too (the original gives it a minute, part of its fb-0246, which this version does not have).
+     */
+    static void lateSaveIsNoPageBack() throws Exception {
+        String save = "{\"set\":{\"stackwise.builder\":\"last step\"}}";
+        List<String> cases = List.of("closed", "deck", "reopened", "second window", "game");
+        List<Process> ps = new ArrayList<>();
+        List<Path> dirs = new ArrayList<>();
+        try {
+            for (String c : cases) {
+                Path dir = Files.createTempDirectory("prolif-late");
+                dirs.add(dir);
+                ps.add(new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx120m", "-cp", System.getProperty("java.class.path"),
+                        NoWindow.class.getName(), c, dir.toString()).redirectErrorStream(true).redirectOutput(dir.resolve("log.txt").toFile()).start());
+            }
+            int[] port = new int[cases.size()];
+            for (int i = 0; i < port.length; i++) {
+                for (int n = 0; n < 300 && !Files.exists(dirs.get(i).resolve("port")); n++) Thread.sleep(100);
+                port[i] = Integer.parseInt(Files.readString(dirs.get(i).resolve("port")));
+                look(port[i]);   // the window asks how the server is
+                send(port[i], "/api/app/closed", "");
+                if (i == 1) send(port[i], "/api/deck/save", "{\"name\":\"Late\",\"text\":\"1 Sol Ring\",\"format\":\"constructed\"}");
+                else send(port[i], "/api/prefs", save);
+            }
+            for (int s = 0; s < 30; s++) {
+                if (s == 3) look(port[2]);   // opened again
+                if (s % 5 == 4) look(port[3]);   // the other window goes on asking
+                Thread.sleep(1000);
+            }
+            String said = "";
+            for (int i = 0; i < port.length; i++) said += cases.get(i) + (ps.get(i).isAlive() ? " runs, " : " ended, ");
+            check(said.equals("closed ended, deck ended, reopened runs, second window runs, game ended, "), "30 s after a window closed and its last save came in: " + said);
+            check(Files.readString(dirs.get(0).resolve("prefs.json")).contains("last step") && Files.exists(dirs.get(1).resolve("decks").resolve("Late.txt")), "the late save is on the disk");
+        } finally {
+            for (Process p : ps) { p.destroyForcibly(); p.waitFor(); }
+            for (Path d : dirs) ProliferateMain.deleteTree(d);
+        }
+    }
+    private static void look(int port) throws Exception { try (InputStream in = URI.create("http://127.0.0.1:" + port + "/api/status").toURL().openStream()) { in.readAllBytes(); } }
+    /** A server that ends without a window, as the packaged app starts it; "game" = a game with a friend is on. */
+    public static final class NoWindow {
+        public static void main(String[] a) throws Exception {
+            Path dir = Path.of(a[1]), decks = Files.createDirectories(dir.resolve("decks")), web = Files.createDirectories(dir.resolve("web"));
+            TesterServer t = new TesterServer(decks.toFile(), Files.createDirectories(dir.resolve("results")).toFile(), web.resolve("tester.html").toFile());
+            int port;
+            try (java.net.ServerSocket free = new java.net.ServerSocket(0)) { port = free.getLocalPort(); }
+            t.enableApp(port + 1);
+            if (a[0].equals("game")) {
+                var f = TesterServer.class.getDeclaredField("app");
+                f.setAccessible(true);
+                Object app = f.get(t);
+                Class<?> c = Class.forName("mtgar.bridge.AppServer$GameSession");
+                var make = c.getDeclaredConstructor(AppServer.class, List.class, List.class, forge.game.GameType.class, long.class, boolean.class, int.class, List.class);
+                make.setAccessible(true);
+                Object g = make.newInstance(app, List.of("You", "Friend"), List.of(new forge.deck.Deck("A"), new forge.deck.Deck("B")), null, 1L, false, 0, java.util.Arrays.asList("", "token"));
+                Thread runner = new Thread(() -> { try { Thread.sleep(600_000); } catch (InterruptedException e) { /* over */ } });
+                runner.setDaemon(true);
+                runner.start();
+                for (Object[] v : new Object[][] {{"runner", runner}, {"status", "playing"}}) { var x = c.getDeclaredField((String) v[0]); x.setAccessible(true); x.set(g, v[1]); }
+                var game = AppServer.class.getDeclaredField("game");
+                game.setAccessible(true);
+                game.set(app, g);
+            }
+            t.start(port);
+            t.startIdleExit(150);
+            Files.writeString(dir.resolve("port.new"), String.valueOf(port));
+            Files.move(dir.resolve("port.new"), dir.resolve("port"));
+        }
+    }
+
+    /** 0.3.7: a save that never ends, and a disk that hangs while a deck is renamed: the process is gone after 12 s at the latest. */
+    static void quitEndsAlthoughSomethingHangs() throws Exception {
+        for (String what : List.of("save", "disk")) {
+            Path dir = Files.createTempDirectory("prolif-hang"), log = dir.resolve("log.txt");
+            Process p = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx200m", "-cp", System.getProperty("java.class.path"),
+                    Hangs.class.getName(), what, dir.toString()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+            long from = System.nanoTime();
+            boolean gone = p.waitFor(25, java.util.concurrent.TimeUnit.SECONDS);
+            long ms = (System.nanoTime() - from) / 1_000_000;
+            if (!gone) p.destroyForcibly().waitFor();
+            String said = Files.readString(log);
+            check(gone && p.exitValue() == 0 && said.contains("quit asked") && ms < 15_000, what + ": ended after " + ms + " ms with the start of Java: " + said);
+            System.out.println("  " + what + ": ended after " + ms + " ms");
+            ProliferateMain.deleteTree(dir);
+        }
+    }
+    /** The app's server in its own process, with something that hangs, asked to quit. */
+    public static final class Hangs {
+        public static void main(String[] a) throws Exception {
+            Path dir = Path.of(a[1]), decks = Files.createDirectories(dir.resolve("decks")), web = Files.createDirectories(dir.resolve("web"));
+            TesterServer t = new TesterServer(decks.toFile(), Files.createDirectories(dir.resolve("results")).toFile(), web.resolve("tester.html").toFile());
+            int port;
+            try (java.net.ServerSocket free = new java.net.ServerSocket(0)) { port = free.getLocalPort(); }
+            t.enableApp(port + 1);
+            t.start(port);
+            if (a[0].equals("save")) {   // half a save, and then nothing more
+                var out = new java.net.Socket("127.0.0.1", port).getOutputStream();
+                out.write(("POST /api/deck/save HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\nContent-Length: 500\r\n\r\n{").getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            } else {   // the lock renameDeck and deleteDeck hold while they work on the file
+                var f = TesterServer.class.getDeclaredField("app");
+                f.setAccessible(true);
+                Object app = f.get(t);
+                Thread disk = new Thread(() -> { synchronized (app) { while (true) try { Thread.sleep(60_000); } catch (InterruptedException e) { /* a hanging disk hears nothing */ } } });
+                disk.start();
+            }
+            Thread.sleep(500);
+            send(port, "/api/app/quit", "{}");
+            System.out.println("quit asked");
+        }
+    }
+    private static void send(int port, String path, String body) throws Exception {
+        java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body)).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** 0.3.7: a page's saves are handled side by side; the older one coming in last put its deck over the newer one. */
+    static void olderSettingNeverWins() throws Exception {
+        Path dir = Files.createTempDirectory("prolif-order");
+        AppServer.Prefs p = new AppServer.Prefs(dir.resolve("prefs.json"));
+        for (String r : List.of("{'set':{'app.deck':'two'},'remove':['app.gone'],'page':'a','n':2}", "{'set':{'app.deck':'one','app.other':'x','app.gone':'x'},'page':'a','n':1}"))
+            p.update(r.replace('\'', '"').getBytes(StandardCharsets.UTF_8));
+        JsonObject k = p.get().getAsJsonObject("keys");
+        check(k.get("app.deck").getAsString().equals("two") && k.has("app.other") && !k.has("app.gone"), "the newer one stays, the rest of the older one counts: " + k);
+        p.update("{\"set\":{\"app.deck\":\"three\"},\"page\":\"b\",\"n\":1}".getBytes(StandardCharsets.UTF_8));
+        p.update("{\"set\":{\"app.other\":\"y\"}}".getBytes(StandardCharsets.UTF_8));   // 0.3.6's page
+        k = p.get().getAsJsonObject("keys");
+        check(k.get("app.deck").getAsString().equals("three") && k.get("app.other").getAsString().equals("y"), "another page, and one that does not count: " + k);
         ProliferateMain.deleteTree(dir);
     }
 

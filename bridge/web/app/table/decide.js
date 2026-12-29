@@ -381,7 +381,8 @@ export function createDecider(ctx) {
     els.primary.disabled = !fn;
     // 0.3.3 (table audit: a double-click on "To combat" also answered the attack question 6 ms later with "No attacks";
     // Space twice on "To main 2" ended the turn): the big button ignores a press within 350 ms of a new question
-    els.primary.onclick = fn ? () => { if (ctx.decisionAt && performance.now() - ctx.decisionAt < 350) return; fn(); } : null;
+    els.primary.onclick = fn ? () => { if (ctx.decisionAt && performance.now() - ctx.decisionAt < (opts.wait || 350)) return; fn(); } : null;
+    if (opts.wait) els.primary.dataset.pause = '1'; else delete els.primary.dataset.pause;   // table.js pressPrimary: Space needs a pause before it
     els.primary.classList.toggle('tw-ready', !!fn && !opts.quiet);
     els.primary.classList.toggle('tw-danger', !!opts.danger);
   }
@@ -438,6 +439,7 @@ export function createDecider(ctx) {
   const passOption = d => d.options.find(o => o.button === 'pass') || d.options.find(o => o.label === 'Pass');
 
   // ---------------------------------------------------------------- answer-once rules (same as /play)
+  let keptRun = { k: '', n: 0 };   // the same kept answer again and again on the same board: ask
   function autoAnswer(d) {
     const s = ctx.settings;
     // out of the game (or just conceded): questions that still arrive are answered quietly (QA #7)
@@ -512,6 +514,8 @@ export function createDecider(ctx) {
         ?? (who ? undefined : s.remembered[d.kind + ':' + promptKey(d.prompt)]);
       const o = saved && d.options.find(x => x.label === saved);
       if (o && /^(yes|ok)\b/i.test(o.label) && fewSaid(d)) return false;
+      const again = o && [rememberKey(d), d.card?.id ?? d.source?.id, ctx.state?.turn, ctx.state?.phase, (ctx.state?.stack || []).length].join('|');
+      if (again) { keptRun = again === keptRun.k ? { k: again, n: keptRun.n + 1 } : { k: again, n: 1 }; if (keptRun.n > 15) { keptRun.n = 0; return false; } }
       if (o) { ctx.metrics.autoAnswered++; choose(o.id, false); ctx.toast(`Remembered answer: ${o.label}`); return true; }
     }
     // QA3 N7: an opponent's "Looking at cards in X's hand" (reveal:true) needs only an OK: answer it and show the
@@ -2365,7 +2369,7 @@ export function createDecider(ctx) {
       if (lethal && !confirmSure || maybeLethal && !confirmLethal) { confirmLethal = performance.now(); confirmSure = lethal; ctx.toast(`That damage ${lethal ? 'is' : 'may be'} lethal. Press again to take it.`); return; }
       confirmLethal = 0; confirmSure = false;
       choose([...blocks.values(), ...extraIds()]);
-    });
+    }, blockCount() ? {} : { wait: 1000 });   // fb-0324: Space pressed again and again ran from the attack straight through "No blocks"
   }
   let mustBArm = null;                    // R15 table-prompts2: {seq, at} of a first press that left a must-block creature out
   function blockClick(cardId, ev) {

@@ -57,6 +57,9 @@ async function request(path, opts = {}) {
 const answered = new Set();
 export const onAnswer = f => { answered.add(f); };
 
+/** 0.3.8: a call without an answer ends after ms, so the page can ask again (a busy server left it waiting for good). */
+const within = ms => (typeof ms === 'number' && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});
+
 export const get = path => request(path);
 // No Content-Type header: a "simple" request, exactly like the old tester page (the server reads the raw body).
 export const post = (path, body) => request(path, { method: 'POST', body: JSON.stringify(body ?? {}) });
@@ -70,7 +73,7 @@ export const api = {
   deckFile: name => get('/api/deckfile?name=' + encodeURIComponent(name)),
   check: (text, format, commanders = [], name, extra = {}) => post('/api/check', { text, format, commanders, name, ...extra }).then(checked, e => { throw e instanceof SyntaxError ? unexpected() : e; }),   // 2026-12-17: extra = {houseRules}
   run: body => post('/api/run', body),
-  status: () => get('/api/status'),
+  status: ms => request('/api/status', within(ms)),   // ms: give up after so long
   saveDeck: (name, text, overwrite = false) => post('/api/deck/save', { name, text, overwrite }),
   card: name => get('/api/card?name=' + encodeURIComponent(name)),
   gameStart: body => post('/api/game/start', body),
@@ -78,7 +81,7 @@ export const api = {
   savedGame: () => get('/api/online/saved'),   // fork
   gameStop: () => post('/api/game/stop', {}),
   openDeckFolder: () => post('/api/deck/open-folder', {}),
-  cancelRun: () => post('/api/run/cancel', {}),
+  cancelRun: ms => request('/api/run/cancel', { method: 'POST', body: '{}', ...within(ms) }),
   testHistory: id => get('/api/test-history' + (id ? '?id=' + encodeURIComponent(id) : '')),   // 0.3.2: Past runs
   // R8: rename never overwrites; delete moves the file to the decks folder's .trash; restore brings it back
   renameDeck: (from, to) => post('/api/deck/rename', { from, to }),

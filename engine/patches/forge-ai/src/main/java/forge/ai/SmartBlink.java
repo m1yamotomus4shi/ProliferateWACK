@@ -35,6 +35,13 @@ public final class SmartBlink {
     /** What a spell that is used up has to gain; a trigger that comes every turn may take less. */
     private static final int WORTH_A_CARD = 40;
 
+    /**
+     * How many enter effects are being judged inside each other, and whether one of them blinks: Flickerwisp asks what Restoration
+     * Angel gives, she asks what Flickerwisp gives, and so on without end (fb-0387).
+     */
+    private static final ThreadLocal<int[]> JUDGING = ThreadLocal.withInitial(() -> new int[2]);
+    private static final int DEEPEST = 3;
+
     private SmartBlink() { }
 
     /** Exiles targets from the battlefield and returns them, at once or later. */
@@ -266,6 +273,13 @@ public final class SmartBlink {
         if (!(ai.getController() instanceof PlayerControllerAi pc)) {
             return false;
         }
+        final int[] judging = JUDGING.get();
+        final int blink = isBlink(t.ensureAbility()) ? 1 : 0;
+        if (judging[0] >= DEEPEST || blink + judging[1] > 1) {
+            return false; // a blink that only blinks another blink gives nothing; one that finds a Mulldrifter does
+        }
+        judging[0]++;
+        judging[1] += blink;
         try {
             final SpellAbility effect = t.ensureAbility().copy(ai);
             effect.setTrigger(t);
@@ -274,6 +288,9 @@ public final class SmartBlink {
             throw e;
         } catch (final RuntimeException e) {
             return false; // it needs to know more than we can say in advance
+        } finally {
+            judging[0]--;
+            judging[1] -= blink;
         }
     }
 

@@ -193,6 +193,34 @@ final class ReleaseTests {
         }
     }
 
+    /** 0.3.8: the window is closed and the server never answers: the launcher ends it; one that answers is told and left alone. */
+    static void stuckServerIsEnded() throws Exception {
+        long old = ProliferateMain.stuckMillis;
+        ProliferateMain.stuckMillis = 7000;
+        java.util.List<String> sleep = java.util.List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp", System.getProperty("java.class.path"), "mtgar.bridge.ReleaseTests", "sleep");
+        Process stuck = new ProcessBuilder(sleep).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        Process well = new ProcessBuilder(sleep).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        Path lock = Files.createTempDirectory("stuck").resolve("lockfile");   // nobody holds it: the window is closed
+        com.sun.net.httpserver.HttpServer web = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        try (java.net.ServerSocket silent = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))) {   // connects, never answers
+            java.util.List<String> asked = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            web.createContext("/", ex -> { asked.add(ex.getRequestURI().getPath()); ex.sendResponseHeaders(200, -1); ex.close(); });
+            web.start();
+            ProliferateMain.endIfStuck("http://127.0.0.1:" + web.getAddress().getPort(), () -> well, lock);
+            check(well.isAlive() && asked.contains("/api/app/window-gone"), "a server that answers hears that the window is gone and ends by itself: " + asked);
+            ProliferateMain.endIfStuck("http://127.0.0.1:" + silent.getLocalPort(), () -> stuck, null);
+            check(stuck.isAlive(), "without a window of its own nothing is ended");
+            ProliferateMain.endIfStuck("http://127.0.0.1:" + silent.getLocalPort(), () -> stuck, lock);
+            check(stuck.waitFor(5, java.util.concurrent.TimeUnit.SECONDS), "a server that never answers is ended");
+        } finally {
+            web.stop(0);
+            stuck.destroyForcibly();
+            well.destroyForcibly();
+            ProliferateMain.stuckMillis = old;
+            ProliferateMain.endedStuck = false;
+        }
+    }
+
     /** 0.3.3: the icon clicked while the app is too busy to answer: wait for it; never when it has ended, and not for ever. */
     static void busyAppIsWaitedFor() throws Exception {
         String old = System.getProperty("proliferate.data");

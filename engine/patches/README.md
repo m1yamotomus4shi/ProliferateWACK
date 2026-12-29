@@ -464,11 +464,16 @@ run don't have the script patches, so those tests put the patched script in plac
   attack that one, more than 0 = rather that one. The app sets it (`TableTalk.java`); without it nothing changes. It is asked where the AI
   chooses whom to attack, for each attacker and for creatures that attack for free. A spared player is attacked when nobody else is left. Test: `LiveTests talkDeal`.
 
+- **Fixes taken from Proliferate 0.3.6 to 0.3.8** by Smiles (fork 0.8.2): `forge-ai/.../SafeDecision.java` with its places in `AiController`, `PlayerControllerAi` (an error while the
+  AI only thinks costs it that decision, not the game; not once the board has changed), `SmartBlink` (a blink inside a blink counts for nothing), `RepeatedTriggers` (mill loops), `card/Card.java` and
+  `GameAction.java` (two permanents that hold control of each other; a token copy of a face-down split card or Room has no halves), `effects/CountersPutAllEffect.java` (no target player),
+  `effects/DamageAllEffect.java` (Arcbond's creature died of the damage). Tests: `LiveTests controlCircle halvesGone countersWithoutPlayer arcbondDies konradMindcrank`, `ai...`.
+
 - **Smarter AI** (forge-ai, for 0.3.4). Every change has a switch in `SmartAi.java`. On in the app are all but those in `OFF`, which didn't win
   games against the old AI (whom to attack: 46 % of 150; trades by share of the starting life: 47 % of 195). A player can turn the first one on for one game in Play setup ("AI attacks: Spread around",
   `SmartAi.turnOn`). `AiDuel` turns them on and off to play old against new: `tools/ai-duel.py`. Tests: `LiveTests ai...` (AiChoiceTests.java). Ideas marked (R) are RageOfAbyss's,
   written anew here: by what a card does, without card names. New files: `SmartAi`, `SmartTiming` (Pact spells, borrowed creatures),
-  `SmartBlink` (R: exile and return, played at all and only for a gain; soulbond partner), `SmartOverload` (R), `SmartLand` (R: the
+  `SmartBlink` (R: exile and return, played at all and only for a gain, a blink inside a blink counts for nothing: fb-0387; soulbond partner), `SmartOverload` (R), `SmartLand` (R: the
   colour the hand is short of). Copies of Forge's files with our changes marked "smarter AI": `AiBlockController` (gang blocks that
   stopped at the first attacker, and a triple block ruled out once for all (R); trades by share of the starting life), `ability/CounterAi`
   (what is worth a counterspell, per AI style), `ability/ControlGainAi` (R: two steals, two targets), `ability/BondAi`,

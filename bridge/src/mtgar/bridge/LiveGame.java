@@ -308,32 +308,21 @@ public class LiveGame {
             }
         };
         long stackMb = Long.getLong("mtgar.gameStackMb", 32);
+        Thread gameThread = null;
         if (stackMb <= 0) ThreadUtil.invokeInGameThread(gameBody);
         else {
             Thread gt = new Thread(null, gameBody, "Game-live-" + GAME_THREADS.incrementAndGet(), stackMb << 20);
             gt.setDaemon(true);   // like Forge's pool threads: never keeps the app alive
             watchdog.gameThread = gt;   // 0.3.3 (E-1)
+            gameThread = gt;
             gt.start();
         }
         boolean timedOut = false;
         boolean leftBehind = false;   // 0.3.3 (E-1): the game is over, its thread still busy
         try {
         if (maxSeconds > 0) {
-            try {
-                done.get(maxSeconds, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (java.util.concurrent.TimeoutException e) {
-                timedOut = true;
-                game.setGameOver(forge.game.GameEndReason.Draw);   // Forge stops at its next check
-                try {
-                    done.get(60, java.util.concurrent.TimeUnit.SECONDS);
-                } catch (java.util.concurrent.TimeoutException stuck) {
-                    // R18 lab: an AI stuck in a long think or a loop never reaches that check. It used to throw here, and
-                    // the deck tester counted the game as "failed" (the owner's "1 game failed"); it is a game stopped by
-                    // the time limit, so it ends as a timed-out draw like the others and its thread is left behind, as
-                    // the watchdog does with a stalled game (it ends at Forge's next check).
-                    System.err.println("[game] still running 60 s after the time limit: abandoned as a timed-out draw");
-                }
-            }
+            // 0.3.8: also a game that hangs in one turn or fills the memory, and its thread really stops (see TestGameLimit)
+            timedOut = new TestGameLimit(game, done, gameThread).await(maxSeconds);
         } else {
             // R14 engine: wait for the game, but stop waiting if the watchdog ended a game whose thread no longer moves
             watchdog.start();
@@ -359,8 +348,7 @@ public class LiveGame {
             // 0.3.3: a cancelled Test vs AI / tournament game: nobody waits for it any more, so end this one game (it used to
             // play on in the background to its natural end, slowing the PC). Forge stops at its next check.
             if (maxSeconds > 0) {   // only the tester's games have a time limit: a real game is never touched here
-                watcher.cancelled = true;
-                game.setGameOver(forge.game.GameEndReason.Draw);
+                watcher.cancelled = true;   // TestGameLimit ends it
             }
             throw e;
         } catch (java.util.concurrent.ExecutionException e) {

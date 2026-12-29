@@ -61,7 +61,7 @@ final class YouTubeLinkTests {
                         "a plain outside link: " + p.getFileName() + " " + m.group());
             }
         }
-        LiveTests.check(links >= 6, "links on Home (2), About (2), Support, What's new and the tour question: " + links);
+        LiveTests.check(links >= 5, "links on Home (2), About (2), What's new and the tour question (the Support page has none since 0.8.2): " + links);
         String w = read("common/welcome.js");
         LiveTests.check(w.contains("navigator.webdriver") && w.contains("st.quiet"), "no prompt for automated browsers or --quiet servers");
         LiveTests.check(w.contains("launchPromptTaken()") && read("common/tour.js").contains("claimLaunchPrompt('tour')"),
