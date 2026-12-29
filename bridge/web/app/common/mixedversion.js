@@ -10,5 +10,5 @@ export function mixedVersion(pages, st) {
   const a = parts(pages), b = parts(program), i = a.findIndex((n, k) => n !== b[k]);
   if (!a.length || !b.length || i < 0 || a[i] < b[i]) return [];
   return [{ id: 'mixed-version', kind: 'warn', title: 'Part of the update is missing',
-    text: `Proliferate ${program} is running with the pages of ${pages}. Close every Proliferate window and wait half a minute. Then unzip ${pages} once more to the same place, and let Windows replace the files.` }];
+    text: `Nenuco ${program} is running with the pages of ${pages}. Close every Nenuco window and wait half a minute. Then unzip ${pages} once more to the same place, and let Windows replace the files.` }];
 }

@@ -284,15 +284,15 @@ final class AppUpdate {
         String outcome = str(s, "outcome");
         if (latest != null && Release.isNewer(latest.version, Release.current())) {
             state = "available";
-            message = "Proliferate " + latest.version + " is available.";
+            message = "Nenuco " + latest.version + " is available.";
             if (phone() && apkHere(latest)) {
                 state = "ready";
-                message = "Proliferate " + latest.version + READY_PHONE;
+                message = "Nenuco " + latest.version + READY_PHONE;
             }
             Path root = packagedRoot();
             if (root != null && stagedVersion(root) != null && stagedVersion(root).equals(latest.version)) {
                 state = "ready";
-                message = "Proliferate " + latest.version + READY;
+                message = "Nenuco " + latest.version + READY;
             }
         } else if (outcome != null) {
             state = outcome.equals("available") ? "upToDate" : outcome;
@@ -305,16 +305,16 @@ final class AppUpdate {
             case "notConfigured" -> "Updates not set up yet.";
             case "notAvailable" -> "Updates not available yet.";
             case "friendsManual" -> "This is the friends build (online play on). A new version is installed by hand: get the new friends build from whoever shared it with you. Automatic updates install only a friends build.";
-            case "offline" -> "Could not reach the update server; Proliferate tries again at the next start.";
+            case "offline" -> "Could not reach the update server; Nenuco tries again at the next start.";
             case "untrusted" -> "The update information did not pass the signature check, so it was ignored.";
             case "upToDate" -> "You have the latest version.";
-            case "store" -> "This copy came from the Microsoft Store, which installs Proliferate's updates for you.";
+            case "store" -> "This copy came from the Microsoft Store, which installs Nenuco's updates for you.";
             default -> "";
         };
     }
 
     /** fb-0185 ("I restart the app and it is still in the older version asking for a restart"): only the button installs it. */
-    static final String READY = " is ready. Press \"Restart to update\". Closing and opening Proliferate yourself doesn't install it.";
+    static final String READY = " is ready. Press \"Install\".";
 
     static final String READY_PHONE = " is downloaded. Press \"Install\"; your phone asks once more.";
 
@@ -374,7 +374,7 @@ final class AppUpdate {
                 System.out.println("[update] check failed (offline?): " + e);
                 if (latest != null && Release.isNewer(latest.version, Release.current())) {   // keep offering what we already know
                     state = before.equals("ready") ? "ready" : "available";
-                    message = "Proliferate " + latest.version + (state.equals("ready") ? phone() ? READY_PHONE : READY : " is available.");
+                    message = "Nenuco " + latest.version + (state.equals("ready") ? phone() ? READY_PHONE : READY : " is available.");
                 } else {
                     state = "offline";
                     message = messageFor("offline");
@@ -430,13 +430,13 @@ final class AppUpdate {
         Path root = packagedRoot();
         if (outcome.equals("available") && root != null && m.version.equals(stagedVersion(root))) {
             state = "ready";
-            message = "Proliferate " + m.version + READY;
+            message = "Nenuco " + m.version + READY;
         } else if (outcome.equals("available") && phone() && apkHere(m)) {
             state = "ready";
-            message = "Proliferate " + m.version + READY_PHONE;
+            message = "Nenuco " + m.version + READY_PHONE;
         } else {
             state = outcome;
-            message = outcome.equals("available") ? "Proliferate " + m.version + " is available." : messageFor(outcome);
+            message = outcome.equals("available") ? "Nenuco " + m.version + " is available." : messageFor(outcome);
         }
         if (detail != null) System.out.println("[update] " + detail);
     }
@@ -627,7 +627,7 @@ final class AppUpdate {
             Files.delete(probe);
             return null;
         } catch (IOException e) {
-            return "Proliferate cannot write to its folder (" + root + "), so it cannot update itself there. "
+            return "Nenuco cannot write to its folder (" + root + "), so it cannot update itself there. "
                     + "Download the new zip from the releases page and unzip it instead.";
         }
     }
@@ -637,7 +637,7 @@ final class AppUpdate {
         String m = e.getMessage() == null ? "" : e.getMessage();
         if (ProliferateMain.diskFull(folder) || m.matches("(?is).*(not enough space|no space left).*")) return "the disk is full (about 500 MB are needed)";
         if (e instanceof java.nio.file.FileSystemException f)
-            return e instanceof java.nio.file.AccessDeniedException ? "Proliferate cannot write to " + f.getFile() : Updater.reason(f) + " (" + f.getFile() + ")";
+            return e instanceof java.nio.file.AccessDeniedException ? "Nenuco cannot write to " + f.getFile() : Updater.reason(f) + " (" + f.getFile() + ")";
         if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketException || e.getClass().getSimpleName().matches("HttpTimeoutException|HttpConnectTimeoutException")
                 || e instanceof java.io.EOFException
                 || m.matches("(?is)closed|.*(connection reset|connection (was )?closed|forcibly closed|connection aborted|GOAWAY|timed out|EOF reached|end of (file|stream)|premature|stopped early|stream .*(reset|cancel)).*"))
@@ -659,23 +659,23 @@ final class AppUpdate {
             busy = true;
         }
         state = "downloading";
-        message = "Downloading Proliferate " + m.version + "...";
+        message = "Downloading Nenuco " + m.version + "...";
         Thread t = new Thread(() -> {
             Path zip = null;
             try {
                 zip = downloadVerified(m, c.publicKey(), Release.updatesDir());
                 if (phone()) {
                     state = "ready";
-                    message = "Proliferate " + m.version + READY_PHONE;
+                    message = "Nenuco " + m.version + READY_PHONE;
                     return;
                 }
                 Path root = packagedRoot();
                 if (root == null) {
                     state = "verified";
-                    message = "Proliferate " + m.version + " was downloaded and verified (" + zip + "). Installing works in the packaged app only.";
+                    message = "Nenuco " + m.version + " was downloaded and verified (" + zip + "). Installing works in the packaged app only.";
                     return;
                 }
-                message = "Unpacking Proliferate " + m.version + "...";
+                message = "Unpacking Nenuco " + m.version + "...";
                 extract(zip, root, m.version, m.sha256);
                 try {
                     Files.deleteIfExists(zip);
@@ -683,7 +683,7 @@ final class AppUpdate {
                     // still open in a virus scanner: tidy() deletes it at a later start
                 }   // the unpacked copy in .update-new is what gets installed
                 state = "ready";
-                message = "Proliferate " + m.version + READY;
+                message = "Nenuco " + m.version + READY;
             } catch (Throwable e) {
                 Path root = packagedRoot();
                 String why = plain(e, zip != null && root != null ? root : Release.updatesDir());   // before the clean-up frees the disk
@@ -716,7 +716,7 @@ final class AppUpdate {
         if (no != null) return AppServer.error(no);
         Path upd = Release.updatesDir(), helper = helperDir(root, upd);
         if (!Files.isDirectory(root.resolve("runtime")) || !Files.isRegularFile(root.resolve("app/bridge.jar"))) {
-            return AppServer.error("This Proliferate folder is incomplete (no runtime or app\\bridge.jar), so it cannot update itself. "
+            return AppServer.error("This Nenuco folder is incomplete (no runtime or app\\bridge.jar), so it cannot update itself. "
                     + "Download the new zip from the releases page and unzip it instead.");
         }
         try {
@@ -783,15 +783,15 @@ final class AppUpdate {
         if (!Release.sha256(f).equalsIgnoreCase(m.sha256)) {
             Files.deleteIfExists(f);
             state = "available";
-            message = "Proliferate " + m.version + " is available.";
+            message = "Nenuco " + m.version + " is available.";
             return AppServer.error("The downloaded update was damaged. Download it again.");
         }
         Platform.installApp(f.toFile(), why -> {
             state = "ready";
-            message = "Proliferate " + m.version + (why == null ? READY_PHONE : " could not be installed: " + why);
+            message = "Nenuco " + m.version + (why == null ? READY_PHONE : " could not be installed: " + why);
             System.out.println("[update] not installed: " + (why == null ? "the player said no" : why));
         });
-        message = "Your phone asks whether to install Proliferate " + m.version + ".";
+        message = "Your phone asks whether to install Nenuco " + m.version + ".";
         JsonObject o = new JsonObject();
         o.addProperty("ok", true);
         o.addProperty("asking", true);
@@ -841,7 +841,7 @@ final class AppUpdate {
     /**
      * 0.3.3 (lifecycle audit): deletes what a finished update leaves behind and nothing uses again: the updater's copy of
      * the runtime (~116 MB) and a version that was rolled back (.update-failed, ~250 MB; its logs stay, for a report).
-     * Never previous-version\\, a waiting update, or anything while an updater works. A folder still in use cannot be
+     * And previous-version\\, the version before (fork 0.8.5). Never a waiting update, or anything while an updater works. A folder still in use cannot be
      * renamed, so it is left whole for a later start.
      */
     static synchronized void tidy(Path root, Path updates) throws IOException {
@@ -859,6 +859,7 @@ final class AppUpdate {
             }
         }
         tidyDownloads(root, updates);
+        Updater.removePrevious(root, m -> System.out.println("[update] " + m));   // the version that runs here works
         Path failed = root.resolve(Updater.FAILED_DIR);
         if (!Files.isDirectory(failed)) return;
         for (String item : Updater.PROGRAM) {

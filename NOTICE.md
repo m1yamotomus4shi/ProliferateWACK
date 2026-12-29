@@ -1,6 +1,6 @@
-# Proliferate: notice
+# Nenuco The Gathering: notice
 
-Proliferate, a free Commander simulator.
+Nenuco The Gathering is a modified version of Proliferate, a free Commander simulator. Proliferate:
 Copyright (C) 2026 Smiles.
 
 Proliferate is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -27,6 +27,8 @@ It stays under the GPL-3.0-or-later (see `LICENSE`).
 - **Ideas and findings for smarter AI opponents:** RageOfAbyss, from their own GPL-3.0 work on Proliferate's AI (blink cards,
   blocking, overload, land search, attack taxes and more).
 - **Fixes for games that broke off or froze, and for changes lost on closing** (0.8.2): taken from Proliferate 0.3.6 to 0.3.8 by Smiles.
+- **My Collection and the Deck Builder**: taken from Proliferate 0.3.8 by Smiles, fitted into this version.
+- **Friends list, invites and open tables**: the server part and `Friends.java` made from Proliferate 0.3.8 by Smiles, changed to our game codes.
 - **The look "The Traveller's Study"** (0.7.1): wood, felt, leather and planks made from CC0 (public domain) photographs by Poly Haven
   (american_walnut_veneer, leather_white, oak_wood_planks); map, parchment, vines and brass drawn for this app. Fonts: Alegreya and Alegreya Sans, by the Alegreya
   Project Authors, SIL Open Font License 1.1 (texts beside the fonts in `bridge/web/app/assets/look`).

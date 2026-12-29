@@ -98,8 +98,8 @@ async function check(tries = 0, missed = 0) {
   // the dialog's close event, which a browser may hold back for a background tab)
   store.set(SEEN_KEY, version);
   await dialog({
-    title: `What's new in Proliferate ${version}`, wide: true,
-    body: `<p style="margin-top:0">You're now on <b>Proliferate ${esc(version)}</b>. Here's what changed:</p>${notesHtml(afterUpdateNotes(notes))}
+    title: `What's new in Nenuco ${version}`, wide: true,
+    body: `<p style="margin-top:0">You're now on <b>Nenuco ${esc(version)}</b>. Here's what changed:</p>${notesHtml(afterUpdateNotes(notes))}
       <p style="margin-bottom:0"><a href="${esc(fullNotesUrl(version))}" target="_blank" rel="noopener">Read the full notes</a> <span class="small dim">This shows once after each update.</span></p>`,
     buttons: [{ label: 'Got it', value: true, kind: 'primary' }],
     onOpen: d => {

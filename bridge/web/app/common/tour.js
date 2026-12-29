@@ -452,8 +452,8 @@ async function maybeOffer() {
   if (!calm() || seen()) return;
   claimLaunchPrompt('tour');
   const r = await dialog({
-    title: 'Welcome to Proliferate',
-    body: '<p>Would you like to take a quick tour of how Proliferate works?</p><p class="small dim tour-sub">Ten short steps. You can also take it later from Settings.</p>'
+    title: 'Welcome to Nenuco',
+    body: '<p>Would you like to take a quick tour of how Nenuco works?</p><p class="small dim tour-sub">Ten short steps. You can also take it later from Settings.</p>'
       // 2026-12-20 owner: the video for people who would rather watch (a link: it opens only when clicked)
       + `<p class="small dim tour-video">Prefer a video? <a href="${WALKTHROUGH_URL}" target="_blank" rel="noopener" data-walkthrough>Watch the walkthrough on YouTube</a></p>`,
     buttons: [{ label: 'No thanks', value: false }, { label: 'Take the tour', value: true, kind: 'primary' }],

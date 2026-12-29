@@ -162,13 +162,13 @@ public final class AppServer {
             // 2026-12-18 (owner): "Restart now" after a card update. The launcher (ProliferateMain) starts the server
             // again when it ends with RESTART_EXIT; staged card updates go in as it starts (CardSync.applyPending).
             if (!restartable) {
-                json(ex, error("Close Proliferate and start it again to finish (this copy was not started by the Proliferate launcher)."));
+                json(ex, error("Close Nenuco and start it again to finish (this copy was not started by the Nenuco launcher)."));
                 return true;
             }
             // fork: ?quiet=1 = nobody pressed anything (common/cardsin.js): never over a game or an open room
             if ("quiet=1".equals(ex.getRequestURI().getQuery())) {
                 if (inUse()) {
-                    json(ex, error("Proliferate is in use."));
+                    json(ex, error("Nenuco is in use."));
                     return true;
                 }
             }
@@ -180,8 +180,8 @@ public final class AppServer {
             Thread q = new Thread(() -> {
                 try {
                     waitForSaves();
-                    closeRoom("The host restarted Proliferate.");
-                    stop("Proliferate is restarting.");
+                    closeRoom("The host restarted Nenuco.");
+                    stop("Nenuco is restarting.");
                 } finally {
                     endTests();
                     System.out.println("App server: restart requested, exiting with " + ProliferateMain.RESTART_EXIT + ".");
@@ -201,7 +201,7 @@ public final class AppServer {
                     waitForSaves();
                     // R22 p2p: close an open room first (friends are told, the friends' port, Wi-Fi discovery and a router
                     // forward end). On Android Quit only closes the window and the process lives on, so it must not stay open.
-                    closeRoom("The host closed Proliferate.");
+                    closeRoom("The host closed Nenuco.");
                     stop("The app was closed.");
                 } finally {
                     endTests();
@@ -215,7 +215,7 @@ public final class AppServer {
             // R21 android: no card download on the phone: a new version of the app brings them (plan A13, 3.5; AppUpdate.phone)
             json(ex, error("On the phone, new cards come with a new version of the app."));
         } else if (path.startsWith("/api/update/")) {   // automatic updates: AppUpdate (docs/APP-API.md "Automatic updates")
-            JsonObject out = AppUpdate.api(ex, path, method, () -> { try { stop("Proliferate is restarting to update."); } finally { endTests(); } });
+            JsonObject out = AppUpdate.api(ex, path, method, () -> { try { stop("Nenuco is restarting to update."); } finally { endTests(); } });
             if (out == null) return false;
             json(ex, out);
         } else if (path.startsWith("/api/online/") && !Release.onlineEnabled()) {
@@ -247,7 +247,8 @@ public final class AppServer {
             json(ex, out);
         } else if (path.equals("/api/bracket") || path.startsWith("/api/bracket/") || path.equals("/api/records")
                 || path.startsWith("/api/records/") || path.startsWith("/api/ai/")
-                || path.equals("/api/formats")
+                || path.equals("/api/formats") || path.equals("/api/collection") || path.startsWith("/api/collection/")   // My Collection: CollectionApi
+                || path.startsWith("/api/builder/")   // Deck Builder: BuilderApi
                 || path.equals("/api/curve") || path.startsWith("/api/curve/")) {   // R10 value pack: ValuePack; R10 formats: /api/formats; R10 real curve: /api/curve
             JsonObject out;
             try {
@@ -416,14 +417,14 @@ public final class AppServer {
     static final String COMING_SOON_PAGE = """
             <!doctype html>
             <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Play with friends · Proliferate</title>
+            <title>Play with friends · Nenuco</title>
             <link rel="icon" href="/app/assets/logo.svg"><link rel="stylesheet" href="/app/app.css"><link rel="stylesheet" href="/app/online.css">
             </head><body class="join-page"><main class="view" style="max-width:640px;margin:40px auto;padding:0 16px">
             <section class="panel coming-soon" aria-labelledby="cs-h">
             <div class="eyebrow">Play with friends</div><h1 id="cs-h">Coming soon</h1>
             <p>Online play is being tested and will come in a free update.</p>
             <ul class="cs-list"><li>Host a table and share a room code</li><li>Friends join from their own PC or phone with their own decks</li><li>Empty seats are filled by the AI</li></ul>
-            <p class="small dim">Until then you can play against Forge's AI: open Proliferate and pick Play.</p>
+            <p class="small dim">Until then you can play against Forge's AI: open Nenuco and pick Play.</p>
             </section></main></body></html>
             """;
 
@@ -489,7 +490,7 @@ public final class AppServer {
         }
         String text = logText(s, g, "1".equals(query(ex, "times")));
         String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HHmm"));
-        ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"Proliferate game " + stamp + ".txt\"");
+        ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"Nenuco game " + stamp + ".txt\"");
         send(ex, 200, "text/plain; charset=utf-8", text.getBytes(StandardCharsets.UTF_8), "no-store");
     }
 
@@ -518,7 +519,7 @@ public final class AppServer {
         int turn = 0;
         try { turn = g.getPhaseHandler().getTurn(); } catch (RuntimeException e) { /* the game is changing */ }
         b.append("PROLIFERATE GAME LOG").append(nl);
-        b.append("Proliferate ").append(Release.current()).append(" (rules engine: Forge) - saved ")
+        b.append("Nenuco ").append(Release.current()).append(" (rules engine: Forge) - saved ")
                 .append(java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", java.util.Locale.ENGLISH))).append(nl);
         b.append("Format: ").append(s.format == null ? "?" : s.format.name()).append(" - ").append(s.names.size()).append(" players")
                 .append(s.watch ? " - watched: Forge's AI played seat 1" : "").append(s.practice ? " - practice" : "")
@@ -1620,7 +1621,7 @@ public final class AppServer {
 
     /** 2026-12-17: the answer of every /api/online/ route in the public build (online=off). */
     static JsonObject onlineDisabled() {
-        JsonObject o = error("Play with friends is not in this version of Proliferate yet: it is being tested and will come in a free update.");
+        JsonObject o = error("Play with friends is not in this version of Nenuco yet: it is being tested and will come in a free update.");
         o.addProperty("disabled", true);
         o.addProperty("online", false);
         return o;

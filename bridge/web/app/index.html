@@ -9,12 +9,14 @@
   // Relative paths need a trailing slash: /app -> /app/ (keeps ?api= and the #route).
   if (/\/app$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
 </script>
-<title>Proliferate: WACK Version</title>
-<link rel="icon" href="assets/brand/proliferate-bloom-icon-small.svg" type="image/svg+xml">
-<link rel="icon" href="assets/brand/proliferate-bloom-32.png" type="image/png" sizes="32x32">
-<link rel="icon" href="assets/brand/proliferate-bloom-256.png" type="image/png" sizes="256x256">
-<link rel="apple-touch-icon" href="assets/brand/proliferate-bloom-256.png">
+<title>Nenuco The Gathering</title>
+<link rel="icon" href="assets/brand/nenuco-icon-small.svg" type="image/svg+xml">
+<link rel="icon" href="assets/brand/nenuco-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="assets/brand/nenuco-256.png" type="image/png" sizes="256x256">
+<link rel="apple-touch-icon" href="assets/brand/nenuco-256.png">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="collection.css"><!-- My Collection (views/collection.js) -->
+<link rel="stylesheet" href="builder.css"><!-- Deck Builder (views/builder.js) -->
 <link rel="stylesheet" href="online.css"><!-- R10: Play with friends (views/online.js) -->
 <link rel="stylesheet" href="common/a11y.css"><!-- R10: text size + high contrast for the shell and the table (keyed on <html>) -->
 <link rel="stylesheet" href="mobile.css"><!-- R21 mscreens: phone / tablet / touch layout, scoped to html.mobile / .phone / .tablet / .touch (common/device.js) -->
@@ -32,7 +34,7 @@
   for (let n = 0; ; n++) {
     try { await import(n ? `./shell.js?retry=${n}` : './shell.js'); break; } catch (e) {
       console.warn(e);
-      if (n >= 3 || !/fetch|import|load/i.test(String(e && e.message))) { document.getElementById('main').innerHTML = '<div class="view"><div class="notice bad">Proliferate could not start. <button type="button" class="btn sm" onclick="location.reload()">Reload</button></div></div>'; break; }
+      if (n >= 3 || !/fetch|import|load/i.test(String(e && e.message))) { document.getElementById('main').innerHTML = '<div class="view"><div class="notice bad">Nenuco could not start. <button type="button" class="btn sm" onclick="location.reload()">Reload</button></div></div>'; break; }
       await new Promise(r => setTimeout(r, 1000 * (n + 1)));
     }
   }
@@ -42,9 +44,9 @@
 <a href="#main" class="sr-only" id="skip">Skip to content</a>
 <div class="app" id="app">
   <nav class="nav" aria-label="Main">
-    <a class="brand" translate="no" href="#/home" aria-label="Proliferate: WACK Version, home">
-      <img class="brand-mark" src="assets/brand/proliferate-bloom-symbol-color.svg" alt="">
-      <span class="brand-wack">Proliferate: <i>WACK Version</i></span>
+    <a class="brand" translate="no" href="#/home" aria-label="Nenuco The Gathering, home">
+      <img class="brand-mark" src="assets/brand/nenuco-symbol.svg" alt="">
+      <span class="brand-wack">Nenuco <i>The Gathering</i></span>
     </a>
     <a class="nav-item" href="#/home" data-route="home"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#home"></use></svg><span class="label">Home</span></a>
     <div class="nav-group" aria-hidden="true">Play</div>
@@ -52,6 +54,8 @@
     <a class="nav-item" href="#/play" data-route="play"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#play"></use></svg><span class="label">Play the AI</span><span class="label-short" aria-hidden="true">Play</span></a>
     <div class="nav-group" aria-hidden="true">Decks</div>
     <a class="nav-item" href="#/decks" data-route="decks"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#decks"></use></svg><span class="label">Deck Library</span><span class="label-short" aria-hidden="true">Decks</span></a>
+    <a class="nav-item" href="#/collection" data-route="collection"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#collection"></use></svg><span class="label">My Collection</span><span class="label-short" aria-hidden="true">Cards</span></a>
+    <a class="nav-item" href="#/builder" data-route="builder"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#bolt"></use></svg><span class="label">Deck Builder</span><span class="label-short" aria-hidden="true">Build</span></a>
     <a class="nav-item" href="#/lab" data-route="lab"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#lab"></use></svg><span class="label">Deck Lab</span><span class="label-short" aria-hidden="true">Lab</span></a>
     <div class="nav-group" aria-hidden="true">More</div>
     <a class="nav-item" href="#/settings" data-route="settings"><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#settings"></use></svg><span class="label">Settings</span></a>
@@ -69,6 +73,6 @@
 <div class="table-layer" id="tableLayer" hidden></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="sr-only" id="live" aria-live="polite"></div>
-<noscript><p style="padding:40px">Proliferate needs JavaScript.</p></noscript>
+<noscript><p style="padding:40px">Nenuco needs JavaScript.</p></noscript>
 </body>
 </html>

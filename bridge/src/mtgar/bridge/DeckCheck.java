@@ -24,6 +24,21 @@ import forge.model.FModel;
  */
 public class DeckCheck {
 
+    /**
+     * Whether a card fits the commanders' colour identity. fb-0330 (Maular, the Next Evolution and the other "Rulebreaker"
+     * commanders): a commander's card file may let some cards of other colours in (Forge's DeckRule:ColorIdentity).
+     */
+    static boolean inIdentity(forge.card.CardRules card, int mask, Iterable<forge.card.CardRules> commanders) {
+        if ((card.getColorIdentity().getColor() & ~mask) == 0) return true;
+        for (forge.card.CardRules commander : commanders) {
+            if (commander.getDeckRules() == null) continue;
+            for (forge.deck.DeckRule rule : forge.deck.DeckRule.parseAll(commander.getDeckRules())) {
+                if (rule instanceof forge.deck.DeckRuleColorIdentity ci && rule.isActiveFor(forge.deck.DeckSection.Commander) && ci.allowsOffColorIdentity(card)) return true;
+            }
+        }
+        return false;
+    }
+
     /** Returns {"deck","cards","commanders","missing":[...],"commanderProblem"}. */
     public static JsonObject check(File file) throws Exception {
         LiveGame.initForge();

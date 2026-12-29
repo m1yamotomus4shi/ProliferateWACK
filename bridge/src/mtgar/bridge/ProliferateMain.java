@@ -89,7 +89,7 @@ public final class ProliferateMain {
             launch();
         } catch (Throwable e) {
             e.printStackTrace();
-            fail("Proliferate could not start: " + (e.getMessage() == null ? e.toString() : e.getMessage()), lastLog);
+            fail("Nenuco could not start: " + (e.getMessage() == null ? e.toString() : e.getMessage()), lastLog);
             System.exit(1);
         }
     }
@@ -107,7 +107,7 @@ public final class ProliferateMain {
         // 0.3.3: the icon clicked while an update is about to swap (or swaps) the program's folders: this launcher runs from
         // those folders, so staying (or starting the old version) made the update fail. The updater opens the app when it is done.
         if (!Release.storeBuild() && !isMac() && env(Updater.FROM_UPDATER) == null && env(Updater.UPDATING) == null && Updater.swapping(root)) {
-            System.out.println("Proliferate is being updated; it opens by itself when that is done.");
+            System.out.println("Nenuco is being updated; it opens by itself when that is done.");
             return;
         }
         boolean waited = takeStartLock(root, START_WAIT_MS);   // 0.3.3: one start at a time (see takeStartLock)
@@ -148,16 +148,16 @@ public final class ProliferateMain {
             // opening the Store version with the zip's game open): then this install runs beside it, on free ports too.
             if (sameInstall) {
                 // 0.3.3: another Windows account signed in on this PC has it open: its decks and its game showed here
-                System.out.println("Another account on this PC is using this Proliferate; starting your own beside it.");
+                System.out.println("Another account on this PC is using this Nenuco; starting your own beside it.");
                 logs = Release.dataDir().resolve("logs");   // not into the log file the other one is writing
                 Files.createDirectories(logs);
             } else if (!isProliferate(port)) {   // 0.3.3: never ask some other program's web server to quit
                 System.out.println("Another program answers on port " + port + "; leaving it alone.");
             } else if (busy(port)) {
-                System.out.println("Another Proliferate on port " + port + " has a game or a deck test running; leaving it alone.");
+                System.out.println("Another Nenuco on port " + port + " has a game or a deck test running; leaving it alone.");
                 Launcherless.besideRoot = root;   // 0.3.3: a window profile of its own (see besideRoot)
             } else {
-                System.out.println("Another Proliferate is using port " + port + "; asking it to close.");
+                System.out.println("Another Nenuco is using port " + port + "; asking it to close.");
                 post("http://127.0.0.1:" + port + "/api/app/quit");
                 for (int t = 0; t < 30 && answers(url); t++) Thread.sleep(500);
             }
@@ -250,14 +250,14 @@ public final class ProliferateMain {
             up = waitUp(server, url, null);
         }
         if (!up && !server.isAlive() && server.exitValue() == 0) {
-            System.out.println("Proliferate was closed while it was starting.");
+            System.out.println("Nenuco was closed while it was starting.");
             System.exit(0);
         }
         if (!up) {
             boolean alive = server.isAlive();
             if (alive) server.destroy();
-            fail(isWindows() && loopbackInLog(log) ? loopbackHelp(null) : alive ? "Proliferate's server did not answer after " + START_WAIT_MS / 60000 + " minutes, so it was stopped."
-                    : "Proliferate's server stopped while starting (exit code " + server.exitValue() + ").", log);
+            fail(isWindows() && loopbackInLog(log) ? loopbackHelp(null) : alive ? "Nenuco's server did not answer after " + START_WAIT_MS / 60000 + " minutes, so it was stopped."
+                    : "Nenuco's server stopped while starting (exit code " + server.exitValue() + ").", log);
             System.exit(1);
         }
         for (Path portFile : new java.util.LinkedHashSet<>(List.of(logs.resolve("server.port"), portFiles.get(1)))) {
@@ -272,13 +272,14 @@ public final class ProliferateMain {
         holdRunLock(root);
         releaseStartLock();   // 0.3.3: a second click waiting for this start finds the server now
         if (!noWindow()) {   // env var: tests
-            Process window = Launcherless.openAppWindow(url, prefs);
+            boolean cameBack = env(Updater.FROM_UPDATER) != null && !moved && windowCameBack(port);
+            Process window = cameBack ? null : Launcherless.openAppWindow(url, prefs);
             windowProcess = window;
             int serverPort = port;
             Thread w = new Thread(() -> {
                 String base = "http://127.0.0.1:" + serverPort;
-                watchWindow(window, base, false);
-                if (window != null) endIfStuck(base, current::get, Launcherless.ownProfileLock());
+                watchWindow(window, base, false, cameBack);
+                if (window != null || cameBack) endIfStuck(base, current::get, Launcherless.ownProfileLock());
             }, "window-watch");
             w.setDaemon(true);
             w.start();
@@ -306,7 +307,7 @@ public final class ProliferateMain {
             // in between can have started the app and given the lock back already.
             takeStartLock(root, START_WAIT_MS);
             if (!portFree(port) && answers(url) && ownServer(port, root) && sameDecks(port, myDecks)) {
-                System.out.println("Proliferate was already started again by another click.");
+                System.out.println("Nenuco was already started again by another click.");
                 code = 0;
                 break;
             }
@@ -326,7 +327,7 @@ public final class ProliferateMain {
         Process window = windowProcess;
         if (isMac() && window != null && window.isAlive()) window.destroy();
         // Quit, idle exit and "restart to update" end with 0; anything else is a crash (or out of memory)
-        if (code != 0 && !shuttingDown && !endedStuck) fail("Proliferate's server stopped unexpectedly (exit code " + code + ")."
+        if (code != 0 && !shuttingDown && !endedStuck) fail("Nenuco's server stopped unexpectedly (exit code " + code + ")."
                 + (code == 3 ? " It ran out of memory." : ""), log);
         System.exit(code);
     }
@@ -397,13 +398,13 @@ public final class ProliferateMain {
     /** Both ways failed: something on this PC blocks 127.0.0.1. */
     static String loopbackHelp(IOException e) {
         String why = e == null ? LOOPBACK_ERROR : e.getMessage() + (e.getCause() == null ? "" : ": " + e.getCause().getMessage());
-        return "Proliferate could not start: something on this PC stops it from connecting to itself.\n\n"
+        return "Nenuco could not start: something on this PC stops it from connecting to itself.\n\n"
                 + "The app runs a small server on your own PC (address 127.0.0.1) and its window talks to that. Nothing goes over the internet for "
                 + "this, but some security programs, firewalls and VPNs block it.\n\n"
                 + "What to try, in this order:\n"
-                + "1. Restart the PC, then open Proliferate again.\n"
-                + "2. If you use a VPN, close it, then open Proliferate again.\n"
-                + "3. In your security program or firewall, allow Proliferate.exe and runtime\\bin\\java.exe (both are in Proliferate's folder).\n\n"
+                + "1. Restart the PC, then open Nenuco again.\n"
+                + "2. If you use a VPN, close it, then open Nenuco again.\n"
+                + "3. In your security program or firewall, allow Proliferate.exe and runtime\\bin\\java.exe (both are in Nenuco's folder).\n\n"
                 + "(Java says: " + why + ")";
     }
 
@@ -454,7 +455,7 @@ public final class ProliferateMain {
                     startLock = ch;
                     return waited;
                 }
-                if (!waited) System.out.println("Proliferate is already starting; waiting for it.");
+                if (!waited) System.out.println("Nenuco is already starting; waiting for it.");
                 waited = true;
                 if (System.currentTimeMillis() > until) {
                     ch.close();
@@ -535,10 +536,10 @@ public final class ProliferateMain {
                 for (Path f : portFiles) if (readPort(f) > 0) ports.add(readPort(f));
                 for (int p : ports) if (ownServer(p, root)) return;
                 if (System.currentTimeMillis() > until) {
-                    System.out.println("The running Proliferate still does not answer; starting another one beside it.");
+                    System.out.println("The running Nenuco still does not answer; starting another one beside it.");
                     return;
                 }
-                if (!said) System.out.println("Proliferate is open but does not answer yet; waiting for it.");
+                if (!said) System.out.println("Nenuco is open but does not answer yet; waiting for it.");
                 said = true;
                 Thread.sleep(500);
             }
@@ -559,7 +560,7 @@ public final class ProliferateMain {
 
     /** True when what answers on this port is a Proliferate (or a Stackwise, its name before 0.2.0). */
     static boolean isProliferate(int port) {
-        return says(port, "/api/status", "\"status\"\\s*:") && says(port, "/app/", "(?i)proliferate|stackwise");
+        return says(port, "/api/status", "\"status\"\\s*:") && says(port, "/app/", "(?i)proliferate|stackwise|nenuco");
     }
 
     /** True when the Proliferate on this port has a game in progress, or a deck test / tournament running. */
@@ -592,11 +593,11 @@ public final class ProliferateMain {
         boolean full = !blocked && diskFull(docs);
         String why = blocked ? "access denied" : full ? "the disk is full" : e.toString();
         return "can't write to the folder where your decks and settings are kept:\n" + docs + "\n(" + why + ")\n\n"
-                + (full ? "Free some space on that disk, then start Proliferate again."
-                : isMac() ? "Open System Settings > Privacy & Security > Files and Folders, allow Proliferate to use the Documents folder, then open it again."
+                + (full ? "Free some space on that disk, then start Nenuco again."
+                : isMac() ? "Open System Settings > Privacy & Security > Files and Folders, allow Nenuco to use the Documents folder, then open it again."
                 : "If Windows asked about, or blocked, changes to your Documents: open Windows Security > Virus & threat protection > Ransomware protection "
-                + "> Allow an app through Controlled folder access, and add Proliferate (its Proliferate.exe and runtime\\bin\\java.exe). "
-                + "Also check that the folder is not read-only and that the disk is not full. Then start Proliferate again.");
+                + "> Allow an app through Controlled folder access, and add Nenuco (its Proliferate.exe and runtime\\bin\\java.exe). "
+                + "Also check that the folder is not read-only and that the disk is not full. Then start Nenuco again.");
     }
 
     /** Less than 1 MB free where p is. */
@@ -880,7 +881,7 @@ public final class ProliferateMain {
             text.setEditable(false);
             text.setLineWrap(true);
             text.setWrapStyleWord(true);
-            int pick = javax.swing.JOptionPane.showOptionDialog(null, new javax.swing.JScrollPane(text), "Proliferate",
+            int pick = javax.swing.JOptionPane.showOptionDialog(null, new javax.swing.JScrollPane(text), "Nenuco",
                     javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.ERROR_MESSAGE, null, options, options[0]);
             if (log != null && pick == 0 && isWindows()) new ProcessBuilder("explorer.exe", log.getParent().toString()).start();
             else if (log != null && pick == 0 && isMac()) new ProcessBuilder("open", log.getParent().toString()).start();   // Finder
@@ -1000,11 +1001,28 @@ public final class ProliferateMain {
      * server has been gone for 12 s: it runs from app\\ and runtime\\, and stayed until every window was closed, so "Restart
      * to update" could not move those folders and undid the update. (The first launcher stays: it restarts the server.)
      */
-    static void watchWindow(Process window, String base, boolean secondClick) {
-        if (window == null) return;
+    static void watchWindow(Process window, String base, boolean secondClick) { watchWindow(window, base, secondClick, false); }
+
+    static long comesBackMillis = 40_000;   // not final: tests
+
+    /**
+     * Fork 0.8.5: an update installed while the app's window stayed open. That window waits for the server and loads the new version by itself
+     * (common/updates.js restartNow, shell.js), so no second one is opened. False when no window is open, or it did not come back.
+     */
+    static boolean windowCameBack(int port) throws InterruptedException {
+        Path lock = Launcherless.ownProfileLock();
+        for (long since = System.currentTimeMillis(); lock != null && profileInUse(lock) && System.currentTimeMillis() - since < comesBackMillis; Thread.sleep(500)) {
+            if (says(port, "/api/app/page-here", "true")) return true;
+        }
+        return false;
+    }
+
+    /** joined = the window was open already, so there is no process of it here: only the profile's lockfile tells when it closes. */
+    static void watchWindow(Process window, String base, boolean secondClick, boolean joined) {
+        if (window == null && !joined) return;
         long[] lastUp = {System.currentTimeMillis()};
         try {
-            while (!window.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+            while (window != null && !window.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
                 if (secondClick && gone(base, lastUp)) return;
             }
         } catch (InterruptedException e) {
@@ -1320,13 +1338,13 @@ public final class ProliferateMain {
                             Thread.sleep(1500);   // a browser that hands over to another process of its own
                             if (profileInUse(lock)) return;
                             System.out.println("The app window's browser ended at once (exit " + window.exitValue()
-                                    + "); opening Proliferate in the default browser instead.");
+                                    + "); opening Nenuco in the default browser instead.");
                             break;
                         }
                         Thread.sleep(500);
                     }
                     if (window.isAlive() && !profileInUse(lock))
-                        System.out.println("The app window did not appear in 60 s; opening Proliferate in the default browser too.");
+                        System.out.println("The app window did not appear in 60 s; opening Nenuco in the default browser too.");
                     else if (window.isAlive()) return;
                     macFellBack = true;
                     new ProcessBuilder("open", url).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();

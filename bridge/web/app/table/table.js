@@ -4779,7 +4779,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       const r = await fetch('/api/game/log?times=1', { cache: 'no-store' });   // fb-0069: the clock time on each line
       if (!r.ok) { toast(r.status === 404 ? 'There is no game to save yet.' : 'Could not save the game log.', 'bad'); return; }
       const blob = await r.blob();
-      const name = (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'Proliferate game.txt';
+      const name = (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'Nenuco game.txt';
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);

@@ -10,6 +10,7 @@ import './common/audio.js';   // the interface sounds
 import { startUpdateNotices, noticesRestart } from './common/updates.js';   // quiet notices: new cards from Forge, new app versions
 import { markPlatform } from './common/platform.js';   // R21 android: <html class="android"> in the Android app
 import { movableWindows } from './common/windows.js';   // fork: dialogs you can drag
+import { friendNews } from './common/friendnews.js';   // fork: invites and friend requests, on every page
 import { markFeatures } from './common/features.js';   // 2026-12-17: <html class="online-off"> in the public build (Coming soon)
 
 movableWindows();   // fork
@@ -17,6 +18,8 @@ movableWindows();   // fork
 const ROUTES = {
   home: () => import('./views/home.js'),
   play: () => import('./views/play.js'),
+  collection: () => import('./views/collection.js'),   // My Collection
+  builder: () => import('./views/builder.js'),   // the Deck Builder
   online: () => import('./views/online.js'),   // R10: Play with friends (docs/MULTIPLAYER.md); no Alt+number shortcut
   history: () => import('./views/history.js'),   // fork: your games, from Play with friends
   decks: () => import('./views/library.js'),
@@ -26,7 +29,7 @@ const ROUTES = {
   about: () => import('./views/about.js'),
   tournament: () => import('./views/tournament.js'),   // 0.3.2: AI tournaments; only from the quiet link under Test vs AI
 };
-const ORDER = ['home', 'play', 'decks', 'lab', 'settings', 'support', 'about'];
+const ORDER = ['home', 'play', 'decks', 'lab', 'settings', 'support', 'about', 'collection', 'builder'];
 
 // ------------------------------------------------------------------ preferences -> CSS
 const SPEED_BASE = { fast: 120, med: 240, slow: 400 };
@@ -130,7 +133,7 @@ async function route() {
     if (token !== navToken) return;
     if (await serverGone()) {   // 2026-12-18 QA m2: "busy for a moment" and "Reload the app" were wrong: nothing answers any more
       if (token !== navToken) return;
-      main.innerHTML = `<div class="view"><div class="notice bad" role="alert">${icon('warn')}<div><b>Proliferate's server has stopped.</b> Start Proliferate again: this window reconnects by itself.</div></div></div>`;
+      main.innerHTML = `<div class="view"><div class="notice bad" role="alert">${icon('warn')}<div><b>Nenuco's server has stopped.</b> Start Nenuco again: this window reconnects by itself.</div></div></div>`;
       return;
     }
     if (token !== navToken) return;
@@ -148,8 +151,8 @@ async function route() {
   main.replaceChildren(view);
   main.scrollTop = 0;
   current = name;
-  const titles = { home: 'Home', play: 'Play', online: 'Play with friends', history: 'Your games', decks: 'Deck Library', lab: 'Deck Lab', settings: 'Settings', support: 'Support', about: 'About & Help', tournament: 'Tournament' };
-  document.title = `${titles[name]} · Proliferate: WACK Version`;   // fork
+  const titles = { home: 'Home', play: 'Play', online: 'Play with friends', history: 'Your games', decks: 'Deck Library', collection: 'My Collection', builder: 'Deck Builder', lab: 'Deck Lab', settings: 'Settings', support: 'Support', about: 'About & Help', tournament: 'Tournament' };
+  document.title = `${titles[name]} · Nenuco The Gathering`;   // fork
   try {
     cleanup = await mod.render(view, params) || null;
   } catch (e) {
@@ -164,7 +167,7 @@ async function route() {
 // ------------------------------------------------------------------ R9: back navigation
 // Every in-app history entry carries its depth (history.state.appIdx), so Back knows whether there is an app screen
 // to return to; with none (a fresh start, a reload at depth 0) it goes to the screen's parent instead.
-const PARENT = { lab: '#/decks', play: '#/home', online: '#/home', history: '#/online', decks: '#/home', settings: '#/home', support: '#/home', about: '#/home', tournament: '#/lab?tab=test&pick=1' };
+const PARENT = { lab: '#/decks', collection: '#/home', builder: '#/home', play: '#/home', online: '#/home', history: '#/online', decks: '#/home', settings: '#/home', support: '#/home', about: '#/home', tournament: '#/lab?tab=test&pick=1' };
 let appIdx = 0, navClicked = null;
 /** Records the entry's depth (and whether it was opened from the left menu); returns that menu flag. */
 function noteHistory() {
@@ -184,6 +187,8 @@ export function canGoBack() { return appIdx > 0 || !!PARENT[current]; }
 /** Back: the previous app screen, else the sensible parent (Lab -> Deck Library, Play -> Home). */
 export function goBack() {
   if (gameMounted()) return false;
+  const inner = main.querySelector('[data-back-here]');   // a step inside a screen (My Collection: the check of a list, a phone's card page)
+  if (inner) { inner.click(); return true; }
   if (appIdx > 0) { history.back(); return true; }
   const p = PARENT[current];
   // no app screen behind this one: swap it for its parent (no new history entry, so Back never loops)
@@ -262,6 +267,7 @@ async function pollServer() {
     // restarted): reload, so every screen reconnects to it
     if (wasOffline) { allowLeave(); noticesRestart(); location.reload(); return; }
     markPlatform(s.platform, s.os);   // R21 android: "android" hides the PC-only items (mobile.css)
+    friendNews(s.people);   // fork
     markFeatures(s);   // 2026-12-17: online play on / off (public build: Play with friends is "Coming soon")
     if (s.ready) { dot.className = 'server-dot ok'; dot.textContent = s.status === 'running' ? `Testing ${s.done}/${s.total}` : 'Server ready'; }
     else { dot.className = 'server-dot loading'; dot.textContent = 'Loading cards…'; }
@@ -273,15 +279,15 @@ async function pollServer() {
 }
 
 // ------------------------------------------------------------------ keyboard
-// Alt+1..7 switch screens; "/" focuses the screen's search box; shortcuts never fire while typing.
+// Alt+1..9 switch screens; "/" focuses the screen's search box; shortcuts never fire while typing.
 function typing(e) {
   const t = e.target;
   return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 }
 document.addEventListener('keydown', e => {
   if (gameMounted()) return;   // the table owns the keyboard during a game
-  // 2026-12-20 Mac app: Option+1 types "¡" on a Mac keyboard, so the digit comes from the key's code (Digit1..Digit7)
-  const digit = /^[1-7]$/.test(e.key) ? e.key : (/^Digit([1-7])$/.exec(e.code || '') || [])[1];
+  // 2026-12-20 Mac app: Option+1 types "¡" on a Mac keyboard, so the digit comes from the key's code (Digit1..Digit9)
+  const digit = /^[1-9]$/.test(e.key) ? e.key : (/^Digit([1-9])$/.exec(e.code || '') || [])[1];
   if (e.altKey && !e.ctrlKey && !e.metaKey && digit) {
     e.preventDefault();
     go('#/' + ORDER[+digit - 1]);
@@ -318,7 +324,7 @@ loadProxies();   // fork
     clicks = 0;
     open = true;
     dialog({
-      title: 'Proliferate',
+      title: 'Nenuco',
       body: `<p data-maker><b>Original Proliferate by Smiles.</b></p>
         <p class="dim">Grown from a single seed in December 2026, one counter at a time.</p>
         <p class="dim small">If you got this app from anywhere else, the original lives at github.com/cmiles7888/Proliferate.</p>`,
@@ -331,7 +337,7 @@ let saidFull = 0;
 window.addEventListener('not-stored', e => {
   if (!/^stackwise\.(labDraft|lobby|recent)$/.test(e.detail) || Date.now() - saidFull < 300000) return;
   saidFull = Date.now();
-  toast('The browser\'s storage is full, so lists you haven\'t saved are only kept until you close this window or Proliferate restarts. Save your deck to keep it.', 'bad', 15000);
+  toast('The browser\'s storage is full, so lists you haven\'t saved are only kept until you close this window or Nenuco restarts. Save your deck to keep it.', 'bad', 15000);
 });
 window.addEventListener('hashchange', route);
 document.getElementById('skip').addEventListener('click', e => { e.preventDefault(); main.focus(); });
@@ -389,6 +395,23 @@ document.addEventListener('click', e => {
 const lateModule = (path, run, n = 0) => import(n ? `${path}?retry=${n}` : path).then(
   m => { try { run(m); } catch (e) { console.warn(e); } },
   e => { console.warn(e); if (n < 4) setTimeout(() => lateModule(path, run, n + 1), 1500 * (n + 1)); });
+// 0.3.6: the Deck Builder reads every Magic card once after a start (about 5 seconds). That happens while the app stands idle, so that it
+// opens finished, with the pictures of its first page: 3 seconds after the start, never beside a game; at once when the menu entry is
+// pointed at or touched. Not by itself on a phone: it keeps its memory for the game.
+let builderWarm = false;
+function warmBuilder() {
+  if (builderWarm || gameMounted() || current === 'builder') return;
+  builderWarm = true;
+  ROUTES.builder().then(m => m.warm()).catch(() => { builderWarm = false; });
+}
+(function whenIdle(wait) {
+  setTimeout(async () => {
+    if (builderWarm || document.documentElement.classList.contains('android') || navigator.webdriver && !window.warmBuilderNow) return;
+    if (document.hidden || gameMounted() || (await gameState().catch(() => ({ kind: 'running' }))).kind === 'running') { whenIdle(60000); return; }
+    (window.requestIdleCallback || setTimeout)(warmBuilder);
+  }, wait);
+})(window.warmBuilderNow || 3000);
+document.addEventListener('pointerover', e => { if (e.target.closest?.('a[data-route="builder"], a[href^="#/builder"]')) warmBuilder(); }, { passive: true });
 lateModule('./common/tour.js', m => m.initTour());   // R19 tutorial: the first-run tour question + "Take the tour" buttons (common/tour.js)
 lateModule('./common/whatsnew.js', m => m.initWhatsNew());   // 0.3.2: the one-time "What's new" after an update (common/whatsnew.js)
 lateModule('./common/welcome.js', m => m.initWelcome());   // 2026-12-20: "New here? Watch a quick walkthrough" (common/welcome.js)

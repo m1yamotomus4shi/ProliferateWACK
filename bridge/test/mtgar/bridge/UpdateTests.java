@@ -55,6 +55,7 @@ public class UpdateTests {
         run("stalledDownloadEnds", () -> stalledDownloadEnds(tmp.resolve("stall")));   // 0.3.3
         run("webPageInsteadOfRelease", UpdateTests::webPageInsteadOfRelease);   // 0.3.3
         run("tidyAfterUpdate", () -> tidyAfterUpdate(tmp.resolve("tidy")));   // 0.3.3
+        run("leftoversAreEnded", () -> leftoversAreEnded(tmp.resolve("left")));   // fork 0.8.5
         run("cardNoticeSkipsFailed", UpdateTests::cardNoticeSkipsFailed);
         run("recoverNoteDuringInstall", () -> recoverNoteDuringInstall(tmp.resolve("note")));   // R15 release (D18)
         run("relaunchFollowsMovedPort", () -> relaunchFollowsMovedPort(tmp.resolve("port")));   // R15 release (D19)
@@ -420,6 +421,13 @@ public class UpdateTests {
         Updater.install(root, LOG::add);
         check(read(root.resolve("app/bridge.jar")).equals("0.4.0") && read(prev.resolve("app/bridge.jar")).equals("jar 0.3.0"), "second update: previous = 0.3.0");
         check(read(root.resolve("home/logs/server.log")).equals("old log"), "logs survive two updates");
+        // fork 0.8.5: the old version goes once the new one works; what somebody else put there stays
+        write(prev.resolve("mine.txt"), "mine");
+        Updater.removePrevious(root, LOG::add);
+        check(!Files.exists(prev.resolve("app")) && !Files.exists(prev.resolve("home")) && !Files.exists(prev.resolve("Proliferate.exe")) && read(prev.resolve("mine.txt")).equals("mine"), "only the old program is removed");
+        Files.delete(prev.resolve("mine.txt"));
+        Updater.removePrevious(root, LOG::add);
+        check(!Files.exists(prev) && read(root.resolve("app/bridge.jar")).equals("0.4.0"), "no previous-version folder left, the new version untouched");
     }
 
     static void rollbackAfterInstall(Path dir) throws Exception {
@@ -630,6 +638,7 @@ public class UpdateTests {
         write(upd.resolve("updater/runtime/bin/java.exe"), "copy");
         write(root.resolve(Updater.HELPER_DIR).resolve("bridge.jar"), "copy");
         write(upd.resolve("updater.log"), "log");
+        write(root.resolve(Updater.PREVIOUS).resolve("app/bridge.jar"), "left by an older updater");
         Properties pid = new Properties();
         pid.setProperty("pid", String.valueOf(ProcessHandle.current().pid()));
         Updater.writeProps(root.resolve(Updater.JOURNAL + ".pid"), pid);
@@ -637,10 +646,30 @@ public class UpdateTests {
         check(Files.exists(upd.resolve("updater")) && Files.exists(root.resolve(Updater.FAILED_DIR).resolve("app")), "nothing is deleted while an updater works");
         Files.delete(root.resolve(Updater.JOURNAL + ".pid"));
         AppUpdate.tidy(root, upd);
+        check(!Files.exists(root.resolve(Updater.PREVIOUS)), "the version before is gone too");
         check(!Files.exists(upd.resolve("updater")) && !Files.exists(root.resolve(Updater.HELPER_DIR)), "the runtime copies are gone");
         check(!Files.exists(root.resolve(Updater.FAILED_DIR).resolve("app")) && !Files.exists(root.resolve(Updater.FAILED_DIR).resolve("home/forge-run")), "the failed version is gone");
         check(read(root.resolve(Updater.FAILED_DIR).resolve("home/logs/server.log")).equals("why it failed") && Files.exists(upd.resolve("updater.log")), "its logs stay");
         check(read(root.resolve("app/bridge.jar")).equals("jar 0.2.0") && read(root.resolve("home/custom/thing.txt")).equals("user folder in home"), "the installed version is untouched");
+    }
+
+    /** Fork 0.8.5: a program that still runs out of the install's runtime is ended; one from elsewhere is not. */
+    static void leftoversAreEnded(Path dir) throws Exception {
+        Path sleep = Path.of("/bin/sleep").toRealPath();
+        if (!Files.isExecutable(sleep) || !sleep.getFileName().toString().equals("sleep")) return;   // Windows, or one program for all commands
+        Path root = dir.resolve("root").toAbsolutePath(), own = root.resolve("runtime/bin/sleep"), other = dir.resolve("other/sleep").toAbsolutePath();
+        for (Path p : List.of(own, other)) {
+            Files.createDirectories(p.getParent());
+            Files.copy(sleep, p, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+        }
+        Process a = new ProcessBuilder(own.toString(), "60").start(), b = new ProcessBuilder(other.toString(), "60").start();
+        try {
+            Updater.endLeftovers(root, LOG::add);
+            check(!a.isAlive() && b.isAlive(), "own one ended " + !a.isAlive() + ", the other one runs " + b.isAlive());
+        } finally {
+            a.destroyForcibly();
+            b.destroyForcibly();
+        }
     }
 
     /** R15 release (D18): the by-hand recovery note exists while the items are swapped, and is gone afterwards. */

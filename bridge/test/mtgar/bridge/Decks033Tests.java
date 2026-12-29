@@ -375,7 +375,7 @@ final class Decks033Tests {
 
     static void unusedSections() throws Exception {
         String deck = ATRAXA + "\nDeck\n1 Sol Ring\n98 Forest\n";
-        String two = "2 cards under \"Attractions\" are not in the deck. Proliferate can't play Attractions yet.";
+        String two = "2 cards under \"Attractions\" are not in the deck. Nenuco can't play Attractions yet.";
         for (String h : List.of("Attractions", "Attractions:", "Attractions (2)", "// Attractions", "[Attractions]")) {
             DeckImport.Result r = read(deck + "\n" + h + "\n1 Balloon Stand\n1 Bumper Cars\n");
             check(r.ok() && main(r) == 99 && r.notes().equals(List.of(two)), h + ": " + r.notes());
@@ -384,9 +384,9 @@ final class Decks033Tests {
         req.addProperty("text", deck + "\nAttractions\n1 Balloon Stand\n1 Bumper Cars\n");
         check(TesterServer.check(req).getAsJsonArray("notes").get(0).getAsString().equals(two), "the deck check carries it");
         DeckImport.Result all = read(deck + "Attractions\n1 Balloon Stand\n\nStickers\n1 Ancestral Hot Dog Minotaur\n1 Carnival Elephant Meteor\n\nContraptions\n3 Boomflinger\n\nTokens\n1 Elf Warrior\n");
-        check(all.ok() && all.notes().equals(List.of("1 card under \"Attractions\" is not in the deck. Proliferate can't play Attractions yet.",
-                "2 cards under \"Stickers\" are not in the deck. Proliferate can't play stickers yet.",
-                "3 cards under \"Contraptions\" are not in the deck. Proliferate can't play Contraptions yet.")), "each section, and nothing about tokens: " + all.notes());
+        check(all.ok() && all.notes().equals(List.of("1 card under \"Attractions\" is not in the deck. Nenuco can't play Attractions yet.",
+                "2 cards under \"Stickers\" are not in the deck. Nenuco can't play stickers yet.",
+                "3 cards under \"Contraptions\" are not in the deck. Nenuco can't play Contraptions yet.")), "each section, and nothing about tokens: " + all.notes());
         DeckImport.Result none = read(deck + "Attractions\n\nTokens\n1 Elf Warrior\n");
         check(none.notes().isEmpty(), "an empty section and tokens say nothing: " + none.notes());
         // Forge's own .dck: as a file, and its text pasted
@@ -778,7 +778,7 @@ final class Decks033Tests {
         try { new ValuePack(lone.resolve("decks").toFile(), lone.resolve("app")).data(); } catch (java.io.IOException e) { missing = e.getMessage(); }
         CurveStats.appDir = was;
         CurveStats.setDir(null);
-        check(missing.equals("One of Proliferate's own files is missing: commander-brackets.json. Install Proliferate again (no need to remove it first)."), "a missing file: " + missing);
+        check(missing.equals("One of Nenuco's own files is missing: commander-brackets.json. Install Nenuco again (no need to remove it first)."), "a missing file: " + missing);
         // every page that studies a list, over HTTP: the message, not a server error and not advice about an empty deck
         TesterServer t = TesterServer.forHost(dir.toFile(), Files.createTempDirectory("decks033-binres").toFile(), page(), OnlineTests.freePort(), null, null);
         int port = OnlineTests.freePort();

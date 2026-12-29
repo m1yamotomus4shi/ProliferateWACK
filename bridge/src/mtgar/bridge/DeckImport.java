@@ -79,7 +79,7 @@ public final class DeckImport {
     private static final Pattern URL = Pattern.compile("^(?:https?://|www\\.)\\S*$", Pattern.CASE_INSENSITIVE);
     // fb-0045: a deck link pasted instead of the list, also without "https://"
     private static final Pattern BARE_LINK = Pattern.compile("^[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.(?:com|net|org|gg|io|app)/\\S*$", Pattern.CASE_INSENSITIVE);
-    static final String ONLY_LINK = "that is a link, not a list. Proliferate can't open deck links: on that site, copy or export the deck as text, then paste the text here";
+    static final String ONLY_LINK = "that is a link, not a list. Nenuco can't open deck links: on that site, copy or export the deck as text, then paste the text here";
     // fb-0150: an Archidekt card outside the deck: a category with {noDeck}, or its first category is the maybeboard / sideboard
     private static final Pattern NO_DECK = Pattern.compile("[\\[,]\\s*([^\\[\\],{}]+)(?:\\{[^}]*\\})*?\\{noDeck\\}");
     private static final Pattern OUT_CATEGORY = Pattern.compile("\\s\\[\\s*(maybeboard|sideboard)\\s*(?:\\{[^}]*\\})*\\s*(?:,[^\\]]*)?\\]\\s*(?:\\^.*)?$", Pattern.CASE_INSENSITIVE);
@@ -582,12 +582,12 @@ public final class DeckImport {
      */
     private static String unusedNote(String section) {
         String w = section.toLowerCase();
-        return w.startsWith("attraction") ? "Proliferate can't play Attractions yet."
-                : w.startsWith("sticker") ? "Proliferate can't play stickers yet."
-                : w.startsWith("contraption") ? "Proliferate can't play Contraptions yet."
+        return w.startsWith("attraction") ? "Nenuco can't play Attractions yet."
+                : w.startsWith("sticker") ? "Nenuco can't play stickers yet."
+                : w.startsWith("contraption") ? "Nenuco can't play Contraptions yet."
                 : w.equals("planes") ? "A Planechase game picks its own planes."
                 : w.equals("schemes") ? "An Archenemy game picks its own schemes."
-                : w.equals("conspiracy") || w.equals("avatar") ? "Proliferate doesn't use these cards." : null;
+                : w.equals("conspiracy") || w.equals("avatar") ? "Nenuco doesn't use these cards." : null;
     }
 
     /** The sections of a .dck file that the game doesn't use, with the heading a pasted list has for them. */

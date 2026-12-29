@@ -13,8 +13,8 @@ export function render(view) {
   const phone = droid || document.documentElement.classList.contains('phone');   // 0.3.3: a phone's browser is no desktop either
   const pc = document.documentElement.classList.contains('mac') ? 'Mac' : 'PC';   // 2026-12-20 Mac app
   view.innerHTML = `
-    <div class="page-head about-brand"><img src="assets/brand/proliferate-bloom-lockup-stacked-color.svg" alt="Proliferate"><div><div class="eyebrow">About &amp; Help</div><h1>How Proliferate works</h1>
-      <p>Proliferate is ${phone ? 'a card table' : 'a desktop table'} for playing your decks against Forge's AI and testing them over many games. Forge runs every rule; Proliferate shows the game and asks you only when it matters.</p>
+    <div class="page-head about-brand"><img src="assets/brand/nenuco-symbol.svg" alt="" style="max-width:150px"><div><div class="eyebrow">About &amp; Help</div><h1>How Nenuco works</h1>
+      <p>Nenuco is ${phone ? 'a card table' : 'a desktop table'} for playing your decks against Forge's AI and testing them over many games. Forge runs every rule; Nenuco shows the game and asks you only when it matters.</p>
       <p class="dim small">Unofficial fan project, free to play.</p>
       <p style="margin-top:10px"><button type="button" class="btn sm" data-tour-replay title="A one-minute tour of the app's screens">${icon('info', 'sm')} Take the tour</button>
         <a class="btn sm" href="${WALKTHROUGH_URL}" target="_blank" rel="noopener" data-walkthrough title="A short video on YouTube">${icon('play', 'sm')} Watch the walkthrough</a></p><!-- R19 tutorial: common/tour.js; 2026-12-20: the video -->
@@ -38,7 +38,7 @@ export function render(view) {
       </section>
       <section class="panel" style="margin-top:0">
         <h2>${icon('hourglass')} How stops work</h2>
-        <p class="dim">In a real game, every player gets a chance to respond at many moments each turn. Asking you at every one would be exhausting, so Proliferate passes for you when nothing needs your attention — and stops when it does.</p>
+        <p class="dim">In a real game, every player gets a chance to respond at many moments each turn. Asking you at every one would be exhausting, so Nenuco passes for you when nothing needs your attention — and stops when it does.</p>
         <div class="faq">
           <details open><summary>When does the game stop for me?</summary><p>At the steps you tick in Settings (by default your two main phases), and whenever something matters: a spell targets you or your permanents, you're attacked, a board wipe is cast, or it's the end of the turn before yours.</p></details>
           <details><summary>What does "End turn" do?</summary><p>It passes until your next turn. If "End turn still stops for threats" is on, a spell aimed at you or an attack still stops you so you can answer it.</p></details>
@@ -52,7 +52,7 @@ export function render(view) {
         <details open><summary>Play</summary><p>Commander against up to three AI rivals, or a Constructed duel (Deck rules there checks your deck for Standard, Pioneer, Modern, Pauper or Legacy). Setup also has Brawl, Brawl 100 and Oathbreaker, plus Planechase, Archenemy and Team battle. Use one of your decks, a precon, or paste a list.</p></details>
         <details><summary>Practice</summary><p>In Play setup, pick <b>Practice</b> to try your deck alone against a dummy that never acts: good for testing draws and combos. Practice games are not recorded.</p></details>
         ${onlineKnownOff() ? `<details><summary>Play with friends</summary><p>Coming soon: online play is being tested and will come in a free update.</p></details>` : `<details><summary>Play with friends</summary><p>One of you hosts and Forge runs the game on the host's ${droid ? 'phone or computer' : 'computer'}. Friends join with a room code (or, on the same home network, the host's address) and bring their own deck. Empty seats get an AI.</p></details>`}<!-- 2026-12-17: public build -->
-        <details><summary>Your own decks</summary><p>In the Deck Library, <b>Import list</b> takes a list pasted from Moxfield, Archidekt, Arena, MTGO, TappedOut, Deckstats or plain text, and points out any name it does not know. ${droid ? 'Decks are saved inside the app, in your Deck Library; a deck file shared to Proliferate from another app opens in Import list.' : 'Decks are saved as plain .txt files in your My decks folder (<b>Open folder</b> shows it), so you can also copy files in.'}</p></details><!-- R15 screens-firstrun -->
+        <details><summary>Your own decks</summary><p>In the Deck Library, <b>Import list</b> takes a list pasted from Moxfield, Archidekt, Arena, MTGO, TappedOut, Deckstats or plain text, and points out any name it does not know. ${droid ? 'Decks are saved inside the app, in your Deck Library; a deck file shared to Nenuco from another app opens in Import list.' : 'Decks are saved as plain .txt files in your My decks folder (<b>Open folder</b> shows it), so you can also copy files in.'}</p></details><!-- R15 screens-firstrun -->
         <details><summary>Card pictures and the internet</summary><p>Games, decks and tests run on your ${droid ? 'phone' : pc}. Card pictures come from Scryfall (or Forge's image cache), so without internet a card may show as a text frame with its name, and online extras (prices, combos, Play with friends codes, updates) wait until you are back online.</p></details><!-- R15 screens-firstrun -->
         <details><summary>Deck Lab</summary><p>Edit a list with live checks, see the curve and colours, draw sample hands, test the deck over many AI games, and get suggestions in <b>Optimize</b>.</p></details>
         <details><summary>Undo a misclick</summary><p>During a game, the Undo button (or <kbd>Z</kbd>) takes back the land you tapped or played, or the spell you just started, as long as no other player has acted since.</p></details>
@@ -77,9 +77,9 @@ export function render(view) {
     <section class="panel">
       <h2>${icon('star')} Credits</h2>
       <p><b>Original Proliferate by Smiles.</b> <span class="dim">Copyright © 2026 Smiles. Free software under the GNU GPL v3 or later; copies and changed versions must keep this line (see NOTICE.md in the source).</span></p>
-      <p class="dim">Rules engine and AI by the Forge project and its contributors. Many ideas for smarter AI opponents by RageOfAbyss. Interface, icons and logo drawn for Proliferate. Fonts: Alegreya, Alegreya Sans and Cinzel (SIL Open Font License 1.1). Textures of the themes from photographs by Poly Haven (CC0); Classic uses your system's own.</p>
-      <p class="dim"><b>Card databases.</b> Cards and their rules: the Forge project, whose repository also brings the new ones. Card names and texts in Spanish: Forge's Spanish translation and its translators; the official texts are © Wizards of the Coast. Card pictures in English and Spanish, card data and prices: Scryfall. Combos and bracket estimates: Commander Spellbook. None of them makes or endorses Proliferate.</p>
-      <p class="dim">Every game and interface sound is made for Proliferate by the app's own scripts (tools/audio), built from public-domain (CC0) recordings by Kenney, Freesound contributors and VSCO 2 CE.</p>
+      <p class="dim">Rules engine and AI by the Forge project and its contributors. Many ideas for smarter AI opponents by RageOfAbyss. Interface, icons and logo drawn for Nenuco. Fonts: Alegreya, Alegreya Sans and Cinzel (SIL Open Font License 1.1). Textures of the themes from photographs by Poly Haven (CC0); Classic uses your system's own.</p>
+      <p class="dim"><b>Card databases.</b> Cards and their rules: the Forge project, whose repository also brings the new ones. Card names and texts in Spanish: Forge's Spanish translation and its translators; the official texts are © Wizards of the Coast. Card pictures in English and Spanish, card data and prices: Scryfall. Combos and bracket estimates: Commander Spellbook. None of them makes or endorses Nenuco.</p>
+      <p class="dim">Every game and interface sound is made for Nenuco by the app's own scripts (tools/audio), built from public-domain (CC0) recordings by Kenney, Freesound contributors and VSCO 2 CE.</p>
       <div class="divider"></div>
       <h3>Legal</h3>
       <div class="legal">${LEGAL_HTML}</div>

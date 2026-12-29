@@ -65,7 +65,7 @@ final class Upnp {
             "urn:schemas-upnp-org:service:WANPPPConnection:1"};
     /** The lease asked for, in seconds; renewed at half of it while the room is open. */
     static final int LEASE = 3600;
-    static final String DESCRIPTION = "Proliferate friends";
+    static final String DESCRIPTION = "Nenuco friends";
     static final int MAX_BODY = 256 * 1024;
 
     /** A router's port-forwarding service. localIp = this PC's address on the router's side (the mapping's target). */

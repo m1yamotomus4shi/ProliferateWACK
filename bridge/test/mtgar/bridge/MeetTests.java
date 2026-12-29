@@ -20,7 +20,7 @@ final class MeetTests {
     static void check(boolean ok, String what) { LiveTests.check(ok, what); }
 
     /** Just enough of ntfy: POST /topic, and GET /topic/json as a stream of one JSON object per line. */
-    private static final class FakeService {
+    static final class FakeService {
         final HttpServer server;
         final List<String> posted = new CopyOnWriteArrayList<>();
         private final Map<String, List<OutputStream>> listeners = new ConcurrentHashMap<>();
@@ -54,11 +54,20 @@ final class MeetTests {
         }
     }
 
+    private static FakeService shared;
+
+    /** One for all tests of this run. */
+    static synchronized FakeService fake() throws IOException {
+        if (shared == null) shared = new FakeService();
+        System.setProperty("proliferate.signal", "http://127.0.0.1:" + shared.server.getAddress().getPort());
+        return shared;
+    }
+
     static void gameCode() throws Exception {
         FakeService fake = null;
         if (System.getenv("MEET_REAL") == null) {   // before Meet is first used
-            fake = new FakeService();
-            System.setProperty("proliferate.signal", "http://127.0.0.1:" + fake.server.getAddress().getPort());
+            fake = fake();
+            fake.posted.clear();
         }
         Path decks = Files.createTempDirectory("proliferate-meet-test");
         AppServer app = new AppServer(decks.toFile(), LiveTests.bridge.resolve("web"), OnlineTests.freePort());
@@ -73,7 +82,7 @@ final class MeetTests {
             OnlineTests.waitFor(() -> "ready".equals(on.hostView().getAsJsonObject("meet").get("status").getAsString()), 20000, () -> "listening");
 
             // the friend: types the code, lower case and without dashes
-            Meet.join(game.toLowerCase().replace("-", ""));
+            Meet.join(game.toLowerCase().replace("-", ""), false);
             OnlineTests.waitFor(() -> !"connecting".equals(state()), 90000, () -> "connecting: " + Meet.guestState());
             check("connected".equals(state()), "connected by the code alone: " + Meet.guestState());
             String invite = Meet.guestState().get("invite").getAsString();
@@ -89,7 +98,7 @@ final class MeetTests {
             System.out.println("  joined with " + game + (fake == null ? " through ntfy.sh" : ""));
 
             // a wrong code finds nobody
-            Meet.join("AAAA-BBBB-CCCC");
+            Meet.join("AAAA-BBBB-CCCC", false);
             OnlineTests.waitFor(() -> !"connecting".equals(state()), 90000, () -> "wrong code: " + Meet.guestState());
             check("failed".equals(state()), "a wrong code says so: " + Meet.guestState());
             on.stopHosting("test over");
@@ -104,7 +113,7 @@ final class MeetTests {
             Meet.leave();
             on.stopHosting("test over");
             P2p.api("stop", null, null);
-            if (fake != null) fake.server.stop(0);
+            // (the stand-in service stays: other tests of this run use it too)
         }
     }
 

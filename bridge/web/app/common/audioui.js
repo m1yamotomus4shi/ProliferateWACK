@@ -43,7 +43,7 @@ export function mountAudioControls(host, opts = {}) {
       </div>
       <div class="sw-line">
         <label class="sw-chk"><input type="checkbox" data-heart ${a.heartbeat ? 'checked' : ''}> Heartbeat when my life is low</label>
-        <label class="sw-chk"><input type="checkbox" data-bgmute ${a.muteInBackground !== false ? 'checked' : ''}> Silent when Proliferate is in the background</label>
+        <label class="sw-chk"><input type="checkbox" data-bgmute ${a.muteInBackground !== false ? 'checked' : ''}> Silent when Nenuco is in the background</label>
       </div>
       <p class="sw-note">${isUnlocked() ? '' : document.documentElement.classList.contains('touch') ? 'Sound starts after your first tap. ' : 'Sound starts after your first click or key press (browser rule). '}Above 50% is a boost. Original sound effects made for this app.
         <button type="button" class="${opts.linkClass || 'linklike'}" data-reset style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0">Reset sound settings</button></p>`;

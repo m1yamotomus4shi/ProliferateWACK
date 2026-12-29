@@ -85,3 +85,5 @@ docs/QA-PLAN-0.2.1.md
 docs/QA-HANDOFF-2026-12-17.md
 
 /sessions
+# the test server's cache (says where this computer is)
+.wrangler/

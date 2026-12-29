@@ -232,7 +232,7 @@ export async function render(view) {
           : `<button type="button" class="btn sm" data-pause title="The games in progress finish first">Pause</button>`}
           <button type="button" class="btn sm" data-cancel>${icon('close', 'sm')} Cancel</button></span></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="small dim">${st.gamesDone} of ${gamesWord(st.gamesTotal)} · ${minutes(elapsed)} elapsed${st.gamesDone ? ` · about ${minutes(left)} left` : ''}. You can leave this screen; it keeps running. Closing Proliferate stops it and saves the finished games.</div>`
+      <div class="small dim">${st.gamesDone} of ${gamesWord(st.gamesTotal)} · ${minutes(elapsed)} elapsed${st.gamesDone ? ` · about ${minutes(left)} left` : ''}. You can leave this screen; it keeps running. Closing Nenuco stops it and saves the finished games.</div>`
       : `
       ${champ ? `<div class="champ">${icon('star')}<div><div class="small dim">Tournament winner (final table)</div><b style="font-size:18px">${esc(champ)}</b></div></div>` : ''}
       <div class="row between"><b>${st.status === 'cancelled' ? 'Cancelled' : st.status === 'error' ? 'Stopped by an error' : 'Finished'} · ${st.decks} decks · ${st.status === 'done' ? gamesWord(st.gamesCounted ?? st.gamesDone) : `${st.gamesCounted ?? st.gamesDone} of ${gamesWord(st.gamesTotal)}`}</b>

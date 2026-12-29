@@ -43,6 +43,7 @@ public class LiveTests {
         // 2026-12-17: the project's release.properties says online=off (the public build). The online / network tests run
         // with online play forced on (Release.onlineEnabled); HouseRulesTests.onlineOff sets "off" for its own duration.
         if (System.getProperty("proliferate.online") == null) System.setProperty("proliferate.online", "on");
+        if (System.getProperty("proliferate.meeting") == null) System.setProperty("proliferate.meeting", "");   // (0.8.5: no test talks to the real meeting point)
         LiveGame.initForge();
         if (only.contains("e8Probe")) run("e8Probe", only, E8Probe::run);
         run("liveDemoVsAi", only, LiveTests::liveDemoVsAi);
@@ -169,6 +170,9 @@ public class LiveTests {
         run("konradMindcrank", only, RepeatsTests::konradMindcrank);   // fb-0321
         run("plainBoard", only, RepeatsTests::plainBoard);   // fb-0263
         run("swarmAnswer", only, RepeatsTests::swarmAnswer);
+        for (var t : CollectionTests.ALL.entrySet()) run(t.getKey(), only, t.getValue()::run);   // My Collection (CollectionTests: needs no Forge; CollectionForgeTests)
+        run("collectionForgeCards", only, CollectionForgeTests::cards);
+        run("collectionServer", only, CollectionForgeTests::server);
         run("countersWithoutPlayer", only, CountersTargetTests::countersWithoutPlayer);   // Shadrix Silverquill without a target player
         run("controlCircle", only, CountersTargetTests::controlCircle);
         run("halvesGone", only, CountersTargetTests::halvesGone);
@@ -315,6 +319,13 @@ public class LiveTests {
         run("onlineRelayLimits", only, OnlineTests::relayLimits);   // R15 live-friends: relay traffic budget, addresses
         run("p2pTunnel", only, P2pTests::tunnel);
         run("gameCode", only, MeetTests::gameCode);
+        run("friendsHidden", only, FriendsListTests::friendsHidden);   // fork: friends list, open tables
+        run("friendsList", only, FriendsListTests::friendsList);
+        run("tunnelSecrets", only, TunnelTests::secrets);
+        run("tunnelRoom", only, TunnelTests::room);
+        run("tunnelBroken", only, TunnelTests::broken);
+        run("openTables", only, FriendsListTests::openTables);
+        run("friendsKey", only, FriendsListTests::friendsKey);
         run("copyDecks", only, DeckCopyTests::copyDecks);  // fork: decks between a PC and a phone
         run("musicQueue", only, MusicTests::queue);        // fork: music together (MusicTests)
         run("musicRoom", only, MusicTests::room);
@@ -381,6 +392,7 @@ public class LiveTests {
         run("insightsCache", only, OptimizerTests::insightsCache);
         run("insightsCombos", only, OptimizerTests::insightsCombos);
         run("optimizerSynergy", only, OptimizerTests::synergyBaseline);
+        run("optimizerOwnedFirst", only, OptimizerTests::ownedFirst);   // "Cards I own first" in the Deck Lab
         // R14 lab (LabQaTests.java): Deck Lab pre-release audit regressions (docs/QA-R14/lab.md)
         run("labLadderSwaps", only, LabQaTests::ladderSwaps);
         run("labNoCommander", only, LabQaTests::noCommander);

@@ -983,7 +983,7 @@ final class InstallTests {
         // fb-0185: players closed and opened the app themselves, which never installs it: the line says so (here: a filtered GitHub)
         http.send(HttpRequest.newBuilder(URI.create(say + "junk,x")).build(), HttpResponse.BodyHandlers.discarding());
         AppUpdate.check();
-        check(AppUpdate.state.equals("ready") && AppUpdate.message.contains("Closing and opening Proliferate yourself doesn't install it"), "still ready, and says what installs it: " + AppUpdate.state + " " + AppUpdate.message);
+        check(AppUpdate.state.equals("ready") && AppUpdate.message.contains("Press \"Install\""), "still ready, and says what installs it: " + AppUpdate.state + " " + AppUpdate.message);
         http.send(HttpRequest.newBuilder(URI.create(say + "9.1.0,good")).build(), HttpResponse.BodyHandlers.discarding());
         AppUpdate.check(true);
         check(AppUpdate.state.equals("available") && AppUpdate.latest.version().equals("9.1.0"), "9.1.0 is offered instead: " + AppUpdate.state + " " + AppUpdate.message);
@@ -1000,7 +1000,7 @@ final class InstallTests {
         Path docs = Files.createTempDirectory("prolif-docs");
         var denied = new java.nio.file.AccessDeniedException(docs.resolve("decks/.Krenko.txt.saving").toString());
         String w = Notices.words(denied, docs.toFile());
-        check(w.startsWith("Not saved: Proliferate can't write to the folder") && w.contains("Windows Security") == !ProliferateMain.isMac() && !w.contains(".saving"), w);
+        check(w.startsWith("Not saved: Nenuco can't write to the folder") && w.contains("Windows Security") == !ProliferateMain.isMac() && !w.contains(".saving"), w);
         check(Notices.words(new java.nio.file.NoSuchFileException(docs.resolve(".a.txt.saving").toString()), docs.toFile()).startsWith("Not saved"), "Controlled folder access's \"no such file\"");
         check(Notices.words(new IllegalArgumentException("give the deck a name"), docs.toFile()).equals("give the deck a name"), "other errors stay as they are");
         // a finished game that can't be written: told, and kept for the next one

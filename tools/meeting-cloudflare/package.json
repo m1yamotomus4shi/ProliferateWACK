@@ -1,0 +1,16 @@
+{
+  "name": "nenuco-meeting-point",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Play with friends: friends list, invites and open tables, on Cloudflare Workers",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "wrangler deploy",
+    "serve": "node test/serve.mjs --port 7874",
+    "test": "node --test test/friends.test.mjs test/tables.test.mjs"
+  },
+  "devDependencies": { "miniflare": "5.20261217.1", "wrangler": "4.177.0", "ws": "8.23.1" }
+}

@@ -2,7 +2,7 @@
 
 Proliferate has **no account, no analytics, no ads and no tracking**. Your decks, results and settings stay on your
 computer (`Documents\Proliferate`, and `%LOCALAPPDATA%\Proliferate` for the window profile and update files) or, with the
-Android app, inside the app on your phone. This is the policy of **Proliferate: WACK Version**, an unofficial modified version.
+Android app, inside the app on your phone. This is the policy of **Nenuco The Gathering**, an unofficial modified version.
 
 ## When it uses the network
 
@@ -16,7 +16,9 @@ Android app, inside the app on your phone. This is the policy of **Proliferate: 
 | App updates (Android) | the same | the same; the phone asks for the Android app only, and Android asks you before it installs it | the same |
 | Card updates (PC) | `api.github.com`, `raw.githubusercontent.com` (Forge's public repository) | a check every few hours; new cards install by themselves unless you turn that off in Settings > Card updates | nothing but the requests |
 | Play with friends | your friends' computers on your home network, the relay set in Online rooms, or (with "Let friends join over the internet") your friends' computers over the internet | only while you host or join a room | the game, room code, player names you typed, the decks used, and your Proliferate version (so both sides can tell when one needs an update) |
-| Direct connections with game codes | `ntfy.sh`; STUN servers of Google and Cloudflare | when you open a room for friends anywhere, or join one with a game code | the connection details, encrypted with the game code; your public internet address (that is what STUN answers) |
+| Games with a game code | a small program of this project on Cloudflare (`workers.dev`) | while you have a room open for friends anywhere, or are in one | everything the players' apps say to each other, encrypted between them: the program can't read it. It sees a room number made from the game code, how much is said, and your internet address (to stop flooding). It keeps none of it, only a count of the day's messages |
+| Direct connections with game codes (the backup way) | `ntfy.sh`; STUN servers of Google and Cloudflare; the other players | `ntfy.sh`: when you open a room for friends anywhere; the rest only when a friend can't get through the program above | the connection details, encrypted with the game code; your public internet address (that is what STUN answers) |
+| Friends list, invites, open tables (only in versions with a Friends page) | a small program of this project on Cloudflare (`workers.dev`) | from the first time you open the Friends page, while the app is open | your name, your friend code, whether you are in a game, your friends' and blocked friend codes, invites, your open table, and with a request to join your deck's bracket and commander. It is kept in memory while you are connected, never stored; Cloudflare carries the connection and sees your internet address |
 | TURN server (optional) | the server the host typed in Connection settings | only when a direct connection fails | the encrypted game traffic between host and friend |
 | Copy decks between a PC and a phone | your other device directly; `ntfy.sh` and the STUN servers above to find it | only when you press Copy to phone / Copy from PC | your deck lists, encrypted, only to the device that types the code; `ntfy.sh` sees only unreadable connection details |
 | Music together | `www.youtube.com` (a song's title, when you add it), `www.youtube-nocookie.com` (YouTube's player) | only when you add a song or press Listen along | what YouTube receives from any embedded video, including your internet address |
@@ -33,6 +35,15 @@ in front), staying awake (the same), vibration (when you're hit), and installing
 files, contacts, location, camera or microphone. If Android's backup is on, your decks, settings and results are part of
 your phone's backup in your Google account, like those of other apps; you can turn that off in Android's settings.
 Uninstalling the app deletes its data from the phone.
+
+**Friends and open tables.** Your friend code comes from a key made on your computer (`friends` in `%LOCALAPPDATA%\Proliferate`), which never
+leaves it. Games with people from the open list always go through the program on Cloudflare, so you and they never learn each other's
+internet address. With friends the apps connect directly only when that program can't be reached; then each learns the
+other's. A table is only on the list while you switch on **Anyone may ask to join**.
+
+**What the encryption means.** Both sides prove that they know the game code, and every connection gets keys of its own that
+are thrown away afterwards. Whoever runs the program could see that two internet addresses play together and how much they
+say, but not what. Somebody you gave the game code to can join your room: share it only with people you trust.
 
 **Online rooms and the relay.** Game messages through a relay are not end-to-end encrypted: whoever runs the relay
 could read what passes through it, including the deck lists sent in the lobby, the player names and each player's

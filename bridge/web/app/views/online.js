@@ -12,6 +12,7 @@ import { mountGame, gameMounted, gameDone, gameState, lastWs } from '../common/g
 import { QUICK_CHAT, chatLine, guestTarget, cleanRelay, connectLobby, rememberSeat, seatLine, bracketBadge, savedNames, watchersLine } from '../common/lobby.js';
 import { guestCodes, hostCodes } from '../common/p2p.js';   // fork: connect with codes
 import { showMusic, endMusic, musicTrouble, hostMusic } from '../common/musicbox.js';   // fork: music together
+import { friendsPage, hostFriends } from './friends.js';   // fork: friends list and open tables
 import { guest, inRoom, paintRoomBar } from '../common/room.js';   // fork: the room stays while you look at your decks
 import { qrSvg } from '../common/qr.js';            // R21 connect: the invite as a QR code (made here, no outside service)
 import { androidApp } from '../common/platform.js';   // R21 connect: "this phone" wording when the phone app hosts
@@ -52,7 +53,7 @@ export async function render(view, params = {}) {
       <div><div class="eyebrow">Multiplayer</div><h1>Play with friends</h1>
         <p>One of you hosts, the others join with a code. Everyone brings their own deck; an AI takes any empty seat, and more friends can come in to watch.</p></div>
       <div class="actions"><a class="btn" href="#/history">Your games</a><button type="button" class="btn" id="olLooks">Your look</button><div class="seg" role="tablist" aria-label="Host or join">
-        <button type="button" role="tab" data-tab="host">Host a game</button><button type="button" role="tab" data-tab="join">Join a game</button></div></div>
+        <button type="button" role="tab" data-tab="host">Host a game</button><button type="button" role="tab" data-tab="join">Join a game</button><button type="button" role="tab" data-tab="friends" hidden>Friends</button></div></div>
     </div>
     <div id="olBody"></div>
     <details class="panel ol-settings" id="olConn"><summary><b>Connection settings</b> <span class="dim small">· only if friends can't connect</span></summary>
@@ -68,7 +69,7 @@ export async function render(view, params = {}) {
     <details class="ol-settings" id="olTurn">
       <summary><b>Connection help (optional)</b> <span class="dim small" id="olTurnState"></span></summary>
       <div class="ol-set-body">
-        <p class="small dim">Game codes connect you and your friends directly. Some networks block that. A TURN server then passes the traffic on; it can't read it. Only the host needs one, and it's only used when a direct connection fails.</p>
+        <p class="small dim">${info.meeting ? 'Only for the backup way: when the meeting point can’t be reached, game codes connect you and your friends directly.' : 'Game codes connect you and your friends directly.'} Some networks block that. A TURN server then passes the traffic on; it can't read it. Only the host needs one, and it's only used when a direct connection fails.</p>
         <label class="field">TURN address<input type="text" id="olTurnUrl" placeholder="turn:turn.example.org:3478" spellcheck="false" autocomplete="off"></label>
         <label class="field">User name<input type="text" id="olTurnUser" spellcheck="false" autocomplete="off"></label>
         <label class="field">Password<input type="password" id="olTurnPass" autocomplete="off"></label>
@@ -87,7 +88,7 @@ export async function render(view, params = {}) {
     // answer (busy, restarting) says so and offers Try again (it read "needs a newer server: Can't reach the server")
     if (!view.isConnected) return stopShort;
     const old = e && e.kind === 'missing';
-    body.innerHTML = `<div class="notice bad">${icon('warn')}<div>${old ? 'Play with friends needs a newer version of Proliferate.' : esc(e.message)}
+    body.innerHTML = `<div class="notice bad">${icon('warn')}<div>${old ? 'Play with friends needs a newer version of Nenuco.' : esc(e.message)}
       ${old ? '' : '<div style="margin-top:8px"><button type="button" class="btn sm" id="olRetry">Try again</button></div>'}</div></div>`;
     $('#olSettings').hidden = true;   // its buttons are wired only once the server has answered
     const retry = body.querySelector('#olRetry');
@@ -168,11 +169,24 @@ export async function render(view, params = {}) {
     else { tab = 'join'; opts.join = String(params.join).slice(0, 200); saveOpts(opts); }
   }
   if (params && params.tab === 'join' && !info.hosting) tab = 'join';   // fork: Home's "Join a game"
+  // fork: friends list and open tables, only in a build that has a meeting point
+  let endFriends = null, takeInvite = '';
+  if (info.meeting) {
+    view.querySelector('[data-tab="friends"]').hidden = false;
+    if (params && (params.tab === 'friends' || params.invite)) {
+      if (info.hosting || lobby || (saved && saved.url)) { if (params.invite) toast(info.hosting ? 'Close your room first, then join the other game.' : 'Leave this room first, then join the other game.'); }
+      else { tab = 'friends'; takeInvite = String(params.invite || ''); }
+    }
+  }
+  const openFriends = () => friendsPage({ body, name: opts.name || '', setName: n => { opts.name = n; saveOpts(opts); }, deck: opts.deck || '', setDeck: v => { opts.deck = v; saveOpts(opts); },
+    deckOptions, specOf, alive: () => alive && tab === 'friends' && !lobby, take: takeInvite, join: (code, err, button, stranger) => joinByCode(code, opts.name || 'Friend', err, button, false, stranger) });
   tabs.forEach(b => b.onclick = () => { if (lobby || (tab === 'host' && info.hosting)) { toast(tab === 'host' ? 'Close your room first.' : 'Leave the room first.'); return; } tab = b.dataset.tab; renderTab(); });
   function renderTab() {
     tabs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     clearInterval(poll); poll = 0;
-    if (tab === 'host') info.hosting ? hostLobby() : hostSetup();
+    if (endFriends) { endFriends(); endFriends = null; }   // fork
+    if (tab === 'friends' && !lobby) { withBrackets = true; endFriends = openFriends(); takeInvite = ''; }
+    else if (tab === 'host') info.hosting ? hostLobby() : hostSetup();
     else if (lobby) guestLobbyView(); else joinSetup();
   }
 
@@ -180,12 +194,12 @@ export async function render(view, params = {}) {
   const gameCode = v => { const c = String(v || '').replace(/[\s-]/g, '').toUpperCase(); return /^[A-HJKMNP-TV-Z2-9]{12}$/.test(c) ? c : ''; };
 
   /** Connects by game code, then joins the room at this computer's end of the connection. */
-  async function joinByCode(code, name, err, button, watch) {
+  async function joinByCode(code, name, err, button, watch, stranger = false) {
     const say = (text, bad) => { err.innerHTML = bad ? `<div class="notice bad">${icon('warn')}<div>${esc(text)}</div></div>` : `<div class="row dim"><span class="spinner"></span> ${esc(text)}</div>`; };
     button.disabled = true;
     say('Finding your host…');
     try {
-      let s = await post('/api/online/meet/join', { game: code });
+      let s = await post('/api/online/meet/join', { game: code, stranger });
       for (let i = 0; i < 100 && s && s.ok !== false; i++) {
         if (!alive || !err.isConnected) { post('/api/online/meet/leave', {}).catch(() => {}); return; }
         if (s.state === 'connected') { const t = guestTarget(s.invite, ''); startGuest(t.url, t.code, name, '', watch); return; }
@@ -303,6 +317,7 @@ export async function render(view, params = {}) {
   function noteRoom(v) {
     const names = (v.seats || []).filter(s => s.kind === 'friend' && s.name).map(s => s.name).slice(0, 5), meet = (v.meet && v.meet.code) || '';
     const was = opts.last || {};
+    if (v.strangers) { if (opts.last) { delete opts.last; saveOpts(opts); } return; }   // people from the open list know this code: the next room gets a new one
     if (v.resume || (was.meet === meet && (!names.length || String(was.names) === String(names)))) return;
     opts.last = { meet, names: names.length ? names : was.meet === meet ? was.names || [] : [] };
     saveOpts(opts);
@@ -331,7 +346,7 @@ export async function render(view, params = {}) {
         </section>
         <section class="panel" aria-labelledby="h-olh2">
           <div class="panel-title"><h2 id="h-olh2"><span class="step-num">2</span>Where friends join from</h2></div>
-          <label class="ol-check"><input type="checkbox" id="olMeet" ${opts.meet !== false ? 'checked' : ''}><span><b>Friends anywhere</b> · you get a game code; they type it in. Nothing to set up. The connection details are passed along, encrypted, by ntfy.sh (a free public service).</span></label>
+          <label class="ol-check"><input type="checkbox" id="olMeet" ${opts.meet !== false ? 'checked' : ''}><span><b>Friends anywhere</b> · you get a game code; they type it in. ${info.meeting ? 'Nothing to set up: no open ports, no router settings. The game goes through this project’s server on Cloudflare, encrypted between you and your friends.' : 'Nothing to set up. The connection details are passed along, encrypted, by ntfy.sh (a free public service).'}</span></label>
           <details class="ol-more"><summary class="small">Other ways to join</summary>
           <label class="ol-check"><input type="checkbox" id="olLan" ${opts.lan !== false ? 'checked' : ''}><span><b>Home network</b> · friends on the same Wi-Fi or router. They type your address (shown after you open the room).</span></label>
           <label class="ol-check"><input type="checkbox" id="olOnline" ${relayOn && opts.online !== false ? 'checked' : ''} ${relayOn ? '' : 'disabled'}><span><b>Online</b> · friends anywhere, with just the room code. ${relayOn ? 'Goes through the relay; no port forwarding.' : '<span class="ol-off">Off: no relay server is set up (see Online rooms below).</span>'}</span></label>
@@ -342,7 +357,7 @@ export async function render(view, params = {}) {
           <label class="ol-check"><input type="checkbox" id="olHouse" ${hostHouse ? 'checked' : ''}><span><b>House rules: Allow banned cards</b> · everyone's own deck may use cards from the banned list (Rule 0). Friends see it in the lobby before they ready up. AI seats keep legal decks. Off again for every new room.</span></label><!-- 2026-12-17: only the host sets it; never saved -->
           <div class="row" style="margin-top:12px"><span class="small dim">AI difficulty</span>
             <div class="seg" role="group" aria-label="AI difficulty"><button type="button" data-ai="std">Standard</button><button type="button" data-ai="strong" title="Forge's look-ahead AI: finds better lines, takes longer to act">Strong</button></div></div><!-- R19 screens: same tooltip as Play setup -->
-          <p class="small dim" style="margin-top:14px">Keep Proliferate open until the game ends. If it closes, you can continue from the last turn. Your ${onAndroid() ? 'phone' : DEV} runs it. If a friend drops, the game waits; at the table you can let the AI play for them until they're back.</p>
+          <p class="small dim" style="margin-top:14px">Keep Nenuco open until the game ends. If it closes, you can continue from the last turn. Your ${onAndroid() ? 'phone' : DEV} runs it. If a friend drops, the game waits; at the table you can let the AI play for them until they're back.</p>
           <div class="row" style="margin-top:16px"><button type="button" class="btn primary" id="olOpen">${icon('users', 'sm')} Open the room</button></div>
           <div id="olHostErr" style="margin-top:12px"></div>
         </section>
@@ -436,6 +451,7 @@ export async function render(view, params = {}) {
           <div class="ol-list" id="olList"></div>
           <div class="row ol-seatbar" id="olSeatBar"><button type="button" class="btn sm" data-add="friend">${icon('plus', 'sm')} Friend seat</button><button type="button" class="btn sm" data-add="ai">${icon('plus', 'sm')} AI seat</button><span class="dim small" id="olSeatCount"></span></div>
           <div id="olWatchers"></div><!-- fork: who watches -->
+          <div id="olFriends"></div><!-- fork: invites, and who asks at the door -->
           <div id="olHDeck" class="ol-hdeck"><!-- fork: the host's deck, while the room is open -->
             <label class="field">Your deck<select id="olHDeckSel">${deckOptions(opts.deck || '')}</select></label>${bracketBox}
             <div class="row" style="margin-top:8px"><button type="button" class="btn sm ghost" id="olHEdit" title="Opens it in the Deck Lab. Your room stays open.">${icon('lab', 'sm')} Edit this deck</button><span class="small ol-bad" id="olHDeckErr" role="status"></span></div></div>
@@ -454,19 +470,20 @@ export async function render(view, params = {}) {
     let shareWhat = null;   // R29 screens: what "Share invite" sends (phone)
     body.querySelector('#olShare').onclick = async () => {
       if (!shareWhat) return;
-      const lines = [`Join my Proliferate game: room ${shareWhat.code}`];
+      const lines = [`Join my Nenuco game: room ${shareWhat.code}`];
       if (shareWhat.online) lines.push(`Online: type the code ${shareWhat.code} in Play with friends › Join.`);
       if (shareWhat.invite) lines.push(`Same Wi-Fi: ${shareWhat.invite}`);
       if (shareWhat.link) lines.push(`Without the app: ${shareWhat.link}`);
       const text = lines.join('\n');
       const host = window.ProliferateHost;
       try {
-        if (host && typeof host.share === 'function') { host.share('Proliferate invite', text); return; }
-        if (navigator.share) { await navigator.share({ title: 'Proliferate invite', text }); return; }
+        if (host && typeof host.share === 'function') { host.share('Nenuco invite', text); return; }
+        if (navigator.share) { await navigator.share({ title: 'Nenuco invite', text }); return; }
         await navigator.clipboard.writeText(text); toast('Invite copied');
       } catch (e) { if (!e || e.name !== 'AbortError') toast('Could not share: copy the code instead.', 'bad'); }
     };
     hostCodes(body.querySelector('#olCodes'));
+    const setFriends = info.meeting ? hostFriends(body.querySelector('#olFriends'), opts.name || 'Host', () => alive) : null;   // fork
     const chat = chatBox(body.querySelector('#olChat'), text => post('/api/online/chat', { text }).then(paint).catch(e => toast(e.message, 'bad')));
     // fork: seats while the room is open: the number of AIs, who has a seat and who watches
     const seatCall = async (path, req) => {
@@ -574,9 +591,9 @@ export async function render(view, params = {}) {
         if (v.lan.error) w.push(`<div class="notice bad">${icon('warn')}<div>${esc(v.lan.error)}</div></div>`);
         else if (v.lan.invite) w.push(`<div class="ol-where"><div class="ol-where-h">${icon('home', 'sm')} Home network</div>
             ${lanQr(v.lan.link)}<div class="ol-copy"><code>${esc(v.lan.invite)}</code><button type="button" class="btn sm" data-copy="${esc(v.lan.invite)}">Copy</button></div>
-            <p class="small dim ol-lan-help">${v.lan.discovery === 'on' ? 'Friends on your Wi-Fi see this game under <b>Play with friends › Join › Games on your Wi-Fi</b> and join with one tap, or type this invite there' : 'Friends on your Wi-Fi type this in <b>Play with friends › Join</b>'}, on a PC or in the Proliferate phone app. Without Proliferate they can open <code>${esc(v.lan.link)}</code> in a browser${v.lan.link ? ', or scan the QR code with a phone camera' : ''}.
+            <p class="small dim ol-lan-help">${v.lan.discovery === 'on' ? 'Friends on your Wi-Fi see this game under <b>Play with friends › Join › Games on your Wi-Fi</b> and join with one tap, or type this invite there' : 'Friends on your Wi-Fi type this in <b>Play with friends › Join</b>'}, on a PC or in the Nenuco phone app. Without Nenuco they can open <code>${esc(v.lan.link)}</code> in a browser${v.lan.link ? ', or scan the QR code with a phone camera' : ''}.
             ${(v.lan.addresses || []).length > 1 ? `Other addresses of this ${onAndroid() ? 'phone' : 'PC'}: ${v.lan.addresses.slice(1).map(a => `<code>${esc(a)}</code>`).join(' ')}.` : ''}
-            ${onAndroid() ? 'Your friends must be on the same Wi-Fi as this phone.' : (document.documentElement.classList.contains('mac') ? 'Your Mac may ask whether Proliferate may find devices on your local network: allow it.' : 'Windows may ask whether Proliferate may use the network: allow it on <b>private</b> networks.')}</p></div>`);
+            ${onAndroid() ? 'Your friends must be on the same Wi-Fi as this phone.' : (document.documentElement.classList.contains('mac') ? 'Your Mac may ask whether Nenuco may find devices on your local network: allow it.' : 'Windows may ask whether Nenuco may use the network: allow it on <b>private</b> networks.')}</p></div>`);
         else w.push(`<div class="notice">${icon('warn')}<div>This ${onAndroid() ? 'phone' : 'PC'} has no home-network address right now. Is it connected to Wi-Fi${onAndroid() ? '' : ' or a router'}?</div></div>`);
         // R15 live-friends (S8): Tailscale addresses (100.x) are not "home network" to Java, so they were never shown
         // (only while the friends' port listens on every network card: a failed port or a 127.0.0.1-only test bind can't be reached)
@@ -585,7 +602,7 @@ export async function render(view, params = {}) {
           const inv = `${ts}:${v.lan.port || info.lanPort}/${v.code}`;
           w.push(`<div class="ol-where ol-ts"><div class="ol-where-h">${icon('external', 'sm')} Tailscale</div>
             <div class="ol-copy"><code>${esc(inv)}</code><button type="button" class="btn sm" data-copy="${esc(inv)}">Copy</button></div>
-            <p class="small dim">Friends in another house who share your Tailscale network join with this.${onAndroid() ? '' : (document.documentElement.classList.contains('mac') ? " If they can't connect, check that your Mac's firewall (System Settings > Network > Firewall) lets Proliferate's Java accept connections." : " If they can't connect, allow Proliferate's Java on <b>public</b> networks in Windows Firewall.")}</p></div>`);
+            <p class="small dim">Friends in another house who share your Tailscale network join with this.${onAndroid() ? '' : (document.documentElement.classList.contains('mac') ? " If they can't connect, check that your Mac's firewall (System Settings > Network > Firewall) lets Nenuco's Java accept connections." : " If they can't connect, allow Nenuco's Java on <b>public</b> networks in Windows Firewall.")}</p></div>`);
         } else if (!(v.online && v.online.enabled) && !(v.internet && v.internet.enabled)) {
           w.push(`<p class="small dim ol-ts">Friends in another house? Until online codes are set up, both of you can install Tailscale (free, tailscale.com); its address (100.x.x.x) then shows here.</p>`);
         }
@@ -646,6 +663,7 @@ export async function render(view, params = {}) {
       startBtn.hidden = !!v.started;
       shareWhat = { code: game || v.code, invite: (v.lan && v.lan.invite) || (v.internet && v.internet.invite) || '', link: (v.lan && v.lan.link) || '', online: !!(v.online && v.online.enabled && v.online.status === 'ready') };
       body.querySelector('#olBack').hidden = !v.started;
+      if (setFriends) setFriends(v);   // fork
       chat.set(v.chat || []);
     }
     async function refresh() { try { paint(await get('/api/online/lobby')); } catch { /* next poll */ } }
@@ -660,8 +678,8 @@ export async function render(view, params = {}) {
       let inner = '';
       if (st === 'opening') inner = `<p class="small ol-net-note"><span class="spinner"></span><span>Asking your router to let friends in…</span></p>`;   // R17 finish: aligned like the notes below
       else if (st === 'ready' && n.invite) inner = `<div class="ol-copy"><code>${esc(n.invite)}</code><button type="button" class="btn sm" data-copy="${esc(n.invite)}">Copy</button></div>
-          <p class="small dim">Friends can join with this invite: they paste it in <b>Play with friends › Join</b>. Without Proliferate they can open <code>${esc(n.link)}</code> in a browser.
-          ${onAndroid() ? '' : (document.documentElement.classList.contains('mac') ? 'The first time, your Mac may ask whether Proliferate may use the network: allow it.' : 'The first time, Windows may ask whether Proliferate may use the network: allow it.')}</p>`;
+          <p class="small dim">Friends can join with this invite: they paste it in <b>Play with friends › Join</b>. Without Nenuco they can open <code>${esc(n.link)}</code> in a browser.
+          ${onAndroid() ? '' : (document.documentElement.classList.contains('mac') ? 'The first time, your Mac may ask whether Nenuco may use the network: allow it.' : 'The first time, Windows may ask whether Nenuco may use the network: allow it.')}</p>`;
       // R17 finish: these three are advice, not failures of the app: dim text with a warn icon instead of red
       else if (st === 'refused') inner = `<p class="small ol-net-note">${icon('warn', 'sm')}<span>Your router didn't allow it. Turn on UPnP in your router, forward port ${esc(String(port))}, or use Tailscale.</span></p>${retry}`;
       else if (st === 'noRouter') inner = `<p class="small ol-net-note">${icon('warn', 'sm')}<span>Your router didn't answer, so friends can't reach this ${onAndroid() ? 'phone' : DEV} directly. Turn on UPnP in your router, forward port ${esc(String(port))}, or use Tailscale.</span></p>${retry}`;
@@ -728,7 +746,7 @@ export async function render(view, params = {}) {
         badges.push(`<span class="chip ${idle ? 'ol-warn' : 'ol-wait'}" title="${idle ? 'Not answering for a while: you can remove them from the game' : 'The game is waiting for their decision'}">${idle ? icon('warn', 'sm') + ' Idle' : 'Deciding'} ${Math.floor(s.deciding / 60)}:${String(s.deciding % 60).padStart(2, '0')}</span>`);
       }
       // R15 live-friends (M3): a friend on another app version (same protocol, so they can play)
-      if (s.app && info.appVersion && s.app !== info.appVersion) badges.push(`<span class="chip ol-warn" title="You have Proliferate ${esc(info.appVersion)}">Proliferate ${esc(s.app)}</span>`);
+      if (s.app && info.appVersion && s.app !== info.appVersion) badges.push(`<span class="chip ol-warn" title="You have Nenuco ${esc(info.appVersion)}">Nenuco ${esc(s.app)}</span>`);
       // R16 upnp: internet; fork: and how good the connection is
       const via = !s.via ? '' : s.via === 'online' ? 'Online' : s.via === 'internet' ? 'Internet' : 'Home network', g = typeof s.ms !== 'number' || s.inGame ? -1 : s.ms < 150 ? 0 : s.ms < 400 ? 1 : 2;
       if (via || g >= 0) badges.push(`<span class="chip ${['', 'ol-good', '', 'ol-warn'][g + 1]}"${g < 0 ? '' : ` title="A message to them and back takes ${s.ms} ms.${g < 2 ? '' : ' Every action will take a moment: a cable instead of Wi-Fi, or another network, often helps'}"`}>${g < 0 ? via : `${['Good', 'OK', 'Slow'][g]} connection · ${s.ms} ms`}</span>`);
@@ -782,7 +800,7 @@ export async function render(view, params = {}) {
             <div id="olLanList" aria-live="polite"><p class="small dim">Looking for games on your Wi-Fi…</p></div></div>
         </section>
         <section class="panel ol-help" data-m-fold aria-labelledby="h-olhow"><div class="panel-title"><h2 id="h-olhow">How it works</h2></div>
-          <ol class="small dim"><li>Your host opens a room and sends you the game code.</li><li>You pick one of your decks; its list goes to the host's Proliferate, which checks it.</li>
+          <ol class="small dim"><li>Your host opens a room and sends you the game code.</li><li>You pick one of your decks; its list goes to the host's Nenuco, which checks it.</li>
           <li>When everyone is ready the host starts. You see only your own hand; Forge on the host's PC or phone runs every rule.</li>
           <li><b>Just watch</b> takes no seat: you see the boards and can ping cards, also when a game is already running.</li></ol></section>
       </div>`;
@@ -834,7 +852,7 @@ export async function render(view, params = {}) {
       box.innerHTML = `<ul class="ol-lan-list">${games.map(g => {
         const what = [g.format === 'constructed' ? 'Constructed' : 'Commander',
           g.started ? 'playing now' : g.open ? `${g.open} seat${g.open === 1 ? '' : 's'} open` : 'no open seat'].join(' · ');
-        const off = !g.compatible ? 'needs the same Proliferate version' : '', seat = g.open && !g.started;
+        const off = !g.compatible ? 'needs the same Nenuco version' : '', seat = g.open && !g.started;
         return `<li><span class="ol-lan-who"><b>${esc(g.name)}</b><span class="small dim">${esc(what)}${off ? ' · ' + esc(off) : ''} · <code>${esc(g.invite)}</code></span></span>
           ${g.watch && !off ? `<button type="button" class="btn sm${seat ? '' : ' primary'}" data-inv="${esc(g.invite)}" data-watch="1">${icon('eye', 'sm')} Watch</button>` : ''}
           ${seat || !g.watch ? `<button type="button" class="btn sm primary" data-inv="${esc(g.invite)}" ${off ? 'disabled' : ''}>${icon('users', 'sm')} Join</button>` : ''}</li>`;
@@ -983,7 +1001,7 @@ export async function render(view, params = {}) {
           <div class="panel-title"><h2><span class="step-num">2</span>Ready?</h2></div>
           <div class="row ol-g-row"><button type="button" class="btn primary" id="olGReady">I'm ready</button><button type="button" class="btn" id="olGBack" hidden>${icon('swords', 'sm')} Back to the game</button>
             <span class="spacer"></span><button type="button" class="btn" id="olGToWatch" title="Gives up your seat; you see the boards, never a hand" hidden>${icon('eye', 'sm')} Just watch</button><button type="button" class="btn danger" id="olGLeave">Leave</button></div>
-          <p class="small dim" style="margin-top:12px">Your deck list is sent to the host's Proliferate when you press <b>Use this deck</b>. Your look and your proxies go along; nothing else from your ${onAndroid() ? 'phone' : DEV} is shared.</p>
+          <p class="small dim" style="margin-top:12px">Your deck list is sent to the host's Nenuco when you press <b>Use this deck</b>. Your look and your proxies go along; nothing else from your ${onAndroid() ? 'phone' : DEV} is shared.</p>
         </section>
       </div>`;
     if (gState.url.startsWith('ws://127.0.0.1:')) {
@@ -1100,6 +1118,7 @@ export async function render(view, params = {}) {
   if (!lobby && saved && saved.url && !info.hosting) startGuest(saved.url, saved.code, saved.name || opts.name || 'Friend', saved.key || '', !!saved.watch);
 
   return () => {
+    if (endFriends) { endFriends(); endFriends = null; }   // fork
     alive = false;
     stopShort();
     clearInterval(poll);

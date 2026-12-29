@@ -105,7 +105,8 @@ final class OptimizerPool {
     private static volatile String loadError;
 
     /** Loads Forge's Commander deck data and precons once (a few seconds); false if the deck data is missing. */
-    static synchronized boolean load() {
+    static boolean load() { return stats != null || loadNow(); }   // read once, then nobody waits for the lock
+    private static synchronized boolean loadNow() {
         if (stats != null) return true;
         if (loadError != null) return false;
         try {
@@ -208,6 +209,12 @@ final class OptimizerPool {
     }
 
     /** R13: the same-colour-identity baseline share of a card (see the class comment). */
+
+    /** How many known decks this commander leads: how well known it is. 0 = nobody knows. */
+    static int most(String commander) {
+        if (!load()) return 0;
+        return stats.n.getOrDefault(commander, 0);
+    }
     static double baseline(String card, int identity) {
         if (!load()) return 0;
         return stats.base(card, identity & 31);

@@ -19,5 +19,5 @@ New-Item -ItemType Directory -Force $OutDir | Out-Null
 $t = [Diagnostics.Stopwatch]::StartNew()
 & $iscc /Qp "/DAppVersion=$version" "/DRepo=$repo" "/DRoot=$root" "/DApp=$App" "/DOutDir=$OutDir" (Join-Path $PSScriptRoot "installer.iss")
 if ($LASTEXITCODE) { throw "Inno Setup failed (exit code $LASTEXITCODE)" }
-$exe = Get-Item (Join-Path $OutDir "Proliferate WACK-$version.exe")
+$exe = Get-Item (Join-Path $OutDir "Nenuco The Gathering-$version.exe")
 "{0}  {1} MB in {2} s  SHA256 {3}" -f $exe.Name, [math]::Round($exe.Length / 1MB), [int]$t.Elapsed.TotalSeconds, (Get-FileHash $exe.FullName).Hash

@@ -15,8 +15,8 @@ import java.util.Arrays;
 final class FilesReplaced {
     private FilesReplaced() {}
 
-    static final String ID = "files-replaced", TITLE = "Proliferate's files were replaced while it was open",
-            TEXT = "Close every Proliferate window, wait half a minute, then open it again. What you change until then may not be saved.";
+    static final String ID = "files-replaced", TITLE = "Nenuco's files were replaced while it was open",
+            TEXT = "Close every Nenuco window, wait half a minute, then open it again. What you change until then may not be saved.";
     static final long EVERY = 5000;
     private static final int TAIL = 65_536;   // a jar's list of contents is at its end: another version's differs
 

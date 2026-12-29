@@ -17,5 +17,5 @@ export default async ({ eq, root }) => {
   eq('a game, a test or a tournament is asked about first', /async function restartQuietly\(n, sure\) \{\s+if \(await endsNow\(\) \|\| !sure\(\)\) return false;/.test(up), true);
   eq('nothing to press while they wait for a game to end', /cards\.pendingRestart && cards\.pendingCommit && !cards\.goesLive/.test(up), true);
   const set = fs.readFileSync(path.join(root, 'bridge/web/app/views/settings.js'), 'utf8');
-  eq('cards that wait for a newer engine are no error', [/will come with a future version of Proliferate/.test(set), /cards need'} a newer engine/.test(set)], [true, false]);
+  eq('cards that wait for a newer engine are no error', [/will come with a future version of Nenuco/.test(set), /cards need'} a newer engine/.test(set)], [true, false]);
 };

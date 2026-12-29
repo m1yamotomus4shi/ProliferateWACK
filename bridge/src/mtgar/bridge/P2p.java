@@ -31,6 +31,8 @@ import java.util.zip.*;
  * answer and the room code). Each socket is one data channel. Message on a channel: one byte (MORE, LAST or CLOSE) and
  * UTF-8 bytes, so a long game message is cut into pieces a data channel takes.
  *
+ * Since 0.8.5 the same tunnel mostly runs through the meeting point instead (Tunnel.java, tunnelFriend and tunnelled below).
+ *
  * The PC and the Android app share this file; only the WebRTC library differs (Rtc), and the socket to the room (Net).
  */
 final class P2p {
@@ -200,6 +202,33 @@ final class P2p {
         return guestInvite();
     }
 
+    /** Host: a friend came in through the meeting point and knows the game code. (Not under this class's lock: Tunnel's thread may not wait.) */
+    static void tunnelFriend(Tunnel.Pipe pipe, URI target) {
+        new Peer(true, pipe).target = target;
+    }
+
+    /** Friend: connected through the meeting point; returns the address to join, as accept(). */
+    static synchronized String tunnelled(Tunnel.Pipe pipe) throws Exception {
+        if (!pipe.room.matches("[A-Z0-9]{4,12}")) { pipe.close(); throw new IOException("That code is damaged."); }
+        if (listener == null) listener = new GuestListener();
+        if (guestPeer != null) guestPeer.close();
+        guestPeer = new Peer(false, pipe);
+        guestPeer.answered = true;
+        guestRoom = pipe.room;
+        return guestInvite();
+    }
+
+    /** Friend: left the room. The line to the meeting point goes once no page uses it any more (they may come right back to watch). */
+    static synchronized void untunnel() {
+        Peer p = guestPeer;
+        if (p != null && p.pc instanceof Tunnel.Pipe) LOOP.schedule(() -> letGo(p), 120, TimeUnit.SECONDS);
+    }
+
+    private static void letGo(Peer p) {
+        if (p.dead()) return;
+        if (p.links.isEmpty()) p.close(); else LOOP.schedule(() -> letGo(p), 20, TimeUnit.SECONDS);
+    }
+
     private static String guestInvite() {
         return "127.0.0.1:" + listener.port + "/" + guestRoom;
     }
@@ -254,6 +283,14 @@ final class P2p {
             pc = Platform.rtc().connect(servers(), onlyTurn, this);
         }
 
+        /** Through the meeting point: connected from the start. */
+        Peer(boolean host, Tunnel.Pipe pipe) {
+            this.host = host;
+            pc = pipe;
+            connection = Rtc.State.CONNECTED;
+            pipe.listen(this);
+        }
+
         boolean dead() {
             return closed || connection == Rtc.State.FAILED || connection == Rtc.State.CLOSED;
         }
@@ -285,7 +322,7 @@ final class P2p {
         @Override public void state(Rtc.State state) {
             connection = state;
             if (state == Rtc.State.FAILED || state == Rtc.State.CLOSED)
-                LOOP.execute(() -> links.forEach(l -> l.end(1001, "The direct connection was lost.")));
+                LOOP.execute(() -> links.forEach(l -> l.end(1001, "The connection was lost.")));
         }
 
         /** Host only: each data channel the friend opens is one socket to the friends' port. */
@@ -302,7 +339,7 @@ final class P2p {
         void close() {
             closed = true;
             LOOP.execute(() -> {
-                links.forEach(l -> l.end(1001, "The direct connection was closed."));
+                links.forEach(l -> l.end(1001, "The connection was closed."));
                 // a moment for the close messages to leave
                 LOOP.schedule(pc::close, 500, TimeUnit.MILLISECONDS);
             });
@@ -389,7 +426,7 @@ final class P2p {
             try {
                 channel.send(part);
             } catch (Exception e) {
-                end(1001, "The direct connection was lost.");
+                end(1001, "The connection was lost.");
             }
         }
 
@@ -400,7 +437,7 @@ final class P2p {
                 waiting.clear();
                 queued.forEach(this::put);
             } else if (channel.isClosed()) {
-                end(1001, "The direct connection was closed.");
+                end(1001, "The connection was closed.");
             }
         }
 
@@ -541,7 +578,7 @@ final class P2p {
             };
             Peer p = guestPeer;
             if (p == null || p.dead() || !p.answered || p.links.size() >= MAX_LINKS_PER_PEER) {
-                end.close(1001, "No direct connection. Swap new codes with your host.");
+                end.close(1001, "No connection to your host. Join again with the game code.");
                 return;
             }
             Link l = new Link(p, p.pc.open("ws"), MAX_FROM_HOST);

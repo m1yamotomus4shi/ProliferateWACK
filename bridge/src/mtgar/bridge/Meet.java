@@ -26,6 +26,9 @@ import java.util.concurrent.*;
  *
  * Messages: friend -> {k:"o", id, c:offer}; host -> {k:"r", id, c:reply} or {k:"e", id, m:why}.
  *
+ * Since 0.8.5, in a version with a meeting point, this is the second way: the game goes through the meeting point (Tunnel.java), and only when that
+ * can't be reached the players are introduced here and connect directly.
+ *
  * The PC and the Android app share this file.
  */
 final class Meet {
@@ -142,7 +145,7 @@ final class Meet {
             while (!closed) {
                 try {
                     Net.Response res = HTTP.send(Net.Request.get(base() + "/" + secret.topic() + "/json?since=" + since)
-                            .header("User-Agent", "Proliferate").header("Accept-Encoding", "identity").timeout(Duration.ofMillis(QUIET_MS)));
+                            .header("User-Agent", "Nenuco").header("Accept-Encoding", "identity").timeout(Duration.ofMillis(QUIET_MS)));
                     stream = res;
                     if (res.statusCode() != 200) throw new IOException("HTTP " + res.statusCode());
                     heard = System.currentTimeMillis();
@@ -177,7 +180,7 @@ final class Meet {
             try {
                 int answer;
                 try (Net.Response res = HTTP.send(Net.Request.get(base() + "/" + secret.topic()).timeout(Duration.ofSeconds(15))
-                        .header("User-Agent", "Proliferate").post(secret.seal(m)))) { answer = res.statusCode(); }
+                        .header("User-Agent", "Nenuco").post(secret.seal(m)))) { answer = res.statusCode(); }
                 if (answer == 429) throw new IOException("The game code service is busy. Wait a few minutes, or use manual codes.");
                 if (answer != 200) throw new IOException("The game code service answered " + answer + ". Use manual codes.");
             } catch (InterruptedException e) {
@@ -226,12 +229,17 @@ final class Meet {
         final Deque<Long> recent = new ArrayDeque<>();
         final ExecutorService work = Executors.newSingleThreadExecutor(r -> daemon(r, "meet-host"));
         Topic topic;
+        final Tunnel.Host line;   // the meeting point; null = this version has none
 
         Host(OnlineHost on, String room, String code) throws IOException {
             this.on = on;
             this.room = room;
             this.code = code == null || code.isEmpty() ? newCode() : code;
-            topic = new Topic(Secret.of(this.code), m -> work.execute(() -> offer(m)));
+            Secret secret = Secret.of(this.code);
+            String base = OnlineHost.cleanRelay(OnlineHost.meetingPoint());
+            int port = base == null ? 0 : on.hostView().getAsJsonObject("lan").get("port").getAsInt();
+            line = base == null ? null : new Tunnel.Host(base, Tunnel.Keys.of(secret), room, port);
+            topic = new Topic(secret, m -> work.execute(() -> offer(m)));
         }
 
         private void offer(JsonObject m) {
@@ -243,6 +251,8 @@ final class Meet {
             recent.add(now);
             try {
                 try {
+                    // strangers from the open list don't get our internet address: they come in through the meeting point
+                    if (on.strangers() && line != null) throw new IOException("Your host takes players only through the meeting point. Check your internet, and try again in a moment.");
                     String reply = P2p.api("reply", body(text(m, "c")), on.hostView()).get("code").getAsString();
                     topic.send(message("r", id, "c", reply));
                 } catch (Exception e) {
@@ -265,6 +275,7 @@ final class Meet {
     static synchronized void stopHost() {
         if (host == null) return;
         host.topic.close();
+        if (host.line != null) host.line.close();
         host.work.shutdown();
         host = null;
     }
@@ -275,7 +286,8 @@ final class Meet {
         if (h == null) return null;
         JsonObject o = new JsonObject();
         o.addProperty("code", h.code);
-        o.addProperty("status", h.topic.up ? "ready" : "connecting");
+        o.addProperty("status", h.topic.up || h.line != null && h.line.up ? "ready" : "connecting");
+        o.addProperty("via", h.line == null ? "direct" : h.line.up ? "meeting" : "connecting");
         return o;
     }
 
@@ -284,11 +296,15 @@ final class Meet {
     private static final class Guest {
         final String code;
         final Secret secret;
+        final boolean only;            // through the meeting point or not at all
+        private boolean tunnel;        // the way that worked last
+        private long lostAt;
         volatile String state = "connecting", invite = "", error = "";
         volatile boolean stopped;
 
-        Guest(String code) throws IOException {
+        Guest(String code, boolean only) throws IOException {
             this.code = code;
+            this.only = only;
             this.secret = Secret.of(code);
             daemon(this::run, "meet-guest").start();
         }
@@ -302,6 +318,7 @@ final class Meet {
                     once = true;
                     state = "connected";
                     while (!stopped && !"failed".equals(p2pState())) Thread.sleep(2000);
+                    lostAt = System.currentTimeMillis();
                     if (!stopped) state = "reconnecting";
                 } catch (InterruptedException e) {
                     return;
@@ -313,12 +330,30 @@ final class Meet {
                         return;
                     }
                     state = "reconnecting";
-                    try { Thread.sleep(15_000); } catch (InterruptedException x) { return; }
+                    try { Thread.sleep(patient() ? 3000 : 15_000); } catch (InterruptedException x) { return; }
                 }
             }
         }
 
+        /** The host's line is mostly back within seconds: no other way is tried in the first minute. */
+        private boolean patient() { return tunnel && System.currentTimeMillis() - lostAt < 60_000; }
+
         private void connect() throws Exception {
+            String base = OnlineHost.cleanRelay(OnlineHost.meetingPoint());
+            if (base != null) {
+                try {
+                    Tunnel.Pipe pipe = Tunnel.join(base, Tunnel.Keys.of(secret));
+                    if (stopped) { pipe.close(); return; }
+                    invite = P2p.tunnelled(pipe);
+                    tunnel = true;
+                    return;
+                } catch (IOException e) {
+                    if (only || patient()) throw e;
+                    System.err.println("Game code: not through the meeting point (" + e.getMessage() + "); trying a direct connection");
+                }
+            }
+            if (stopped) return;
+            tunnel = false;
             String id = Long.toHexString(RANDOM.nextLong());
             String offer = P2p.api("invite", null, null).get("code").getAsString();
             CompletableFuture<JsonObject> answer = new CompletableFuture<>();
@@ -353,14 +388,15 @@ final class Meet {
         }
     }
 
-    static synchronized void join(String code) throws IOException {
+    /** only = through the meeting point or not at all: the host is a stranger and must not learn our internet address. */
+    static synchronized void join(String code, boolean only) throws IOException {
         leave();
-        guest = new Guest(code);
+        guest = new Guest(code, only && OnlineHost.hasMeetingPoint());
         Platform.hold("guest", true);   // 0.7.0: a phone stays in the room with another app in front
     }
 
     static synchronized void leave() {
-        if (guest != null) guest.stopped = true;
+        if (guest != null) { guest.stopped = true; P2p.untunnel(); }
         guest = null;
         Platform.hold("guest", false);
     }

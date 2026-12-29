@@ -10,7 +10,7 @@ import { onlineKnownOff } from '../common/features.js';
 import { androidApp } from '../common/platform.js';
 import { openInLab, mayReplaceDraft } from './home.js';   // 2026-12-18 QA F19: + confirmReplaceDraft
 /** 2026-12-18 final QA (P-8): what a screen says when nothing answers (the app shell says the same). */
-const STOPPED = { message: "Proliferate's server has stopped. Close this window and start Proliferate again (or Try again if it was only restarting)." };
+const STOPPED = { message: "Nenuco's server has stopped. Close this window and start Nenuco again (or Try again if it was only restarting)." };
 
 export async function render(view, params) {
   let alive = true;
@@ -108,7 +108,7 @@ export async function render(view, params) {
   };
   if (/^(bracket|winrate)$/.test($('#sort').value)) ensureExtras().then(() => { if (alive && view.isConnected) draw(); });
   const newTile = () => newDeckTile('Import a list', 'Paste any export', () => importFlow());
-  const tile = f => deckTile(f, { onOpen: d => openInLab({ file: d.file, name: d.name }) });
+  const tile = f => deckTile(f, { own: true, onOpen: d => openInLab({ file: d.file, name: d.name }) });
   $('#q').oninput = draw;
   draw();
 

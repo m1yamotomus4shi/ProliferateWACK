@@ -77,7 +77,8 @@ final class ScryfallBulk {
     }
 
     /** One card of the compact index. usd may be null; buy holds Scryfall's purchase links as-is. */
-    record Info(String name, String oracleId, int rank, boolean gameChanger, Double usd, Map<String, String> buy) {}
+    record Info(String name, String oracleId, int rank, boolean gameChanger, Double usd, Map<String, String> buy,
+            String set, String number, boolean borderless) {}   // 0.3.6: the printing the price and the links belong to (null = a copy written by an older version)
 
     /** Network for the tests: GET a URL, return a stream (gzip already removed when the server sent it gzipped). */
     interface Getter { InputStream get(String url) throws Exception; }
@@ -128,7 +129,43 @@ final class ScryfallBulk {
         String n = BracketAnalyzer.norm(name);
         Info i = m.get(n);
         if (i == null && n.contains(" // ")) i = m.get(n.substring(0, n.indexOf(" // ")));
-        return i;
+        return i != null ? i : byPrinting(name, m);
+    }
+
+    private static final Info NOBODY = new Info("", null, 0, false, null, Map.of(), null, null, false);
+    private static volatile Map<String, Info> twins;          // name -> the same card under Scryfall's name (NOBODY = really not there)
+    private static volatile Map<String, Info> twinsOf;        // the card list they were found in
+
+    /**
+     * The same card under another name: "Eleven, the Mage" is "Cecily, Haunted Mage" there since that printing came out, "Ratonhnhake:ton" has
+     * another colon. The set and the number of a printing say which card it is, whatever it is called.
+     */
+    private static Info byPrinting(String name, Map<String, Info> m) {
+        if (!LiveGame.forgeReady()) return null;
+        Map<String, Info> t = twins;
+        if (t == null || twinsOf != m) synchronized (ScryfallBulk.class) {
+            if (twins == null || twinsOf != m) { twins = new java.util.concurrent.ConcurrentHashMap<>(); twinsOf = m; prints = null; }
+            t = twins;
+        }
+        Info i = t.computeIfAbsent(name, k -> twin(k, m));
+        return i == NOBODY ? null : i;
+    }
+    private static volatile Map<String, Info> prints;         // "slx|3" -> card
+    private static Info twin(String name, Map<String, Info> m) {
+        forge.item.PaperCard p = BuilderPool.printed(name);
+        if (p == null || !BracketAnalyzer.norm(p.getName()).equals(BracketAnalyzer.norm(name))) return NOBODY;
+        Map<String, Info> at = prints;
+        if (at == null) { at = new HashMap<>(); for (Info i : m.values()) if (i.set() != null) at.put(i.set() + "|" + i.number(), i); prints = at; }
+        for (forge.item.PaperCard q : forge.model.FModel.getMagicDb().getCommonCards().getAllCards(p.getName())) {
+            Info i = at.get(setCode(q) + "|" + q.getCollectorNumber());
+            if (i != null) return i;
+        }
+        return NOBODY;
+    }
+    /** Scryfall's code for the set of a printing. */
+    static String setCode(forge.item.PaperCard p) {
+        forge.card.CardEdition e = forge.model.FModel.getMagicDb().getEditions().get(p.getEdition());
+        return (e == null || e.getScryfallCode() == null ? p.getEdition() : e.getScryfallCode()).toLowerCase(java.util.Locale.ROOT);
     }
 
     /** Role tags of a card (empty when the tag file is missing). */
@@ -166,14 +203,24 @@ final class ScryfallBulk {
     // ------------------------------------------------------------------ background refresh (online only)
 
     /** Starts one background refresh when a local copy is missing or too old. online = false: does nothing at all. */
-    static synchronized boolean refreshIfStale(boolean online) {
+    /** The copy on this PC says which printing a price belongs to; one from before 0.3.6 doesn't, and is fetched anew once. */
+    private static volatile boolean printings;
+
+    static boolean refreshIfStale(boolean online) { return refreshIfStale(online, false); }
+
+    static boolean refreshing() { Thread t = refresher; return t != null && t.isAlive(); }
+
+    static boolean failed() { return lastError != null; }
+
+    /** asked = somebody pressed the button for it: a try that failed a moment ago doesn't make them wait an hour. */
+    static synchronized boolean refreshIfStale(boolean online, boolean asked) {
         if (!online || dir == null) return false;
         loadOnce();
         long now = System.currentTimeMillis();
-        boolean wantCards = now - cardsAt > CARDS_MAX_AGE, wantTags = now - tagsAt > TAGS_MAX_AGE;
+        boolean wantCards = now - cardsAt > CARDS_MAX_AGE || !printings, wantTags = now - tagsAt > TAGS_MAX_AGE;
         if (!wantCards && !wantTags) return false;
         if (refresher != null && refresher.isAlive()) return false;
-        if (now - lastListCheck < 3600_000L) return false;   // at most one bulk-list request an hour (a failed try waits too)
+        if (now - lastListCheck < (asked && lastError != null ? 10_000L : 3600_000L)) return false;   // at most one bulk-list request an hour (a failed try waits too)
         lastListCheck = now;
         Thread t = new Thread(() -> refresh(wantCards, wantTags), "scryfall-bulk");
         t.setDaemon(true);
@@ -227,14 +274,15 @@ final class ScryfallBulk {
                         if (e.getKey().equals("tcgplayer") || e.getKey().equals("cardkingdom") || e.getKey().equals("cardmarket")) buy.put(e.getKey(), e.getValue().getAsString());
                     }
                 }
-                Info i = new Info(name, str(c, "oracle_id"), rank, c.has("game_changer") && c.get("game_changer").getAsBoolean(), OptimizerPrices.price(c), buy);
+                Info i = new Info(name, str(c, "oracle_id"), rank, c.has("game_changer") && c.get("game_changer").getAsBoolean(), OptimizerPrices.price(c), buy,
+                        str(c, "set"), str(c, "collector_number"), "borderless".equals(str(c, "border_color")));
                 put(m, i);
             }
         }
         if (m.size() < 1000) throw new java.io.IOException("the oracle_cards file looked too small (" + m.size() + " cards)");
         long at = System.currentTimeMillis();
         writeCards(m, at);
-        synchronized (ScryfallBulk.class) { cards = m; cardsAt = at; maxRank = max; }
+        synchronized (ScryfallBulk.class) { cards = m; cardsAt = at; maxRank = max; printings = true; }
     }
 
     private static void put(Map<String, Info> m, Info i) {
@@ -312,6 +360,7 @@ final class ScryfallBulk {
             JsonObject b = new JsonObject();
             i.buy().forEach(b::addProperty);
             r.add(b);
+            if (i.set() != null && i.number() != null) { r.add(i.set()); r.add(i.number()); r.add(i.borderless() ? 1 : 0); }
             rows.add(r);
         }
         o.add("cards", rows);
@@ -327,7 +376,9 @@ final class ScryfallBulk {
             Map<String, String> buy = new LinkedHashMap<>();
             for (Map.Entry<String, JsonElement> b : r.get(5).getAsJsonObject().entrySet()) buy.put(b.getKey(), b.getValue().getAsString());
             Info i = new Info(r.get(0).getAsString(), r.get(1).isJsonNull() ? null : r.get(1).getAsString(), r.get(2).getAsInt(), r.get(3).getAsInt() == 1,
-                    r.get(4).isJsonNull() ? null : r.get(4).getAsDouble(), buy);
+                    r.get(4).isJsonNull() ? null : r.get(4).getAsDouble(), buy,
+                    r.size() > 8 ? r.get(6).getAsString() : null, r.size() > 8 ? r.get(7).getAsString() : null, r.size() > 8 && r.get(8).getAsInt() == 1);
+            if (i.set() != null) printings = true;
             max = Math.max(max, i.rank());
             put(m, i);
         }
@@ -341,7 +392,7 @@ final class ScryfallBulk {
         if (d == null) return;
         JsonObject o = new JsonObject();
         o.addProperty("at", at);
-        o.addProperty("source", "Scryfall oracle_tags bulk data (Tagger), reduced to Proliferate's role tags");
+        o.addProperty("source", "Scryfall oracle_tags bulk data (Tagger), reduced to Nenuco's role tags");
         JsonObject roles = new JsonObject();
         for (String role : ROLE_TAGS.keySet()) roles.add(role, new JsonArray());
         t.forEach((oid, rs) -> rs.forEach(r -> roles.getAsJsonArray(r).add(oid)));
@@ -392,7 +443,7 @@ final class ScryfallBulk {
 
     /** For tests: forget everything; d = the folder to use (null = memory only). */
     static synchronized void resetForTests(Path d) {
-        dir = d; loaded = false; cards = null; tags = null; cardsAt = 0; tagsAt = 0; maxRank = 1; lastListCheck = 0; lastError = null;
+        dir = d; loaded = false; cards = null; tags = null; twins = null; cardsAt = 0; tagsAt = 0; maxRank = 1; lastListCheck = 0; lastError = null;
         getter = ScryfallBulk::httpGet;
     }
 }

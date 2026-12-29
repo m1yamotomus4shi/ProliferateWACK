@@ -87,7 +87,7 @@ export async function render(view) {
     <div class="seg hero-lang" role="group" aria-label="Language">${langButtons()}</div><!-- fork: in the corner; on a phone in the bar -->
     <section class="hero">
       <div>
-        <div class="brand-hero wack-title" translate="no">PROLIFERATE: WACK Version</div>
+        <div class="brand-hero wack-title" translate="no">Nenuco The Gathering</div>
         <div class="page-head" style="margin:0"><div><div class="eyebrow">${friends ? 'Commander · with friends or against the AI' : 'Commander · 4-player · against the AI'}</div></div></div>
         <h1>Play. Test. <em>Refine.</em></h1>
         <p>${friends ? 'Open a room and send your friends the code. The AI takes any seat that stays empty.' : 'Play your decks against three AI opponents, or put a list through hundreds of test games and see exactly how it performs.'}</p>
@@ -105,7 +105,7 @@ export async function render(view) {
       <div class="hero-art hero-emblem" aria-hidden="true">
         <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
         <span class="orbit"></span>
-        <img class="emblem" src="assets/brand/proliferate-bloom-symbol-color.svg" alt="">
+        <img class="emblem" src="assets/brand/nenuco-symbol.svg" alt="">
       </div>
     </section>
 
@@ -116,7 +116,7 @@ export async function render(view) {
     <div class="section-title"><h2>${friends ? 'Against the AI' : 'Choose your game'}</h2><span class="dim small home-forge">Rules and AI by <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener">Forge</a>, the free open-source engine</span></div>
     <div class="modes${modes.length === 4 ? ' four' : ''}" id="modes">${modes.map(modeTile).join('')}</div>
 
-    <div class="section-title"><h2 id="recentTitle">${recent.length ? 'Recent decks' : 'Your decks'}</h2>${showBanner ? `<span class="support-banner support-line" role="note" aria-label="Support the WACK Version"><span class="heart" aria-hidden="true">♥</span><span class="txt">Enjoying the WACK Version? It's free; tips keep it growing.</span><button class="btn sm ghost" data-donate>Support it ›</button><button class="btn sm ghost already" data-already title="Tell Proliferate you've tipped: this line won't come back">I already do</button><button class="btn icon sm ghost" data-dismiss aria-label="${nudge.dismissLabel()}" title="${nudge.dismissLabel()}">${icon('close', 'sm')}</button></span>` : ''}<button type="button" class="btn sm ghost" id="recentAll" style="margin:0 12px 0 auto" aria-controls="recent" hidden></button><a href="#/decks" class="small">Open library ›</a></div>
+    <div class="section-title"><h2 id="recentTitle">${recent.length ? 'Recent decks' : 'Your decks'}</h2><span class="home-ways"><a class="btn sm" href="#/builder" title="A deck around a commander, step by step">${icon('bolt', 'sm')} Deck Builder</a><a class="btn sm" href="#/collection" title="The cards you own on paper">${icon('collection', 'sm')} My Collection</a></span>${showBanner ? `<span class="support-banner support-line" role="note" aria-label="Support Nenuco"><span class="heart" aria-hidden="true">♥</span><span class="txt">Enjoying Nenuco? It's free; tips keep it growing.</span><button class="btn sm ghost" data-donate>Support it ›</button><button class="btn sm ghost already" data-already title="Tell Nenuco you've tipped: this line won't come back">I already do</button><button class="btn icon sm ghost" data-dismiss aria-label="${nudge.dismissLabel()}" title="${nudge.dismissLabel()}">${icon('close', 'sm')}</button></span>` : ''}<button type="button" class="btn sm ghost" id="recentAll" style="margin:0 12px 0 auto" aria-controls="recent" hidden></button><a href="#/decks" class="small">Open library ›</a></div>
     <div class="dgrid one-row" id="recent">${'<div class="skeleton"></div>'.repeat(6)}</div>
 `;
 

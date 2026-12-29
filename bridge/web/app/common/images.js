@@ -194,14 +194,69 @@ async function resolveRetry(c, version) {
   }
 }
 
+const keyOf = (c, version) => c.scriptToken ? `${version}|tok2|${c.name}|${c.imageKey}|${c.tokenSet}|${c.tokenNumber}|${c.colors.join('')}|${c.tokenPT || ''}`
+    : `${version === 'normal' && picsLang() ? picsLang() + '|' : ''}${version}|${c.name}|${c.set}|${c.collectorNumber}|${c.art}`;
+
+const setNo = (set, no) => `${String(set).toLowerCase()}|${String(no).toLowerCase()}`;
+/**
+ * The pictures of a whole page of cards (Deck Builder): those that aren't known yet are asked for together, up to 75 in one question,
+ * instead of one after the other. each(card, url | null) is called as soon as a picture is known.
+ */
+export async function imageUrls(list, each = () => {}, version = 'normal') {
+  const one = card => imageUrl(card, version).then(u => { each(card, u || null); return u; });
+  const together = !(version === 'normal' && (picsLang() || picOk));   // pictures in the player's language or on this PC are looked up card by card
+  const want = new Map();
+  if (together) for (const card of list) {
+    if (!card || !card.name || card.token || version === 'normal' && !card.real && myProxy(card.name)) continue;
+    const c = printing(card), key = keyOf(c, version);
+    if (!cache.has(key) && !waiting.has(key)) want.set(key, c);
+  }
+  const out = list.filter(card => !card || !card.name || !want.has(keyOf(printing(card), version))).map(one), todo = [...want];
+  for (let i = 0; i < todo.length; i += 75) {
+    const part = todo.slice(i, i + 75);
+    if (part.length > 1) {
+      const r = await scryJson('/cards/collection', null, { identifiers: part.map(([, c]) => c.set && c.collectorNumber ? { set: c.set.toLowerCase(), collector_number: String(c.collectorNumber) } : { name: c.name }) });
+      const byNo = new Map(), byName = new Map();
+      for (const j of (r && r.data) || []) { byNo.set(setNo(j.set, j.collector_number), j); for (const n of [j.name, ...(j.card_faces || []).map(f => f.name)]) if (!byName.has(n)) byName.set(n, j); }
+      for (const [key, c] of part) {
+        const j = c.set && c.collectorNumber ? byNo.get(setNo(c.set, c.collectorNumber)) : byName.get(c.name);
+        const u = j && (j.lang || 'en') === 'en' ? imageOf(j, c.name, version) : null;
+        if (u) cache.set(key, u);
+      }
+      persist();
+    }
+    const keys = new Set(part.map(p => p[0]));
+    out.push(...list.filter(card => card && card.name && keys.has(keyOf(printing(card), version))).map(one));   // one that wasn't in the answer is looked up alone
+  }
+  return Promise.all(out);
+}
+
+const facts = new Map();
+/** What Scryfall says about certain printings: list = [{set, number}] -> Map "set|number" -> {pid (TCGplayer), usd, foil, borderless}. Asked once; offline: an empty map. */
+export async function printingFacts(list) {
+  const out = new Map(), want = [...new Map(list.map(p => [setNo(p.set, p.number), p])).values()].filter(p => !facts.has(setNo(p.set, p.number)));
+  for (let i = 0; i < want.length; i += 75) {
+    const r = await scryJson('/cards/collection', null, { identifiers: want.slice(i, i + 75).map(p => ({ set: String(p.set).toLowerCase(), collector_number: String(p.number) })) });
+    for (const c of (r && r.data) || []) facts.set(setNo(c.set, c.collector_number), { pid: c.tcgplayer_id || 0, usd: +c.prices?.usd || null, foil: +(c.prices?.usd_foil || c.prices?.usd_etched) || null, borderless: c.border_color === 'borderless' });
+  }
+  for (const p of list) { const f = facts.get(setNo(p.set, p.number)); if (f) out.set(`${p.set}|${p.number}`, f); }
+  return out;
+}
+
+/** The address of this card's picture didn't load: it is looked up again next time. */
+export function forget(card, version = 'normal') {
+  const key = keyOf(printing(card), version);
+  if (/^https:/.test(cache.get(key) || '')) cache.delete(key);
+}
+export const LOAD_AGAIN = [3000, 15000, 60000];   // a picture that didn't load: again after so long
+
 /** Resolve the image URL for a card ({name, set?, collectorNumber?, art?}); null if none. version: normal | art_crop. */
 export function imageUrl(card, version = 'normal') {
   // R15 live-owner: a hidden card has no picture (it asked Scryfall for "(hidden)": a 404 in the console)
   if (!card || !card.name || /^\(hidden( card)?\)$/i.test(card.name)) return Promise.resolve(null);
   if (version === 'normal' && !card.real && !card.token) { const u = myProxy(card.name); if (u) return Promise.resolve(u); }   // fork (real: the printed card is wanted)
   const c = printing(card);
-  const key = c.scriptToken ? `${version}|tok2|${c.name}|${c.imageKey}|${c.tokenSet}|${c.tokenNumber}|${c.colors.join('')}|${c.tokenPT || ''}`
-    : `${version === 'normal' && picsLang() ? picsLang() + '|' : ''}${version}|${c.name}|${c.set}|${c.collectorNumber}|${c.art}`;
+  const key = keyOf(c, version);
   const known = cache.get(key);
   if (known) return Promise.resolve(known === 'none' ? null : known);
   if (waiting.has(key)) return waiting.get(key);

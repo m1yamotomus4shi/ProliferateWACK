@@ -51,7 +51,7 @@ final class OptimizerOnline {
     static final Net.Client HTTP = Net.client(Duration.ofSeconds(8), true);   // R21 android: Net (was java.net.http)
 
     /** "Proliferate/0.2.0 (free desktop Commander simulator; Deck Lab)": the app's name and version, as both APIs ask. */
-    static String userAgent() { return "Proliferate/" + Release.current() + " (free desktop Commander simulator; Deck Lab)"; }
+    static String userAgent() { return "Nenuco/" + Release.current() + " (free desktop Commander simulator; Deck Lab)"; }
 
     /** The switch: only a request that says "online": true may reach the network. */
     static boolean allowed(JsonObject req) {

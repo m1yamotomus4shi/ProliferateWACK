@@ -9,7 +9,7 @@ const art = 'It\'s an artifact with ';
 /** [name, how the rules text says it, what it does]. Patterns ignore upper / lower case unless a token's name needs it. */
 const WORDS = [
   ['Populate', /\bpopulates?\b/i, 'Create a token that\'s a copy of a creature token you control.'],
-  ['Proliferate', /\bproliferates?\b/i, 'Choose any number of permanents and/or players, then give each another counter of each kind already there.'],
+  ['Nenuco', /\bproliferates?\b/i, 'Choose any number of permanents and/or players, then give each another counter of each kind already there.'],
   ['Scry', /\bscry\b|\bscries\b/i, 'Look at that many cards from the top of your library, then put any number of them on the bottom and the rest on top in any order.'],
   ['Surveil', /\bsurveils?\b/i, 'Look at that many cards from the top of your library, then put any number of them into your graveyard and the rest on top in any order.'],
   ['Fateseal', /\bfateseals?\b/i, 'Look at that many cards from the top of an opponent\'s library, then put any number of them on the bottom and the rest on top in any order.'],

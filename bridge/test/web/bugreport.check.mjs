@@ -71,7 +71,7 @@ export default async ({ eq, page, root }) => {
   put('fetch', async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ version: '0.3.3', os: 'Windows' }), text: async () => '{"version":"0.3.3","os":"Windows"}' })); put('innerWidth', 1); put('innerHeight', 1);
   const whole = [await buildReport({ state: state({}, { exile: [null] }), log: [], me: 'Smiley' }), await buildReport({ get state() { throw new Error('odd'); } })];
   for (const [k, d] of Object.entries(was)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
-  eq('the whole report opens', [whole[0].includes('Proliferate 0.3.3'), whole[0].includes('battlefield: Forest, Grizzly Bears'), whole[1].includes('Proliferate 0.3.3'), whole[1].includes('Game: could not be read')], [true, true, true, true]);
+  eq('the whole report opens', [whole[0].includes('Nenuco 0.3.3'), whole[0].includes('battlefield: Forest, Grizzly Bears'), whole[1].includes('Nenuco 0.3.3'), whole[1].includes('Game: could not be read')], [true, true, true, true]);
 
   // 3. Bob's face-down cards this player may look at
   const angel = C(40, 'Exalted Angel', down), bolt = C(41, 'Mind Rot', down);

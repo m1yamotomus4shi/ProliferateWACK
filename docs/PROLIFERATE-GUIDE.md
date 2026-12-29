@@ -40,10 +40,10 @@ Proliferate is a free desktop table for playing your decks against Forge's AI, p
   turn off **Settings → Card updates → Install new cards automatically**.
   Offline? It tries again at the next start.
 - **New versions:** once a day (or with **Settings → App updates → Check now**) it looks for a new Proliferate.
-  "Proliferate 0.3.0 is available" offers **What's new** and **Download**. The download is checked (SHA-256 and the
-  release signature) before anything is installed. Then pick **Restart to update**. The app closes, installs the new
-  version and opens again. Your decks, results and settings are kept. The previous version stays in
-  `previous-version\`, and a failed update puts it back by itself.
+  "Proliferate 0.3.0 is available" offers **What's new** and **Install**. That one press is all: it downloads, checks the
+  download (SHA-256 and the release signature) and installs it, and the same window comes back with the new version.
+  Your decks, results and settings are kept. The old version is deleted once the new one works; if the new one does not
+  start, the old one is put back by itself.
 - "Updates not set up yet" / "Updates not available yet": nothing has been published for everyone yet. You can always
   unzip a new download over a fresh folder by hand.
 

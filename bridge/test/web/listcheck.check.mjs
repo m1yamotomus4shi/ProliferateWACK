@@ -64,7 +64,7 @@ export default async ({ eq, root, page }) => {
     if (!globalThis.location) put('location', { search: '', hash: '', href: 'http://127.0.0.1/' });
     const { api } = await page('common/api.js'), reply = (status, type, text) => async () => ({ ok: status < 400, status, headers: { get: () => type }, text: async () => text, json: async () => JSON.parse(text) });
     const good = reply(200, 'application/json', '{"ok":true,"lines":[]}'), bad = reply(200, 'application/json', '{"ok":false,"lines":[]}');
-    const away = { 'no server': [async () => { throw new TypeError('Failed to fetch'); }, "Can't reach the Proliferate server. Is it running?"], 'error 500': [reply(500, 'text/plain', 'java.lang.Error'), 'Server error 500: java.lang.Error'],
+    const away = { 'no server': [async () => { throw new TypeError('Failed to fetch'); }, "Can't reach the Nenuco server. Is it running?"], 'error 500': [reply(500, 'text/plain', 'java.lang.Error'), 'Server error 500: java.lang.Error'],
       'a web page': [reply(200, 'text/html', '<html>'), 'Unexpected reply from /api/check'], 'half an answer': [reply(200, 'application/json', '{"ok":tr'), 'Unexpected reply from /api/check'], 'an answer without the list': [reply(200, 'application/json', '{"error":"busy"}'), 'busy'] };
     for (const [name, go] of Object.entries(places)) {
       const said = async b => { try { return await go(b.ed); } catch (e) { return e.message; } };

@@ -182,7 +182,7 @@ export async function buildReport(game) {
     '**What went wrong:** (write one or two sentences here)',
     '',
     '```',
-    `Proliferate ${upd && upd.version || '?'}${upd && upd.store ? ' (Microsoft Store)' : ''}`,
+    `Nenuco ${upd && upd.version || '?'}${upd && upd.store ? ' (Microsoft Store)' : ''}`,
     `Platform: ${(st && (st.os || st.platform)) || navigator.platform || '?'}, window ${innerWidth}x${innerHeight}`,
     `Screen: ${scrub(location.hash || '/', new Map()).slice(0, 80)}`,
   ];

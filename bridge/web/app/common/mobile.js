@@ -54,7 +54,7 @@ function buildSheet() {
   sheet.setAttribute('data-no-back', '');
   sheet.innerHTML = '<div class="more-scrim" data-close></div><div class="more-panel"><div class="more-grip" aria-hidden="true"></div><nav class="more-links" aria-label="More screens"></nav><div class="more-foot"></div></div>';
   const links = sheet.querySelector('.more-links');
-  for (const r of ['settings', 'support', 'about']) {
+  for (const r of ['collection', 'builder', 'settings', 'support', 'about']) {
     const a = $(`.nav a.nav-item[data-route="${r}"]`);
     if (!a) continue;
     const c = a.cloneNode(true);
@@ -95,7 +95,7 @@ export function closeMore() {
 }
 function moreCurrent() {   // the More tab looks selected while one of its screens is open
   const cur = (location.hash.replace(/^#\/?/, '').split(/[?/]/)[0] || 'home').toLowerCase();
-  $('#navMore')?.classList.toggle('current', ['settings', 'support', 'about'].includes(cur));
+  $('#navMore')?.classList.toggle('current', ['collection', 'builder', 'settings', 'support', 'about'].includes(cur));
 }
 
 // ------------------------------------------------------------------ card preview by touch
@@ -277,7 +277,7 @@ function syncBar() {
   const key = root.dataset.route + (testOnly ? ':t' : '');
   if (t.dataset.key === key) return;
   t.dataset.key = key;
-  if (root.dataset.route === 'home') t.innerHTML = '<img class="m-brand" src="assets/brand/proliferate-bloom-symbol-color.svg" alt=""><img class="m-word" src="assets/brand/proliferate-bloom-wordmark-gold.svg" alt="Proliferate">';
+  if (root.dataset.route === 'home') t.innerHTML = '<img class="m-brand" src="assets/brand/nenuco-symbol.svg" alt=""><span class="m-word brand-wack" translate="no">Nenuco The Gathering</span>';
   else t.textContent = testOnly ? 'Test vs AI' : TITLES[cur];
 }
 function routeLoading(on) {

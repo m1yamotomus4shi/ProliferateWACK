@@ -128,7 +128,7 @@ export function render(view, params = {}) {
           <div class="set-row"><div class="lbl"><b>Your card scripts</b><span id="cuInstalled">Loading…</span></div>
             <button class="btn" id="cuCheck">${icon('search', 'sm')} Check for updates</button></div>
           <div id="cuCheckOut" aria-live="polite"></div>
-          <div class="set-row" id="cuInstallRow"><div class="lbl"><b>Install updates</b><span>Cards that need a newer version of Proliferate are left out and listed.</span></div>
+          <div class="set-row" id="cuInstallRow"><div class="lbl"><b>Install updates</b><span>Cards that need a newer version of Nenuco are left out and listed.</span></div>
             <button class="btn primary" id="cuInstall">${icon('import', 'sm')} Install updates</button></div>
           <div id="cuProgress" hidden style="padding:6px 0 14px"><div class="progress" role="progressbar" aria-label="Card update progress"><div class="fill"></div></div>
             <div class="small dim" id="cuPhase" style="margin-top:6px"></div></div>
@@ -144,7 +144,7 @@ export function render(view, params = {}) {
 
         <section class="panel" data-m-fold id="s-updates" aria-labelledby="h-updates">
           <h2 id="h-updates">App updates</h2>
-          <p class="dim small">New versions of Proliferate (new rules, fixes, features). Your decks, results and settings are kept when you update.</p>
+          <p class="dim small">New versions of Nenuco (new rules, fixes, features). Your decks, results and settings are kept when you update.</p>
           <div id="appUpdates"><p class="dim small">Loading…</p></div>
         </section>
 
@@ -336,7 +336,7 @@ function cardUpdates(view) {
   };
 
   const comes = l => [l.new ? plural(l.new, 'new card') : '', l.changed ? plural(l.changed, 'changed card') : ''].filter(Boolean).join(' and ');
-  const calm = (l, c) => `<div class="notice good" style="margin:4px 0 10px">${icon('check')}<div><b>Your cards are up to date.</b> ${comes(l)} will come with a future version of Proliferate.
+  const calm = (l, c) => `<div class="notice good" style="margin:4px 0 10px">${icon('check')}<div><b>Your cards are up to date.</b> ${comes(l)} will come with a future version of Nenuco.
     ${c ? `<span class="dim">· Forge ${esc(shortSha(c.upstreamCommit))} (${esc(day(c.upstreamDate))}), checked ${esc(day(c.checkedAt))}</span>` : ''}</div></div>`;
   const nothingToInstall = c => !!c && (c.upToDate || (c.later && c.new + c.changed <= c.later.new + c.later.changed + (c.later.other || 0)));
 
@@ -346,7 +346,7 @@ function cardUpdates(view) {
   };
   const checkHtml = c => {
     if (!c) return '';
-    if (c.upToDate) return `<div class="notice good" style="margin:4px 0 10px">${icon('check')}<div><b>Your cards are up to date</b> with Forge (${esc(shortSha(c.upstreamCommit))}, ${esc(day(c.upstreamDate))}).${waiting() ? ` ${plural(waiting(), 'more card')} will come with a future version of Proliferate.` : ''}</div></div>`;
+    if (c.upToDate) return `<div class="notice good" style="margin:4px 0 10px">${icon('check')}<div><b>Your cards are up to date</b> with Forge (${esc(shortSha(c.upstreamCommit))}, ${esc(day(c.upstreamDate))}).${waiting() ? ` ${plural(waiting(), 'more card')} will come with a future version of Nenuco.` : ''}</div></div>`;
     const wait = c.later || { new: 0, changed: 0 }, cards = { new: c.counts.cards.new - wait.new, changed: c.counts.cards.changed - wait.changed }, eds = c.counts.editions, tok = c.counts.tokens;
     const kept = (c.keptManual || []).length;
     // cards an earlier update could not use need a newer engine: nothing to install, and nothing wrong
@@ -356,7 +356,7 @@ function cardUpdates(view) {
       <span class="dim">· ${plural(eds.new + eds.changed, 'set file')}${tok.new + tok.changed ? ' · ' + plural(tok.new + tok.changed, 'token') : ''} · Forge ${esc(shortSha(c.upstreamCommit))} (${esc(day(c.upstreamDate))}), checked ${esc(day(c.checkedAt))}</span>
       ${(c.sampleNew || []).length ? `<div class="small" style="margin-top:6px">New: ${c.sampleNew.map(esc).join(', ')}${cards.new > c.sampleNew.length ? (document.documentElement.classList.contains('phone') ? ` and ${cards.new - c.sampleNew.length} more` : '…') : ''}</div>` : ''}
       ${(c.newEditions || []).length ? `<div class="small dim">New sets: ${c.newEditions.map(esc).join(', ')}</div>` : ''}
-      ${kept ? `<div class="small dim" style="margin-top:4px">${plural(kept, 'card')} you changed by hand ${kept === 1 ? 'stays as it is' : 'stay as they are'}.</div>` : ''}${comes(wait) ? `<div class="small dim" style="margin-top:4px">${comes(wait)} will come with a future version of Proliferate.</div>` : ''}${c.later ? '' : autoLine(cards)}</div></div>`;
+      ${kept ? `<div class="small dim" style="margin-top:4px">${plural(kept, 'card')} you changed by hand ${kept === 1 ? 'stays as it is' : 'stay as they are'}.</div>` : ''}${comes(wait) ? `<div class="small dim" style="margin-top:4px">${comes(wait)} will come with a future version of Nenuco.</div>` : ''}${c.later ? '' : autoLine(cards)}</div></div>`;
   };
 
   /** A failed update that changed nothing: said, or "Undo last update" looks like the way to clean up and takes back the last good one. */
@@ -370,7 +370,7 @@ function cardUpdates(view) {
     const list = arr => arr.map(f => `<li><b>${esc(f.name)}</b> <span class="dim">— ${esc(f.error)}</span></li>`).join('');
     return `<div class="notice ${broken.length ? 'warn' : 'good'}" style="margin:4px 0 10px">${icon(broken.length ? 'warn' : 'check')}<div>
       <b>${!inst.cards && !inst.editions && !inst.tokens && !broken.length ? 'Your cards are up to date' : `Installed ${plural(inst.cards, 'card')}${inst.editions ? ', ' + plural(inst.editions, 'set file') : ''}${inst.tokens ? ', ' + plural(inst.tokens, 'token') : ''}`}.</b>
-      ${newer.length ? `<details style="margin-top:6px"><summary>${plural(newer.length, 'more card')} will come with a future version of Proliferate</summary><ul class="small" style="margin:6px 0 0 18px">${list(newer)}</ul></details>` : ''}
+      ${newer.length ? `<details style="margin-top:6px"><summary>${plural(newer.length, 'more card')} will come with a future version of Nenuco</summary><ul class="small" style="margin:6px 0 0 18px">${list(newer)}</ul></details>` : ''}
       ${broken.length ? `<details style="margin-top:6px"><summary>${plural(broken.length, 'script')} could not be used</summary><ul class="small" style="margin:6px 0 0 18px">${list(broken)}</ul></details>` : ''}
       ${broken.length ? '<div class="small dim" style="margin-top:4px">A changed card that fails keeps its current version.</div>' : ''}</div></div>`;
   };
@@ -416,7 +416,7 @@ function cardUpdates(view) {
     const noteHtml = st.inUseAsLooseFiles
       ? `${icon('info')}<div><b>The new cards are in use.</b> <span class="dim">Another Forge window kept the packed card file open, so the update finishes by itself at a later start.</span></div>`
       : st.goesLive ? `${icon('hourglass')}<div><b>Installed.</b> <span class="dim">The new cards go in by themselves as soon as no game is on.</span></div>`
-      : `${icon('hourglass')}<div><b>Installed.</b> <span class="dim">The new cards go in by themselves when you don't use Proliferate for a few minutes, or at the next start.</span>
+      : `${icon('hourglass')}<div><b>Installed.</b> <span class="dim">The new cards go in by themselves when you don't use Nenuco for a few minutes, or at the next start.</span>
          <div style="margin-top:8px"><button class="btn primary" id="cuRestartNow">Put them in now</button></div></div>`;
     if (st.pendingRestart && !note) {
       $('#cuResult').insertAdjacentHTML('beforeend', `<div class="notice ${st.inUseAsLooseFiles ? 'info' : 'warn'}" id="cuRestartNote" style="margin:4px 0 10px">${noteHtml}</div>`);

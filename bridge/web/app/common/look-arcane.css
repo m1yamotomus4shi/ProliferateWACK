@@ -200,6 +200,8 @@ select option { background: #1f1d2f; color: #efecf6; }
 /* a narrow window: only the round seal of the map stays, so nothing lies under the text */
 @media (max-width: 1399px) { .hero-emblem::before { clip-path: circle(138px at 432px 270px); } }
 @media (min-width: 1500px) { .hero-emblem::before { transform: scale(.77) rotate(2.5deg); } }
+/* the text and the buttons stay beside the picture */
+@media (min-width: 1400px) { .home .hero > div:first-child > :is(p, .cta) { max-width: max(600px, 100vw - 900px); } }
 
 .section-title h2 { font-size: 23px; color: #efebf9; } .section-title h2::after { width: 96px; height: 16px; opacity: .95; background: url("../assets/look/arcane/sprig.svg") center / 96px 16px no-repeat; }
 a { color: var(--link); }

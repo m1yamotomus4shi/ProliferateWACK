@@ -29,6 +29,6 @@ GitHub Actions can also build the Windows zip (Actions > Release). That needs th
 
 ## How players get it
 
-- The app looks once a day, or with **Check for updates** on the home screen. It asks before it installs. Decks and settings stay; the
-  version before is kept in `previous-version\`, and a failed update is undone.
+- The app looks once a day, or with **Check for updates** on the home screen. One press on **Install** does the rest. Decks and settings stay;
+  the old version is deleted once the new one works, and a failed update is undone.
 - New cards from Forge need no release: the PC app looks every few hours and puts them in while it runs.

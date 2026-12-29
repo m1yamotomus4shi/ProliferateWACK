@@ -74,7 +74,7 @@ final class RecordsStore {
             System.err.println("Records: could not keep the damaged file: " + e);
         }
         Notices.put("records-damaged-" + when, "warn", "A game may be missing", backup
-                ? "The file with your finished games was damaged (a power cut can do that), so Proliferate uses its backup. Your newest game may be missing from Records."
+                ? "The file with your finished games was damaged (a power cut can do that), so Nenuco uses its backup. Your newest game may be missing from Records."
                 : "The file with your finished games was damaged and there was no backup, so Records starts again from here. The damaged file is kept: " + keep);
     }
 

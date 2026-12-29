@@ -123,8 +123,15 @@ final class OnlineHost {
     // ------------------------------------------------------------------ configuration
 
     /** The relay's address: --relay, else release.properties "relay=" (empty = online rooms are off). */
-    String defaultRelay() {
-        if (relayFlag != null) return relayFlag.trim();
+    String defaultRelay() { return relayFlag != null ? relayFlag.trim() : releaseLine("relay"); }
+
+    /** fork: the meeting point for the friends list and open tables (tools/meeting-cloudflare), "" = this build has none: nothing of them is shown. */
+    static String meetingPoint() {
+        String own = System.getProperty("proliferate.meeting", System.getenv("PROLIFERATE_MEETING"));
+        return own != null ? own.trim() : releaseLine("meeting");
+    }
+
+    private static String releaseLine(String key) {
         try {
             java.util.Properties p = new java.util.Properties();
             String text = null;
@@ -136,7 +143,7 @@ final class OnlineHost {
                 if (f != null) text = Files.readString(f);
             }
             if (text != null) p.load(new java.io.StringReader(text));
-            return p.getProperty("relay", "").trim();
+            return p.getProperty(key, "").trim();
         } catch (IOException | RuntimeException e) {
             return "";
         }
@@ -306,6 +313,10 @@ final class OnlineHost {
         boolean commander = true, strict = false, strongAi = false, lan = true, online = false;
         /** 2026-12-17: the host's "Allow banned cards" house rule (only the host sets it; every friend sees it in the lobby). */
         boolean houseRules = false;
+        /** fork: this table is on the list of open tables: anybody with the app may ask to join (Friends). */
+        boolean open;
+        /** fork: it was on the open list at least once: people we don't know may have the game code. */
+        volatile boolean strangers;
         /** fork: the bracket the host picked for the table (2-5, 0 = any). Decks above it are marked, not refused: it is an estimate. */
         int bracket;
         JsonObject hostSpec;   // 0.7.1: {"file"} or {"precon"} of the host's deck, null = pasted or random
@@ -389,6 +400,8 @@ final class OnlineHost {
 
     JsonObject api(HttpCall ex, String path, String method) throws Exception {
         boolean post = method.equals("POST");
+        if (path.equals("/api/online/friends")) return friends().api("", new JsonObject(), meetingPoint());
+        if (path.startsWith("/api/online/friends/")) return post ? friendsApi(path.substring(20), body(ex)) : null;
         switch (path) {
             case "/api/online/info": return info();
             case "/api/online/lobby": return hostView();
@@ -419,7 +432,7 @@ final class OnlineHost {
             case "/api/online/p2p/reply": return post ? p2p("reply", body(ex)) : null;
             case "/api/online/p2p/accept": return post ? p2p("accept", body(ex)) : null;
             case "/api/online/p2p/status": return p2p("status", null);
-            case "/api/online/meet/join": return post ? meetJoin(str(body(ex), "game")) : null;   // fork: game codes (Meet.java)
+            case "/api/online/meet/join": return post ? meetJoin(body(ex)) : null;   // fork: game codes (Meet.java)
             case "/api/online/meet/status": return (JsonObject) meet("guestState");
             case "/api/online/meet/leave": {
                 if (!post) return null;
@@ -444,8 +457,9 @@ final class OnlineHost {
         }
     }
 
-    private JsonObject meetJoin(String game) throws IOException {
-        meet("join", game);
+    /** {game, stranger}: stranger = a table from the open list. */
+    private JsonObject meetJoin(JsonObject b) throws IOException {
+        meet("join", str(b, "game"), bool(b, "stranger", false));
         return (JsonObject) meet("guestState");
     }
 
@@ -463,9 +477,130 @@ final class OnlineHost {
         }
     }
 
+    // ------------------------------------------------------------------ fork: friends list, invites, open tables (Friends.java)
+
+    private volatile Friends friends;   // made at the first use
+    java.nio.file.Path friendsDir = Friends.folder();   // (tests give each app its own)
+
+    Friends friends() {
+        Friends f = friends;
+        if (f == null) synchronized (this) { f = friends; if (f == null) friends = f = new Friends(friendsDir, Net.client(java.time.Duration.ofSeconds(10), false), this::syncTable); }
+        return f;
+    }
+
+    /** Fork: people from the open list may know this room's game code. */
+    boolean strangers() { Room r = room; return r != null && r.strangers; }
+
+    static boolean hasMeetingPoint() { return cleanRelay(meetingPoint()) != null; }
+
+    /** For /api/status: invites and requests, shown on every page. Null = none of it is in use. */
+    JsonObject friendsNews() {
+        if (!hasMeetingPoint() || friends == null && !Friends.used(friendsDir)) return null;
+        Friends f = friends();
+        f.tick();
+        return f.news();
+    }
+
+    /** The game code of our room, "" while there is none (or it doesn't work yet). */
+    private String gameCode() {
+        try { return meet("hostState") instanceof JsonObject m && str(m, "status").equals("ready") ? str(m, "code").replace("-", "") : ""; }
+        catch (IOException e) { return ""; }
+    }
+
+    private String power(Room r) { return r.commander ? "commander" : "constructed"; }
+
+    /** POST /api/online/friends/<what>. Inviting, letting in and the open table need the room, everything else is the list's own (Friends.api). */
+    JsonObject friendsApi(String what, JsonObject b) {
+        String no = null;
+        switch (what) {
+            case "invite" -> {
+                String code = gameCode();
+                Friends f = friends();
+                synchronized (this) {
+                    Room r = room;
+                    if (r == null) no = "Open a room first, then invite.";
+                    else if (code.isEmpty()) no = "Your game code is not ready yet. Try again in a moment. (\"Friends anywhere\" has to be on for this room.)";
+                    else if (playing(r)) no = "Your game is running. Invite them when it is over; with the game code they can watch now.";
+                    else if (freeSeats(r) < 1) no = "Every seat is taken by a player. Add a seat first.";
+                    else no = f.invite(str(b, "id"), code, Math.min(5, freeSeats(r)), power(r), r.commander ? r.bracket : 0, r.plan.size() + 1);
+                }
+            }
+            case "uninvite" -> friends().uninvite(str(b, "id"));
+            case "table" -> {
+                boolean on = bool(b, "on", false);
+                String code = gameCode();
+                friends();
+                synchronized (this) {
+                    Room r = room;
+                    if (r == null) no = "Open a room first.";
+                    else if (on && code.isEmpty()) no = "Your game code is not ready yet. Try again in a moment. (\"Friends anywhere\" has to be on for this room.)";
+                    else { r.open = on; r.strangers |= on; }
+                }
+                syncTable();
+            }
+            case "let" -> {
+                boolean ok = bool(b, "ok", false);
+                Friends f = friends();
+                synchronized (this) {
+                    Room r = room;
+                    if (r == null) no = "Your room is closed.";
+                    else if (ok && freeSeats(r) < 1) no = "Every seat is taken by a player. Add a seat first.";
+                    else if (f.letIn(str(b, "id"), ok) == null) no = "They are gone already.";
+                }
+            }
+            case "knock", "deck" -> {
+                if (what.equals("knock") && room != null) { no = "You have a room of your own. Close it first, then ask at another table."; break; }
+                announced(b);
+                return friends().api(what, b, meetingPoint());
+            }
+            default -> { return friends().api(what, b, meetingPoint()); }
+        }
+        JsonObject o = friends().view();
+        if (no != null) { o.addProperty("ok", false); o.addProperty("error", no); }
+        return o;
+    }
+
+    /** "deck" of a request, a deck spec -> what the host is told of it: {bracket, commander: [names]}, never the list. Away when nothing can be said. */
+    private void announced(JsonObject b) {
+        JsonElement spec = b.remove("deck");
+        if (spec == null || !spec.isJsonObject() || spec.getAsJsonObject().has("random") || !LiveGame.forgeReady()) return;
+        try {
+            Deck d = app.resolveDeck(spec, true, new Random(), "You");
+            JsonObject o = new JsonObject(), a = BracketAnalyzer.analyze(BracketAnalyzer.cardsOf(d), app.value.data());
+            if (bool(a, "applies", false) && a.has("bracket")) o.add("bracket", a.get("bracket"));
+            JsonArray names = new JsonArray();
+            if (d.getCommanders() != null) d.getCommanders().stream().limit(2).forEach(c -> names.add(c.getName()));
+            o.add("commander", names);
+            b.add("deck", o);
+        } catch (Exception e) { /* the room says what is wrong with the deck when it is there */ }
+    }
+
+    /** The open list says what is true now: on it while anybody may ask to join, the game code works and no game runs. */
+    void syncTable() {
+        Friends f = friends;
+        if (f == null) return;
+        String code = room == null ? "" : gameCode();
+        JsonObject t = null;
+        synchronized (this) {
+            Room r = room;
+            if (r != null && r.open && !playing(r)) {
+                if (code.isEmpty()) return;   // (connecting again: the table keeps its place meanwhile)
+                t = new JsonObject();
+                t.addProperty("code", code);
+                t.addProperty("format", power(r));
+                if (r.commander && r.bracket > 0) t.addProperty("bracket", r.bracket);
+                t.addProperty("people", r.plan.size() + 1);
+                t.addProperty("free", freeSeats(r));
+                t.addProperty("v", PROTOCOL);
+            }
+        }
+        f.table(t);
+    }
+
     JsonObject info() {
         JsonObject o = new JsonObject();
         o.addProperty("ok", true);
+        if (cleanRelay(meetingPoint()) != null) o.addProperty("meeting", true);   // fork: friends list and open tables
         String relay = defaultRelay();
         o.addProperty("relayDefault", relay);
         o.addProperty("relayConfigured", cleanRelay(relay) != null);
@@ -599,7 +734,7 @@ final class OnlineHost {
             } catch (Exception e) {
                 r.listener = null;
                 r.lanError = "Could not open port " + lanPort + " for your home network (" + (e.getMessage() == null ? e : e.getMessage())
-                        + "). Is another Proliferate hosting?";
+                        + "). Is another Nenuco hosting?";
             }
         } else if (!wantLan && !wantNet && r.listener != null) {
             r.listener.stop();
@@ -660,6 +795,7 @@ final class OnlineHost {
         }
         r.music.close();   // fork
         stopInternet(r);   // R16 upnp: the router stops forwarding the friends' port
+        if (friends != null) { friends.roomOver(); syncTable(); }   // fork
         updateDiscovery(r);   // R22 p2p: (room is null now) no more answers to "Games on your Wi-Fi"
         if (r.listener != null) r.listener.stop();
         if (r.relay != null) r.relay.close();
@@ -741,7 +877,7 @@ final class OnlineHost {
                 r.lanError = null;
             } catch (Exception e) {
                 r.listener = null;
-                r.lanError = "Could not open port " + lanPort + " for your friends (" + (e.getMessage() == null ? e : e.getMessage()) + "). Is another Proliferate hosting?";
+                r.lanError = "Could not open port " + lanPort + " for your friends (" + (e.getMessage() == null ? e : e.getMessage()) + "). Is another Nenuco hosting?";
             }
         }
         // switching it off keeps the listener: friends who already joined stay connected (it still needs the room code)
@@ -1309,7 +1445,7 @@ final class OnlineHost {
     /** The game runs: this spectator's page opens the table. */
     private void letWatch(Room r, Guest g) {
         if (!playing(r) || g.lobby == null) return;
-        if (!g.canWatch) { g.lobby.sendJson(simple("notice", "Update Proliferate to watch the game.")); return; }
+        if (!g.canWatch) { g.lobby.sendJson(simple("notice", "Update Nenuco to watch the game.")); return; }
         g.inGame = true;
         sendStart(g);
     }
@@ -1483,6 +1619,8 @@ final class OnlineHost {
         o.add("seats", seatsJson(r, null, true));
         o.add("watchers", watchersJson(r, null, true));   // fork
         o.addProperty("maxSeats", MAX_SEATS);
+        if (r.strangers) o.addProperty("strangers", true);
+        if (r.open) o.addProperty("anyone", true);   // fork: on the list of open tables
         o.add("chat", chatJson(r, "host"));
         return o;
     }
@@ -1667,6 +1805,7 @@ final class OnlineHost {
     private void broadcastLobby() {
         Room r = room;
         if (r == null) return;
+        syncTable();   // fork: the open list hears it too
         for (Guest g : r.everyone()) if (g.lobby != null) g.lobby.sendJson(lobbyFor(r, g));
     }
 
@@ -2184,8 +2323,8 @@ final class OnlineHost {
         String theirs = cleanVersion(str(hello, "app")), ours = Release.current();
         String yours = theirs.isEmpty() ? "" : " (" + theirs + ")", host = ours.isEmpty() ? "" : " (" + ours + ")";
         return v < PROTOCOL
-                ? "Your Proliferate" + yours + " is older than your host's" + host + ", so you can't play together. Update Proliferate, then join again."
-                : "Your host's Proliferate" + host + " is older than yours" + yours + ", so you can't play together. Ask your host to update, then join again.";
+                ? "Your Nenuco" + yours + " is older than your host's" + host + ", so you can't play together. Update Nenuco, then join again."
+                : "Your host's Nenuco" + host + " is older than yours" + yours + ", so you can't play together. Ask your host to update, then join again.";
     }
 
     static String cleanDeckName(String raw) {

@@ -8,7 +8,7 @@ import { deckReplaced } from './decksave.js';
 const LINK = /^(?:https?:\/\/|www\.)\S*$|^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|gg|io|app)\/\S*$/i;
 /** Only a deck link was pasted, no list. */
 export const onlyLink = text => { const l = String(text || '').split('\n').map(s => s.trim()).filter(Boolean); return l.length > 0 && l.every(s => LINK.test(s)); };
-export const LINK_HELP = "That is a link, not a list. Proliferate can't open deck links: on that site, copy or export the deck as text, then paste the text here.";
+export const LINK_HELP = "That is a link, not a list. Nenuco can't open deck links: on that site, copy or export the deck as text, then paste the text here.";
 
 const CSS = `
 html:not(.phone) .pl-dlg .editor textarea { max-height: calc(19vh / var(--a11y-zoom, 1)); }

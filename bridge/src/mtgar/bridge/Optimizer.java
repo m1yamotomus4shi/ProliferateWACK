@@ -335,7 +335,7 @@ final class Optimizer {
         if (style2 != null) so.addProperty("also", style2.id());
         so.addProperty("blurb", style.blurb());
         so.addProperty("mode", chosen == null ? "auto" : "chosen");
-        so.addProperty("bands", good ? "184 bundled precons (quartiles)" : "Proliferate's estimate for " + styleName + " decks");
+        so.addProperty("bands", good ? "184 bundled precons (quartiles)" : "Nenuco's estimate for " + styleName + " decks");
         out.add("style", so);
         out.add("current", current.json(true));
         JsonArray suits = new JsonArray();

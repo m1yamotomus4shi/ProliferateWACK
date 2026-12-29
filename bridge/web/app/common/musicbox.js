@@ -92,7 +92,7 @@ const AWAY_KEY = 'app.musicAway';
 let away = null, awayN = 0, awayHas = null;   // awayHas: the song the window was opened with
 const isAway = () => !!away && !away.closed;
 function awayUrl(what) {
-  return `http://localhost:${location.port}/app/player.html?${new URLSearchParams({ ...what, win: 1, app: location.origin, lang: document.documentElement.lang || 'en', title: `${tr('Music')} · Proliferate`,
+  return `http://localhost:${location.port}/app/player.html?${new URLSearchParams({ ...what, win: 1, app: location.origin, lang: document.documentElement.lang || 'en', title: `${tr('Music')} · Nenuco`,
     none: tr('Nothing is playing'), say: tr('You can minimise this window. Closing it puts the video back in the game.') })}`;
 }
 /** Only right after a click: browsers open no window otherwise. */
@@ -281,7 +281,7 @@ function offerPlaylist(list) {
 
 const LIST_MAX = 100;   // Music.MAX_AT_ONCE
 async function addPlaylist(list) {
-  if (!ownPc()) { musicTrouble('A playlist can only be added in the Proliferate app.'); return; }
+  if (!ownPc()) { musicTrouble('A playlist can only be added in the Nenuco app.'); return; }
   const box = $('.mb-list'), button = $('.mb-add button');
   box.hidden = false; box.innerHTML = '<span class="spinner"></span> <span>Reading the playlist…</span>';
   button.disabled = true;
@@ -470,7 +470,7 @@ function follow() {
       state: heardState,
       error: code => {
         if (![2, 5, 100, 101, 150].includes(code)) { musicTrouble(`YouTube can't play this here (error ${code}).`); return; }
-        if (!ownPc()) { musicTrouble('YouTube only plays this in the Proliferate app, not in a plain browser. The others can hear it.'); return; }   // says nothing about the song
+        if (!ownPc()) { musicTrouble('YouTube only plays this in the Nenuco app, not in a plain browser. The others can hear it.'); return; }   // says nothing about the song
         musicTrouble("YouTube doesn't let this video play here.");
         send({ op: 'failed', n: now.n });   // skipped for everyone when it is the host's or your own song
       },

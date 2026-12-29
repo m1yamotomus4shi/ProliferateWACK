@@ -523,7 +523,7 @@ public final class CardSync {
                 if (local.get(old).manual) manualToDate.put(key, local.get(old));
             }
         }
-        if (!forgeChanged.isEmpty()) log.accept("Forge has another version of " + forgeChanged.size() + " cards Proliferate repaired itself; ours stay: "
+        if (!forgeChanged.isEmpty()) log.accept("Forge has another version of " + forgeChanged.size() + " cards Nenuco repaired itself; ours stay: "
                 + String.join(", ", forgeChanged));
         // hand-installed files: replaced only if upstream changed them after they were installed
         int i = 0;
@@ -870,7 +870,7 @@ public final class CardSync {
                         old == null ? null : new String(old, StandardCharsets.UTF_8));
             }
             // 0.3.3: Forge gave one of our cards another file name: a second copy could win over ours
-            if (k == Kind.CARD && plan.ours.ownsName(nameOf(text))) pr = new Problem("Proliferate has its own repaired version of this card; it stays", false);
+            if (k == Kind.CARD && plan.ours.ownsName(nameOf(text))) pr = new Problem("Nenuco has its own repaired version of this card; it stays", false);
             if (pr != null) problems.put(key, pr);
             else if (k == Kind.TOKEN) tokenNames.add(base(key));
         }
@@ -1210,7 +1210,7 @@ public final class CardSync {
         try {
             JsonObject a = JsonParser.parseString(Files.readString(marker)).getAsJsonObject();
             if (cs.ours().broken && !a.has("keepsOurs") && !cs.developerFolder()) {   // which of its cards would undo a repair can't be told
-                log.accept("Card updates: the staged " + str(a, "kind") + " waits: it may hold older versions of the cards Proliferate repaired.");
+                log.accept("Card updates: the staged " + str(a, "kind") + " waits: it may hold older versions of the cards Nenuco repaired.");
                 return false;
             }
             cs.repairStaged();   // 0.3.3: before anything moves, so the loose files (zipIn) are right too
@@ -1307,7 +1307,7 @@ public final class CardSync {
         Set<String> done = new HashSet<>(repairZip(cards, Kind.CARD, files, cards));
         done.addAll(repairZip(tokens, Kind.TOKEN, files, tokens));
         if (done.isEmpty()) return;
-        log.accept("Card updates: " + done.size() + " of Proliferate's own repaired files stay ours in the staged cards.");
+        log.accept("Card updates: " + done.size() + " of Nenuco's own repaired files stay ours in the staged cards.");
         if (m == null) return;
         for (String key : done) files.remove(key);
         m.add("files", files);
@@ -1368,11 +1368,11 @@ public final class CardSync {
                     m.add("files", files);
                     writeWhole(manifestFile(), GSON.toJson(m));
                 }
-                log.accept("Card updates: put back " + done.size() + " of Proliferate's own repaired files: " + String.join(", ", done.stream().sorted().limit(SAMPLE).toList()));
+                log.accept("Card updates: put back " + done.size() + " of Nenuco's own repaired files: " + String.join(", ", done.stream().sorted().limit(SAMPLE).toList()));
             }
             return wrong;
         } catch (IOException | RuntimeException e) {
-            log.accept("Card updates: Proliferate's own repaired cards could not be put back yet (" + e + "); tried again at the next start.");
+            log.accept("Card updates: Nenuco's own repaired cards could not be put back yet (" + e + "); tried again at the next start.");
             return false;
         }
     }
@@ -1477,7 +1477,7 @@ public final class CardSync {
         }
         if (ours().broken && !developerFolder()) {   // the backup may hold older versions of our cards, and which ones can't be told
             out.addProperty("ok", false);
-            out.addProperty("error", "The last card update can't be undone right now: the list of the cards Proliferate repaired is missing or can't be read. The next app update brings a new one.");
+            out.addProperty("error", "The last card update can't be undone right now: the list of the cards Nenuco repaired is missing or can't be read. The next app update brings a new one.");
             return out;
         }
         JsonObject info = readJson(b.resolve("backup.json"));

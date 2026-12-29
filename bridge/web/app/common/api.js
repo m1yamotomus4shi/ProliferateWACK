@@ -22,11 +22,11 @@ const FRIENDLY = {
   '/api/game/start': 'Live games need a newer server (route /api/game/start is not available yet). Deck testing still works.',
   '/api/game/status': 'Game status needs a newer server (route /api/game/status is not available yet).',
   '/api/game/stop': 'Stopping games needs a newer server (route /api/game/stop is not available yet).',
-  '/api/deck/open-folder': 'Opening the folder needs a newer server (restart Proliferate).',
-  '/api/run/cancel': 'Cancelling a test needs a newer server (restart Proliferate).',
-  '/api/deck/rename': 'Renaming decks needs a newer server (restart Proliferate).',
-  '/api/deck/delete': 'Deleting decks needs a newer server (restart Proliferate).',
-  '/api/deck/restore': 'Restoring decks needs a newer server (restart Proliferate).',
+  '/api/deck/open-folder': 'Opening the folder needs a newer server (restart Nenuco).',
+  '/api/run/cancel': 'Cancelling a test needs a newer server (restart Nenuco).',
+  '/api/deck/rename': 'Renaming decks needs a newer server (restart Nenuco).',
+  '/api/deck/delete': 'Deleting decks needs a newer server (restart Nenuco).',
+  '/api/deck/restore': 'Restoring decks needs a newer server (restart Nenuco).',
 };
 
 async function request(path, opts = {}) {
@@ -34,7 +34,7 @@ async function request(path, opts = {}) {
   try {
     res = await fetch(url(path), opts);
   } catch (e) {
-    throw new ApiError(`Can't reach the Proliferate server${API_BASE ? ' at ' + API_BASE : ''}. Is it running?`, 'offline');
+    throw new ApiError(`Can't reach the Nenuco server${API_BASE ? ' at ' + API_BASE : ''}. Is it running?`, 'offline');
   }
   if (res.status === 404) {
     const key = path.split('?')[0];

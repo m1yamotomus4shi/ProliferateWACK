@@ -8,23 +8,26 @@
 
 [Setup]
 AppId={{B0C5B7E4-3A0E-4B53-9B6E-6F2B1D0E7A51}
-AppName=Proliferate WACK
+AppName=Nenuco The Gathering
 AppVersion={#AppVersion}
-AppPublisher=Proliferate WACK (fan project)
+AppPublisher=Nenuco The Gathering (fan project)
 AppPublisherURL=https://github.com/{#Repo}
-DefaultDirName={autopf}\Proliferate WACK
-DefaultGroupName=Proliferate WACK
+DefaultDirName={autopf}\Nenuco The Gathering
+DefaultGroupName=Nenuco The Gathering
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+; an open app is closed by the installer, not by the player
+CloseApplications=force
+RestartApplications=no
 LicenseFile={#Root}\LICENSE
-SetupIconFile={#Root}\tools\assets\brand\proliferate-bloom.ico
+SetupIconFile={#Root}\tools\assets\brand\nenuco.ico
 UninstallDisplayIcon={app}\Proliferate.exe
 WizardStyle=modern
 OutputDir={#OutDir}
-OutputBaseFilename=Proliferate WACK-{#AppVersion}
+OutputBaseFilename=Nenuco The Gathering-{#AppVersion}
 ; several processor cores; "max" and solid made it slower for a few MB
 Compression=lzma2/normal
 SolidCompression=yes
@@ -35,10 +38,17 @@ LZMANumBlockThreads=4
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"
 
 [InstallDelete]
+; the shortcuts of the versions called "Proliferate WACK" (up to 0.8.2)
+Type: files; Name: "{autoprograms}\Proliferate WACK\Proliferate WACK.lnk"
+Type: dirifempty; Name: "{autoprograms}\Proliferate WACK"
+Type: files; Name: "{autodesktop}\Proliferate WACK.lnk"
 ; installing over an older version: files the new one no longer has must not stay behind (logs do)
 Type: filesandordirs; Name: "{app}\app"; Check: IsUpgrade
 Type: filesandordirs; Name: "{app}\runtime"; Check: IsUpgrade
 Type: filesandordirs; Name: "{app}\home\web"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\previous-version"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\.update-new"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\.update-failed"; Check: IsUpgrade
 Type: filesandordirs; Name: "{app}\home\forge-run\res"; Check: IsUpgrade
 Type: filesandordirs; Name: "{app}\home\forge-run\cardsync-pending"; Check: IsUpgrade
 Type: filesandordirs; Name: "{app}\home\forge-run\cardsync-staging"; Check: IsUpgrade
@@ -48,11 +58,11 @@ Type: files; Name: "{app}\home\forge-run\cardsync-auto.json"; Check: IsUpgrade
 Source: "{#App}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{group}\Proliferate WACK"; Filename: "{app}\Proliferate.exe"
-Name: "{autodesktop}\Proliferate WACK"; Filename: "{app}\Proliferate.exe"; Tasks: desktopicon
+Name: "{group}\Nenuco The Gathering"; Filename: "{app}\Proliferate.exe"
+Name: "{autodesktop}\Nenuco The Gathering"; Filename: "{app}\Proliferate.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Proliferate.exe"; Description: "{cm:LaunchProgram,Proliferate WACK}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Proliferate.exe"; Description: "{cm:LaunchProgram,Nenuco The Gathering}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; what the app and its updates made in their own folders. Decks and results are in Documents\Proliferate and stay

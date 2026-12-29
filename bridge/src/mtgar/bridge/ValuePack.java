@@ -51,9 +51,13 @@ final class ValuePack {
     private volatile Path dataDir;   // where game-changers.json / precon-brackets.json go (null = memory only)
     private volatile BracketAnalyzer.Data data;
     private volatile long dataStamp = -1;
+    final CollectionApi collection;   // My Collection: the folder "collection" beside records.json
 
     ValuePack(File myDecks, Path appDir) {
         this.myDecks = myDecks;
+        this.collection = new CollectionApi(myDecks, null, CollectionCards::forge);
+        collection.same.bracket = this::analyzeRequest;   // My Collection shows the bracket and the plan the library and the Deck Lab show
+        collection.same.study = q -> LiveGame.forgeReady() ? Optimizer.optimize(OptimizerApi.readDeck(q, myDecks).deck(), data()) : null;
         this.bundledData = appDir.resolve("data").resolve("commander-brackets.json");
         CurveStats.appDir = appDir;   // R10 real curve: data/real-curve-baseline.json
         File parent = myDecks.getAbsoluteFile().getParentFile();
@@ -65,6 +69,7 @@ final class ValuePack {
         records = file == null ? null : new RecordsStore(file);
         dataDir = file == null ? null : file.toAbsolutePath().getParent();
         dataStamp = -1;
+        collection.setDir(dataDir);
         CurveStats.setDir(dataDir);   // R10 real curve: real-curve.json next to records.json (null = memory only)
     }
 
@@ -104,7 +109,13 @@ final class ValuePack {
         if (path.equals("/api/records/friend") && method.equals("POST")) return friendsGame(body(ex));   // 0.7.1
         if (path.equals("/api/bracket") && method.equals("POST")) return analyzeRequest(body(ex));
         if (path.equals("/api/bracket/refresh") && method.equals("POST")) { IoCompat.readAll(ex.getRequestBody()); return refreshList(); }   // R21 android: IoCompat (Android 8-12)
-        if (path.startsWith("/api/curve/optimize/")) return OptimizerApi.api(ex, path, method, myDecks, data(), dataDir);   // R12 optimizer: plan, prices, styles
+        if (path.startsWith("/api/collection")) {
+            OptimizerPrices.setDir(dataDir);   // the saved prices, as the Deck Lab and the Deck Builder read them (no network here)
+            ScryfallBulk.setDir(dataDir);
+            return collection.api(ex, path, method);
+        }
+        if (path.startsWith("/api/builder/")) return BuilderApi.api(ex, path, method, data(), dataDir, collection::now);   // Deck Builder: a deck from zero
+        if (path.startsWith("/api/curve/optimize/")) return OptimizerApi.api(ex, path, method, myDecks, data(), dataDir, collection::now);   // R12 optimizer: plan, prices, styles
         if (path.equals("/api/curve/optimize")) return Optimizer.api(ex, method, myDecks, data());   // R11 optimizer
         if (path.startsWith("/api/curve")) return CurveStats.api(ex, path, method, myDecks);   // R10 real curve
         return null;
@@ -122,7 +133,7 @@ final class ValuePack {
     synchronized BracketAnalyzer.Data data() throws IOException {
         Path dl = dataDir == null ? null : dataDir.resolve("game-changers.json");
         // 0.3.3: the page showed only the file's path
-        if (!Files.isRegularFile(bundledData)) throw new IOException("One of Proliferate's own files is missing: " + bundledData.getFileName() + ". Install Proliferate again (no need to remove it first).");
+        if (!Files.isRegularFile(bundledData)) throw new IOException("One of Nenuco's own files is missing: " + bundledData.getFileName() + ". Install Nenuco again (no need to remove it first).");
         long stamp = Files.getLastModifiedTime(bundledData).toMillis() ^ (dl != null && Files.isRegularFile(dl) ? Files.getLastModifiedTime(dl).toMillis() * 31 : 0);
         if (data != null && stamp == dataStamp) return data;
         BracketAnalyzer.Data d = BracketAnalyzer.load(bundledData, "bundled");
@@ -654,6 +665,7 @@ final class ValuePack {
 
     /** A deck file was renamed: its history follows. */
     void renamed(String from, String to) {
+        collection.renamed(from, to);
         RecordsStore r = records;
         if (r == null) return;
         try { r.renameDeck(from, to); } catch (IOException e) { System.err.println("Records: rename " + from + " -> " + to + ": " + e); }

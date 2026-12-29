@@ -23,6 +23,7 @@ html.phone.portrait .nav {
   background: linear-gradient(180deg, rgba(var(--n4, 14, 20, 38), 0.97), rgba(var(--n2, 8, 11, 22), 0.99));
 }
 html.phone.portrait .nav .brand, html.phone.portrait .nav .nav-group, html.phone.portrait .nav .nav-sep, html.phone.portrait .nav .nav-foot,
+html.phone.portrait .nav a.nav-item[data-route="collection"], html.phone.portrait .nav a.nav-item[data-route="builder"],
 html.phone.portrait .nav a.nav-item[data-route="settings"], html.phone.portrait .nav a.nav-item[data-route="support"],
 html.phone.portrait .nav a.nav-item[data-route="about"] { display: none; }
 html.phone.portrait .nav a.nav-item, html.phone.portrait .nav .nav-more {
@@ -307,7 +308,7 @@ html.phone.portrait .m-appbar {
 .m-appbar .m-back:not([hidden]) + .m-title { padding-left: 2px; }
 .m-appbar .m-title:has(.m-brand) { display: flex; align-items: center; gap: 10px; }
 .m-appbar .m-brand { width: 30px; height: 30px; flex: none; }
-.m-appbar .m-word { height: 20px; width: auto; }
+.m-appbar .m-word { font: 700 18px/1.2 var(--font-display); color: var(--accent); white-space: nowrap; }
 .m-appbar .m-bar-acts { flex: none; display: flex; gap: 4px; }
 .m-appbar .m-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; opacity: 0; pointer-events: none; overflow: hidden; transition: opacity var(--fast); }
 .m-appbar .m-progress::before { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: m-progress 1s linear infinite; }
@@ -597,7 +598,7 @@ html.phone.landscape .m-appbar {
 html.phone.landscape .main { grid-column: 2; grid-row: 2; }
 html.phone.landscape .m-appbar .m-title { font-size: 17px; }
 html.phone.landscape .m-appbar .m-brand { width: 26px; height: 26px; }
-html.phone.landscape .m-appbar .m-word { height: 17px; }
+html.phone.landscape .m-appbar .m-word { font-size: 16px; }
 html.phone.landscape .page-head .back-btn, html.phone.landscape .page-head .eyebrow { display: none; }
 html.phone.landscape:not([data-route="about"]) .page-head h1 { display: none; }
 html.phone.landscape .page-head:has(> .head-back > div > h1:only-child), html.phone.landscape .support-head { margin-bottom: 0; }

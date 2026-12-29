@@ -302,7 +302,7 @@ final class UpnpTests {
             Upnp u = client();
             Upnp.Result r = u.open(FRIENDS);
             check("ready".equals(r.outcome) && "203.0.113.7".equals(r.externalIp) && r.externalPort == FRIENDS, "success: " + r.outcome + " " + r.externalIp + ":" + r.externalPort + " " + r.detail);
-            check(m.count("AddPortMapping " + FRIENDS + " lease 3600 to 127.0.0.1:" + FRIENDS + " TCP 'Proliferate friends'") == 1, "AddPortMapping with a 1-hour lease, TCP, to this PC: " + m.actions);
+            check(m.count("AddPortMapping " + FRIENDS + " lease 3600 to 127.0.0.1:" + FRIENDS + " TCP 'Nenuco friends'") == 1, "AddPortMapping with a 1-hour lease, TCP, to this PC: " + m.actions);
             check(r.mapping.lease == 3600 && r.mapping.renewal != null, "the lease is renewed while open");
             u.close(r.mapping);
             check(m.count("DeletePortMapping " + FRIENDS) == 1 && m.mappings.isEmpty(), "cleanup: DeletePortMapping on close: " + m.actions);

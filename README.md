@@ -1,4 +1,4 @@
-# Proliferate: WACK Version
+# Nenuco The Gathering
 
 **Commander with your friends, on PC and Android.** Send a game code, they type it in, and you play. No account, no server,
 no router settings. Or play against AI opponents and test your decks.
@@ -19,11 +19,15 @@ no router settings. Or play against AI opponents and test your decks.
 > A free, unofficial fan project. It is not approved or endorsed by Wizards of the Coast.
 > Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
 
+Until version 0.8.2 this app was called Proliferate WACK. Your files keep their place, so some folders and `Proliferate.exe` keep the old name.
+
 ## What we changed
 
 **Playing with friends**
 
-- **Game codes.** Players connect directly to each other, with no UPnP and no port forwarding. PCs and phones play together.
+- **Game codes.** Type the host's code and you're in: no UPnP, no port forwarding, no router settings, for PCs and phones alike.
+  The game goes through this project's server on Cloudflare, encrypted between the players.
+- **Friends list.** Swap friend codes, see who is online and invite with one press, or let anyone ask to join your table.
 - **Nobody ruins the game by leaving.** A friend who drops out keeps their seat; the AI can play for them until they're back.
 - **Continue a game** after the host's app closed, and open your last room again.
 - **Change your deck in the lobby**, set a bracket for the table, and chat, also during the game.
@@ -42,13 +46,18 @@ no router settings. Or play against AI opponents and test your decks.
 - **Hold Alt** for a close-up of a card. The box beside it explains words like "populate".
 - **Clearer attacks:** see who attacks whom, and choose it with fewer clicks.
 
+**Decks and cards**
+
+- **Deck Builder.** Pick a commander and build a deck around it, step by step, by theme, bracket, budget and the cards you own.
+- **My Collection.** Add or import the cards you own and see what your decks still need.
+
 **The app**
 
 - **English and Spanish.** The whole app and more than 30,000 cards in Latin American Spanish. Each player picks their own language
   (top right on the home screen), also at the same table.
 - **An Android app**, with your PC's decks copied over by a code.
 - **New cards by themselves**, every few hours, while the app is open and without a restart. The app also looks for its own new
-  versions once a day and asks before it installs one.
+  versions once a day. One press on **Install** updates it, in the same window, and removes the old version.
 - **The newest Forge engine** and its cards.
 - **Themes**, such as Royal Keep, War Camp and Frozen Citadel, and your own profile picture.
 
@@ -79,8 +88,8 @@ There is no Mac version, and this version is not in the Microsoft Store.
 3. Everyone picks a deck and readies up, then the host starts.
 
 The host's device runs the game. If the host's app closes, open it again and press **Continue**: the game goes on from the
-start of that turn. Some networks block direct connections; a TURN server (host only, **Connection settings**) or
-[Tailscale](https://tailscale.com) gets around that. More: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
+start of that turn. If this project's server can't be reached, the players connect directly instead; some networks block
+that, and a TURN server (host only, **Connection help**) or [Tailscale](https://tailscale.com) gets around it. More: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
 **Your decks on your phone:** on the PC, open **Deck Library > Copy to phone**. On the phone, open **Copy from PC** and
 type the code.
@@ -90,6 +99,7 @@ type the code.
 - Play against up to three AI opponents: Commander, Brawl, Oathbreaker, Planechase, Archenemy, Team and constructed.
 - **Deck Lab:** import a list (Moxfield, Archidekt, MTGO, Arena or plain names), check it, estimate its bracket and run
   hundreds of AI games.
+- My Collection and the Deck Builder come from the original Proliferate 0.3.8.
 - Player guide, written for the original app: [docs/PROLIFERATE-GUIDE.md](docs/PROLIFERATE-GUIDE.md).
 
 ## Privacy
@@ -97,13 +107,17 @@ type the code.
 No account, analytics or tracking. The app connects to Scryfall (card images and prices), GitHub (app and card updates)
 and Commander Spellbook (only with online deck insights on). When you play with friends:
 
-- **ntfy.sh** passes the connection details between the players, encrypted with the game code.
-- **Google and Cloudflare STUN servers** tell each device its own public address.
+- **This project's server on Cloudflare** passes the game between the host and the friends. It is encrypted between the players'
+  apps: the server can't read or change it, and stores nothing of it. Host and friends don't learn each other's IP address.
+- **If that server can't be reached**, friends with a game code connect directly: **ntfy.sh** passes the connection details, encrypted
+  with the game code, **Google and Cloudflare STUN servers** tell each device its own public address, and host and friends can learn
+  each other's IP address. The host's app asks ntfy.sh for this whenever a room is open. Players from the open list never connect this way.
 - **YouTube** is contacted only by players who press **Listen along** or add a song. Then
   [YouTube's Terms of Service](https://www.youtube.com/t/terms) and [Google's Privacy Policy](https://policies.google.com/privacy) apply.
 - **A TURN server** carries the (encrypted) connection only if the host entered one under **Connection settings**.
-- **The other players** connect to you directly, so host and friends can learn each other's IP address.
-  Only share game codes with people you trust.
+- **The friends list** (only if you open the Friends page) uses the same server. While
+  you are connected it knows your name, your friend code, your friends' and blocked codes and your open table; it stores nothing.
+- Only share game codes with people you trust.
 
 Everything it sends, and the Android app's permissions: [PRIVACY.md](PRIVACY.md). Security: [SECURITY.md](SECURITY.md).
 

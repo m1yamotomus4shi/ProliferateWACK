@@ -14,7 +14,7 @@ export default async ({ eq, page, root }) => {
   const L = await page('common/lang.js'); L.use('es', { app, names: zlib.gunzipSync(fs.readFileSync(path.join(at, 'names.bin'))).toString('utf8') });
   const all = { 'Sol Ring': 'Anillo solar', 'Your turn': 'Tu turno', 'Turn 5 — Ashling': 'Turno 5 — Ashling', '3 cards': '3 cartas', 'Pay 2 life?': '¿Pagar 2 vidas?',
     'Llanowar Elves, Sol Ring and Command Tower': 'Elfos de Llanowar, Anillo solar y Torre de mando', 'Artifact Creature — Elf Warrior': 'Criatura artefacto — Guerrero elfo',
-    '<1>Brannoc</1> attacks <2>You</2> with <3>Sol Ring</3>': '<1>Brannoc</1> ataca a <2>ti</2> con <3>Anillo solar</3>', 'Proliferate: WACK Version': 'Proliferate: WACK Version',
+    '<1>Brannoc</1> attacks <2>You</2> with <3>Sol Ring</3>': '<1>Brannoc</1> ataca a <2>ti</2> con <3>Anillo solar</3>', 'Nenuco The Gathering': 'Nenuco The Gathering',
     'Sol Ring - Select target opponent': 'Anillo solar - Elige como objetivo: oponente', 'Opponent 2': 'Oponente 2', 'Nobody ever wrote this sentence': null, 'taps taps': null, 'It taps, Tapped and taps\nanother': null };
   for (const [k, v] of Object.entries(all)) eq(`"${k.slice(0, 40)}"`, L.find(k), v);
   eq('a Spanish deck list', L.englishList('Comandante\n1 Elfos de Llanowar\n\nMazo\n1x Anillo solar (CMM) 217\n4 Sol Ring\n2 Una carta mía'), 'Commander\n1 Llanowar Elves\n\nDeck\n1x Sol Ring (CMM) 217\n4 Sol Ring\n2 Una carta mía');

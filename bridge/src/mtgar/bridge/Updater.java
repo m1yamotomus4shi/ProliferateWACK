@@ -44,7 +44,7 @@ import java.util.stream.Stream;
  *      the first start fails, everything moves back (rollback), the old version starts again, and the result file says
  *      why (the app shows it once).
  *
- * The previous version stays in previous-version/ until the next update replaces it. If the computer stops in the
+ * Once the new version answers, the previous one is deleted (fork 0.8.5: it stayed until the next update). If the computer stops in the
  * middle of step 2, the next start of Proliferate.exe finds the journal and rolls back (recoverIfInterrupted).
  */
 public final class Updater {
@@ -120,7 +120,7 @@ public final class Updater {
                 rollback(root, log);
             } catch (IOException | RuntimeException back) {
                 throw new NotRestored("The update could not be installed (" + reason(e) + "), and putting the previous version back did not finish either ("
-                        + reason(back) + "). Start Proliferate again to finish that; the previous version is in " + PREVIOUS + ".", back);
+                        + reason(back) + "). Start Nenuco again to finish that; the previous version is in " + PREVIOUS + ".", back);
             }
             throw e instanceof IOException io ? io : new IOException(e);
         }
@@ -233,12 +233,12 @@ public final class Updater {
     static void writeRecoverNote(Path root) {
         String nl = System.lineSeparator();
         String text = String.join(nl,
-                "Proliferate was being updated when this file was written.",
+                "Nenuco was being updated when this file was written.",
                 "",
                 "If the update finished, this file is deleted automatically. If you can still read it and Proliferate.exe",
                 "does not start, the update was interrupted (for example by a power cut). To get your previous version back:",
                 "",
-                "  1. Make sure Proliferate is closed.",
+                "  1. Make sure Nenuco is closed.",
                 "  2. Make a new folder here, for example \"failed-update\", and move into it whichever of these are in this",
                 "     folder: " + String.join(", ", PROGRAM) + ".",
                 "  3. Open the folder \"" + PREVIOUS + "\" (in this folder) and move everything in it back into this folder.",
@@ -353,6 +353,7 @@ public final class Updater {
         writeProps(root.resolve(JOURNAL + ".pid"), pidInfo);
         try {
             for (long pid : pids) waitFor(pid, 120_000, log);
+            endLeftovers(root, log);
             Thread.sleep(1500);   // let Windows release the files of the processes that just ended
             try {
                 install(root, log);
@@ -367,14 +368,15 @@ public final class Updater {
                 return;
             }
             Boolean started = launchAndWait(root, port, log);
+            if (Boolean.TRUE.equals(started)) removePrevious(root, log);
             if (Boolean.FALSE.equals(started)) {
                 log.accept("The new version did not start; going back.");
                 try {
                     rollback(root, log);
-                    writeResult(result, false, from, to, "Proliferate " + to + " did not start, so " + from + " was restored. See "
+                    writeResult(result, false, from, to, "Nenuco " + to + " did not start, so " + from + " was restored. See "
                             + (logFile == null ? "the updater log" : logFile) + ".");
                 } catch (Exception e) {
-                    writeResult(result, false, from, to, "Proliferate " + to + " did not start and restoring " + from + " failed: " + e.getMessage()
+                    writeResult(result, false, from, to, "Nenuco " + to + " did not start and restoring " + from + " failed: " + e.getMessage()
                             + ". The previous version is in " + root.resolve(PREVIOUS) + ".");
                 }
                 launch(root, log);
@@ -385,6 +387,48 @@ public final class Updater {
             Files.deleteIfExists(root.resolve(JOURNAL + ".pid"));
             log.accept("Updater done.");
             out.flush();
+        }
+    }
+
+    /**
+     * Fork 0.8.5: the old version goes once the new one works. Only what an update put into previous-version; anything else in it stays.
+     * A file still in use is left for a later start (AppUpdate.tidy).
+     */
+    static void removePrevious(Path root, Consumer<String> log) {
+        Path prev = root.resolve(PREVIOUS);
+        if (!Files.isDirectory(prev)) return;
+        try {
+            for (String item : PROGRAM) deleteTree(prev.resolve(item));
+            Files.deleteIfExists(prev.resolve("updated-to.properties"));
+            Files.delete(prev);
+            log.accept("Removed the previous version.");
+        } catch (IOException e) {
+            log.accept("The previous version is not removed completely: " + e);
+        }
+    }
+
+    /**
+     * Fork 0.8.5: whatever still runs out of this install's folders (a second window's launcher, a server that hangs) holds files the update has
+     * to move; the update failed then and asked the player to close every window. It is ended here: the app has saved and said goodbye by now.
+     */
+    static void endLeftovers(Path root, Consumer<String> log) throws InterruptedException {
+        long self = ProcessHandle.current().pid();
+        List<ProcessHandle> left = ProcessHandle.allProcesses().filter(p -> p.pid() != self && runsFrom(p, root)).toList();
+        for (ProcessHandle p : left) {
+            log.accept("Ending process " + p.pid() + ": it still runs from " + root);
+            p.destroy();
+        }
+        for (int t = 0; t < 20 && left.stream().anyMatch(ProcessHandle::isAlive); t++) Thread.sleep(250);
+        for (ProcessHandle p : left) if (p.isAlive()) p.destroyForcibly();
+    }
+
+    /** Its program file is one of this install's own: Proliferate.exe, or in runtime. (Not the updater's copy in .update-helper.) */
+    private static boolean runsFrom(ProcessHandle p, Path root) {
+        try {
+            Path exe = p.info().command().map(Path::of).orElse(null);
+            return exe != null && (exe.startsWith(root.resolve("runtime")) || exe.equals(root.resolve("Proliferate.exe")));
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
@@ -509,7 +553,7 @@ public final class Updater {
         Files.createDirectories(f.toAbsolutePath().getParent());
         Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
         try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-            p.store(w, "Proliferate update");
+            p.store(w, "Nenuco update");
         }
         Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
     }
@@ -526,7 +570,7 @@ public final class Updater {
                 throw e;
             } catch (IOException e) {
                 if (System.currentTimeMillis() > end) throw new IOException(
-                        "\"" + from.getFileName() + "\" is in use (" + reason(e) + "). Close every Proliferate window, start Proliferate and try again", e);
+                        "\"" + from.getFileName() + "\" is in use (" + reason(e) + "). Restart the PC if this comes again", e);
                 try {
                     Thread.sleep(500);
                 } catch (InterruptedException ie) {

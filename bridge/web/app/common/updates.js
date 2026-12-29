@@ -5,6 +5,7 @@ import { esc, icon, toast, dialog, confirmDialog, announce } from './ui.js';
 import { gameMounted } from './game.js';
 import { androidApp } from './platform.js';
 import { allowLeave } from './leaveguard.js';
+import { guest } from './room.js';
 import { cardsIn, cardsCameIn, sayCardsIn, sayLive as liveNews, watchUse } from './cardsin.js';
 import { sessionCount, YOUTUBE_CHANNEL_URL } from './store.js';   // 2026-12-20: + the channel (What's new)   // R15 shell-polish: no card reminder in a stranger's first minutes
 
@@ -35,7 +36,7 @@ export function updateResult(app = {}) {
   const res = app.lastResult;
   if (!res || seen().includes('result:' + res.id)) return null;
   const to = res.to || 'the new version';
-  return res.ok ? { key: 'result:' + res.id, ok: true, title: `Updated to ${to}`, text: `Proliferate was updated to ${to}.` }
+  return res.ok ? { key: 'result:' + res.id, ok: true, title: `Updated to ${to}`, text: `Nenuco was updated to ${to}.` }
     : { key: 'result:' + res.id, ok: false, title: `Update to ${to} undone`, text: `The update to ${to} did not work, so your previous version was put back. ${res.error || ''}`.trim() };
 }
 
@@ -59,7 +60,7 @@ export function notesHtml(md) {
 }
 
 export function showNotes(latest) {
-  dialog({ title: `What's new in Proliferate ${latest.version}`, wide: true,
+  dialog({ title: `What's new in Nenuco ${latest.version}`, wide: true,
     body: `<div class="small dim" style="margin-bottom:8px">${latest.date ? esc(latest.date) + ' · ' : ''}${esc(latest.sizeText || '')}</div>${notesHtml(latest.notes)}`
       + `<p class="small dim" style="margin-top:12px">See what's new in action: <a href="${YOUTUBE_CHANNEL_URL}" target="_blank" rel="noopener">Proliferate on YouTube</a></p>`,
     buttons: [{ label: 'Close', value: true, kind: 'primary' }] });
@@ -81,8 +82,8 @@ export async function downloadUpdate() {
 
 /** 0.3.3: what a restart would end, in words for the dialogs ("" = nothing): a game, a running test, a tournament. */
 export async function endsNow() {
-  const [game, test, event] = await Promise.all(['/api/game/status', ...Object.keys(JOBS)].map(u => get(u).catch(() => null)));
-  return (game && game.running ? 'A game is in progress: it will end. ' : '') + jobEnds('/api/status', test) + jobEnds('/api/tournament/status', event);
+  const [game, test, event, room] = await Promise.all(['/api/game/status', ...Object.keys(JOBS), '/api/online/lobby'].map(u => get(u).catch(() => null)));
+  return (game && game.running ? 'A game is in progress: it will end. ' : room && room.hosting ? 'Your room with friends is open: it will close. ' : guest.lobby ? 'You are in a friend\'s room: you will leave it. ' : '') + jobEnds('/api/status', test) + jobEnds('/api/tournament/status', event);
 }
 const JOBS = {
   '/api/status': [['running', 'starting', 'cancelling'], s => `A Deck Lab test is running${s.total ? ` (${s.done} of ${plural(s.total, 'game')})` : ''}: it will stop, and the finished games are saved. `],
@@ -105,51 +106,59 @@ export async function checkAndUpdate(button) {
     const v = app.latest && app.latest.version;
     if (app.state === 'upToDate') { toast(`You have the latest version (${st.version}).`, 'good'); return; }
     if (!v || !['available', 'error', 'ready', 'downloading', 'verified'].includes(app.state)) { toast(app.message || 'No update found.', 'warn', 8000); return; }
-    if (app.state === 'available' || app.state === 'error') {
-      if (!(await confirmDialog(`Update to ${v}?`, `You have ${st.version}. The download is ${app.latest.sizeText}. Your decks, results and settings are kept.`, 'Download'))) return;
-      if (!(await downloadUpdate())) return;
-    }
-    do {
-      await wait(1000);
-      app = (await getUpdateStatus()).app;
-      busy(app.state === 'downloading' && app.total ? `Downloading ${Math.round(100 * app.done / app.total)}%` : 'Preparing…');
-    } while (app.state === 'downloading');
-    if (app.canApply) await applyUpdate(v);
-    else toast(app.message || 'The update did not download. Try again.', 'bad', 8000);
+    if (!app.canApply && !st.manual && !(await confirmDialog(`Install ${v}?`, `You have ${st.version}. The download is ${app.latest.sizeText}. Your decks, results and settings are kept.`, 'Install'))) return;
+    await installUpdate(v, app => busy(app.state === 'downloading' && app.total ? `Downloading ${Math.round(100 * app.done / app.total)}%` : 'Preparing…'));
   } catch (e) { toast(e.message || 'Could not check for updates.', 'bad'); }
   finally { button.disabled = false; button.textContent = label; }
 }
 
-export async function applyUpdate(version) {
-  const ends = await endsNow();
+export async function applyUpdate(version, waited) {
+  const typing = waited && (document.querySelector('dialog[open], .modal, [aria-modal="true"], .mb') || /^(TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName));
+  const ends = await endsNow() || (typing ? 'The update is here. ' : '');   // never under somebody's hands after a long download
   if (androidApp) {   // fork: Android asks by itself, then ends the app and replaces it
-    if (ends && !(await confirmDialog(`Install ${version}?`, ends + 'Proliferate closes. Your decks, results and settings are kept.', 'Install'))) return;
+    if (ends && !(await confirmDialog(`Install ${version}?`, ends + 'Nenuco closes. Your decks, results and settings are kept.', 'Install'))) return;
     const r = await post('/api/update/apply', {});
-    toast(r.ok === false ? r.error : 'Your phone asks you to confirm. Open Proliferate again when it\'s done.', r.ok === false ? 'bad' : '', 9000);
+    toast(r.ok === false ? r.error : 'Your phone asks you to confirm. Open Nenuco again when it\'s done.', r.ok === false ? 'bad' : '', 9000);
     return;
   }
-  const ok = await confirmDialog(`Restart to update to ${version}?`,
-    ends + 'Proliferate closes, installs the new version (your decks, results and settings are kept) and opens again. This takes up to a minute.',
-    'Restart to update');
-  if (!ok) return;
-  const r = await post('/api/update/apply', {});
-  if (r.ok === false) { toast(r.error, 'bad'); return; }
-  allowLeave();   // 0.3.3: this window closes itself: no "Leave?" question
-  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(var(--n2, 8,10,16),.88)">
-    <div class="panel" style="max-width:440px;text-align:center"><h2>Updating to ${esc(version)}…</h2>
-    <p class="dim">Proliferate is installing the update and will open again in a new window. You can close this one.</p></div></div>`);
-  setTimeout(() => { try { window.close(); } catch { /* not allowed: the message stays */ } }, 4000);
+  // 0.8.5 (owner: one press on Install is enough): only what would be lost is asked about
+  if (ends && !(await confirmDialog(`Install ${version} now?`, ends + 'Your decks, results and settings are kept.', 'Install'))) return;
+  toast('Installing…');   // the updater gets ready first: some seconds
+  await restartNow('/api/update/apply', `Installing ${version}…`, 'This takes about a minute. This window comes back by itself.', true);
+}
+
+let installing = false;
+/** 0.8.5: "Install": gets the update if it isn't here yet, then installs it, in one go. step(app): how far the download is. */
+export async function installUpdate(version, step = () => {}) {
+  if (installing) return;
+  installing = true;
+  try {
+    let app = (await getUpdateStatus()).app;
+    const waited = !app.canApply;
+    if (waited) {
+      if (app.state !== 'downloading' && !(await downloadUpdate())) return;
+      for (let missed = 0; ;) {
+        await new Promise(done => setTimeout(done, 1000));
+        try { app = (await getUpdateStatus()).app; missed = 0; } catch (e) { if (++missed > 20) throw e; continue; }
+        step(app);
+        if (app.state !== 'downloading') break;
+      }
+    }
+    if (app.canApply) await applyUpdate(app.latest ? app.latest.version : version, waited);
+    else toast(app.message || 'The update did not download. Try again.', 'bad', 8000);
+  } catch (e) { toast(e.message, 'bad'); }
+  finally { installing = false; }
 }
 
 /** 2026-12-18 (owner): "Restart now" after a card update: the launcher starts the server again (the new cards go in as
  *  it starts) and this page reloads when it answers. Without the launcher (a dev server) it says to restart by hand. */
 export async function restartApp() {
   const ends = await endsNow();
-  const ok = await confirmDialog('Restart Proliferate now?',
-    ends + 'Proliferate restarts and installs the new cards. Your decks, results and settings are kept. This takes about a minute.',
+  const ok = await confirmDialog('Restart Nenuco now?',
+    ends + 'Nenuco restarts and installs the new cards. Your decks, results and settings are kept. This takes about a minute.',
     'Restart now');
   if (!ok) return;
-  await restartNow('/api/app/restart', 'Restarting Proliferate…', "Installing the new cards. This window reloads by itself when it's ready.", !!ends);
+  await restartNow('/api/app/restart', 'Restarting Nenuco…', "Installing the new cards. This window reloads by itself when it's ready.", !!ends);
 }
 
 /** Fork: nobody uses the app and nothing runs: the engine starts again with the new cards, without a question (cardsin.js). */
@@ -174,8 +183,7 @@ async function restartNow(path, title, text, ends, then) {
       if (st.ok && (wentDown || Date.now() - started > (ends ? 30000 : 8000))) { noticesRestart(); location.reload(); return; }
     } catch { wentDown = true; }
     if (Date.now() - started > 6 * 60 * 1000) {
-      document.querySelector('#restartVeil .panel').innerHTML = '<h2>Still starting…</h2><p class="dim">If nothing happens, close this window and start Proliferate again.</p>';
-      return;
+      document.querySelector('#restartVeil .panel').innerHTML = '<h2>Still starting…</h2><p class="dim">If nothing happens, close this window and start Nenuco again.</p>';   // and it keeps looking
     }
     setTimeout(tick, 1000);
   };
@@ -214,8 +222,8 @@ let appNotice = null;   // a new version of the app, said on Home by its number 
 export function updateNotice(chip, version, now, manual) {
   if (!chip || !version || !/^app:/.test(chip.key) || !(chip.actions || []).some(a => !a.dim)) return null;
   const ready = /:ready$/.test(chip.key);
-  return { id: chip.key, kind: chip.kind === 'warn' ? 'warn' : 'info', title: chip.kind === 'warn' ? chip.line : ready ? `Proliferate ${version} is ready to install` : `Proliferate ${version} is out`,
-    text: `${now ? `You have ${now}. ` : ''}${chip.kind === 'warn' ? chip.tip : ready ? androidApp ? 'Press Install; your phone asks once more. Your decks and settings are kept.' : 'Press Restart here: closing and opening Proliferate yourself doesn\'t install it. It opens again by itself in about a minute. Your decks, results and settings stay.' : `The update is free and keeps your decks, results and settings.${manual ? ' It opens the download page.' : ''}`}`,
+  return { id: chip.key, kind: chip.kind === 'warn' ? 'warn' : 'info', title: chip.kind === 'warn' ? chip.line : ready ? `Nenuco ${version} is ready to install` : `Nenuco ${version} is out`,
+    text: `${now ? `You have ${now}. ` : ''}${chip.kind === 'warn' ? chip.tip : ready ? androidApp ? 'Press Install; your phone asks once more. Your decks and settings are kept.' : 'Press Install. This window comes back by itself in about a minute. Your decks, results and settings stay.' : `The update is free and keeps your decks, results and settings.${manual ? ' It opens the download page.' : ''}`}`,
     actions: chip.actions };
 }
 function drawNotices() {
@@ -361,19 +369,19 @@ function render(st) {
     const k = 'app:' + v + (app.state === 'ready' ? ':ready' : '');
     if (app.state === 'downloading') {
       const pct = app.total ? Math.round(100 * app.done / app.total) : 0;
-      items.push({ key: 'app-dl', line: `Downloading ${v}… ${pct}%`, tip: `Downloading Proliferate ${v}`, pct });
+      items.push({ key: 'app-dl', line: `Downloading ${v}… ${pct}%`, tip: `Downloading Nenuco ${v}`, pct });
     } else if (!done.includes(k)) {
       if (app.state === 'ready') {
-        items.push({ key: k, kind: 'good', line: `Proliferate ${v} is ready`, tip: `Proliferate ${v} is downloaded. Press Restart to install it: closing and opening Proliferate yourself doesn't. Decks, results and settings are kept.`,
-          actions: [{ label: androidApp ? 'Install' : 'Restart', run: async () => { await applyUpdate(v); poll(); } }, { label: "What's new", run: () => showNotes(app.latest) }, later(k)] });
+        items.push({ key: k, kind: 'good', line: `Nenuco ${v} is ready`, tip: `Nenuco ${v} is downloaded. Press Install. Decks, results and settings are kept.`,
+          actions: [{ label: 'Install', run: async () => { await installUpdate(v); poll(); } }, { label: "What's new", run: () => showNotes(app.latest) }, later(k)] });
       } else if (app.state === 'verified') {
-        items.push({ key: k, line: `Proliferate ${v} downloaded`, tip: `Proliferate ${v} was downloaded and verified. ${app.message || ''}`, actions: [later(k)] });
+        items.push({ key: k, line: `Nenuco ${v} downloaded`, tip: `Nenuco ${v} was downloaded and verified. ${app.message || ''}`, actions: [later(k)] });
       } else if (app.state === 'error') {
-        items.push({ key: k, kind: 'warn', line: `${v} could not download`, tip: `Proliferate ${v} could not be downloaded. ${app.message || ''}`,
-          actions: [{ label: 'Try again', run: async () => { await downloadUpdate(); poll(); } }, later(k)] });
+        items.push({ key: k, kind: 'warn', line: `${v} could not download`, tip: `Nenuco ${v} could not be downloaded. ${app.message || ''}`,
+          actions: [{ label: 'Try again', run: async () => { setTimeout(poll, 1500); await installUpdate(v); poll(); } }, later(k)] });
       } else {
-        items.push({ key: k, line: `Proliferate ${v} is available`, tip: `A new version of Proliferate (${v}) is available${st.manual ? '' : `; it ${updateSpace(app).text}`}.`,
-          actions: [{ label: 'Download', run: async () => { await downloadUpdate(); poll(); } }, { label: "What's new", run: () => showNotes(app.latest) }, later(k)] });
+        items.push({ key: k, line: `Nenuco ${v} is available`, tip: `A new version of Nenuco (${v}) is available${st.manual ? '' : `; it ${updateSpace(app).text}`}.`,
+          actions: [{ label: st.manual ? 'Download' : 'Install', run: async () => { if (st.manual) await downloadUpdate(); else { setTimeout(poll, 1500); await installUpdate(v); } poll(); } }, { label: "What's new", run: () => showNotes(app.latest) }, later(k)] });
       }
     }
   }
@@ -385,7 +393,7 @@ function render(st) {
   } else if (cards.pendingRestart && cards.pendingCommit && !cards.goesLive) {   // 0.7.5: goesLive = in by themselves as soon as no game is on: nothing to press, so nothing to say
     const k = 'cards-restart:' + cards.pendingCommit;
     const n = cards.pendingNewCards || cards.pendingCards || 0;
-    if (!done.includes(k)) items.push({ key: k, kind: 'good', line: cards.autoInstall && !cards.inUseAsLooseFiles ? 'New cards are ready' : 'New cards ready at the next start', tip: `Installed ${plural(n, cards.pendingNewCards ? 'new card' : 'card')}. ${cards.autoInstall ? 'They go in by themselves when you take a break, or at the next start.' : 'Restart Proliferate to use them; the cards go in as it starts.'}`, actions: [{ label: 'Restart now', run: restartApp }, ok(k)] });
+    if (!done.includes(k)) items.push({ key: k, kind: 'good', line: cards.autoInstall && !cards.inUseAsLooseFiles ? 'New cards are ready' : 'New cards ready at the next start', tip: `Installed ${plural(n, cards.pendingNewCards ? 'new card' : 'card')}. ${cards.autoInstall ? 'They go in by themselves when you take a break, or at the next start.' : 'Restart Nenuco to use them; the cards go in as it starts.'}`, actions: [{ label: 'Restart now', run: restartApp }, ok(k)] });
   } else if (failedCardsKey(cards.job) && !done.includes(failedCardsKey(cards.job))) {
     // 0.3.3: the offer simply came back, and nothing said why. "Later" hides this failure only; the offer is there again then
     const k = failedCardsKey(cards.job), why = cardFailText(cards.job.error);
@@ -416,7 +424,7 @@ function render(st) {
   // 0.3.3 (hunt): how the last update went keeps its own chip: folded into "2 updates" it was never read, and never went away
   const result = items.filter(n => n.result), rest = items.filter(n => !n.result && !(appNotice && n === chip && onHome()));
   const shown = away ? [] : [...result, ...(rest.length > 1
-    ? [{ key: 'many:' + rest.map(n => n.key).join(','), line: /^app/.test(rest[0].key) && v ? `Proliferate ${v}, and card updates` : `${rest.length} updates`, tip: rest.map(n => n.line).join(' · '),
+    ? [{ key: 'many:' + rest.map(n => n.key).join(','), line: /^app/.test(rest[0].key) && v ? `Nenuco ${v}, and card updates` : `${rest.length} updates`, tip: rest.map(n => n.line).join(' · '),
       actions: [{ label: 'Open Settings', run: () => { location.hash = '#/settings'; } }] }]
     : rest)];
   const sig = shown.map(n => n.key + '|' + n.line).join(',');
@@ -478,9 +486,9 @@ export function mountAppUpdates(el) {
     const state = notSetUp ? 'Updates not set up yet.' : (app.message || '');
     const btn = [];
     if (!st.store) btn.push(`<button class="btn" id="auCheck" ${notSetUp || app.state === 'checking' || app.state === 'downloading' ? 'disabled' : ''}>${icon('search', 'sm')} Check now</button>`);
-    if (v && app.state === 'available') btn.push(`<button class="btn primary" id="auDownload">${icon('import', 'sm')} ${st.manual ? 'Get' : 'Download'} ${esc(v)}</button>`);
+    if (v && app.state === 'available') btn.push(`<button class="btn primary" id="auDownload">${icon('import', 'sm')} ${st.manual ? 'Get' : 'Install'} ${esc(v)}</button>`);
     if (v && app.state === 'error') btn.push(`<button class="btn primary" id="auDownload">Try again</button>`);
-    if (app.canApply) btn.push(`<button class="btn primary" id="auApply">${androidApp ? 'Install' : 'Restart to update'}</button>`);
+    if (app.canApply) btn.push(`<button class="btn primary" id="auApply">Install</button>`);
     if (v && ['available', 'ready', 'verified', 'downloading', 'error'].includes(app.state)) btn.push(`<button class="btn" id="auNotes">What's new</button>`);
     const pct = app.state === 'downloading' && app.total ? Math.round(100 * app.done / app.total) : null;
     const res = updateResult(app), space = updateSpace(app);   // 0.3.3 (hunt)
@@ -488,18 +496,18 @@ export function mountAppUpdates(el) {
       ? `<br><span class="small${space.short ? '' : ' dim'}"${space.short ? ' style="color:var(--bad)"' : ''}>The update ${space.text}${space.short ? `; this ${androidApp ? 'phone' : 'drive'} has ${space.freeText}` : ` on this ${androidApp ? 'phone' : 'drive'}`}.</span>` : '';
     el.innerHTML = `
       ${res ? `<div class="notice ${res.ok ? 'good' : 'bad'}" role="status" style="margin:4px 0 10px">${icon(res.ok ? 'check' : 'warn')}<div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(res.title)}</b><div class="small">${esc(res.text)}</div></div><button type="button" class="btn sm" id="auResultOk">OK</button></div>` : ''}
-      <div class="set-row"><div class="lbl"><b>Version</b><span>Proliferate ${esc(st.version)} · ${esc(st.channel)} channel${st.packaged || androidApp ? '' : ' · running from the project'}</span></div></div>
+      <div class="set-row"><div class="lbl"><b>Version</b><span>Nenuco ${esc(st.version)} · ${esc(st.channel)} channel${st.packaged || androidApp ? '' : ' · running from the project'}</span></div></div>
       <div class="set-row"><div class="lbl"><b>Updates</b><span>${esc(state)}${app.lastCheck ? ` <span class="dim">Last checked ${esc(day(app.lastCheck))}.</span>` : ''}${room}
         ${notSetUp && st.notConfiguredReason ? `<br><span class="dim small">${esc(st.notConfiguredReason)}</span>` : ''}
-        ${app.state === 'notAvailable' ? `<br><span class="dim small">Nothing has been released for everyone yet.${st.releasesPage ? '' : ' Proliferate keeps looking once a day.'}</span>` : ''}</span></div>
+        ${app.state === 'notAvailable' ? `<br><span class="dim small">Nothing has been released for everyone yet.${st.releasesPage ? '' : ' Nenuco keeps looking once a day.'}</span>` : ''}</span></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end">${btn.join('')}</div></div>
       ${pct !== null ? `<div style="padding:0 0 12px"><div class="progress" role="progressbar" aria-label="Download progress"><div class="fill" style="width:${pct}%"></div></div><div class="small dim" style="margin-top:6px">${pct}%</div></div>` : ''}
-      ${st.releasesPage && !st.store && !st.manual ? /* R17 finish: how often is said here only (the line above repeated it) */ `<p class="small dim">Releases page: <code>${esc(st.releasesPage)}</code>. Proliferate checks once a day; downloads are verified (SHA-256 + signature) before anything is installed, and the previous version is kept.</p>` : ''}`;
+      ${st.releasesPage && !st.store && !st.manual ? /* R17 finish: how often is said here only (the line above repeated it) */ `<p class="small dim">Releases page: <code>${esc(st.releasesPage)}</code>. Nenuco checks once a day; downloads are verified (SHA-256 + signature) before anything is installed. The old version is removed once the new one works.</p>` : ''}`;
     const $ = s => el.querySelector(s);
     if ($('#auResultOk')) $('#auResultOk').onclick = () => { dismiss(res.key); refresh(); };
     if ($('#auCheck')) $('#auCheck').onclick = async () => { await post('/api/update/check', { what: 'app' }); toast('Checking for a new version…'); setTimeout(refresh, 1200); setTimeout(refresh, 4000); };
-    if ($('#auDownload')) $('#auDownload').onclick = async () => { await downloadUpdate(); refresh(); };
-    if ($('#auApply')) $('#auApply').onclick = async () => { await applyUpdate(v); refresh(); };   // 0.3.3: a newer version may have come out meanwhile ("ready" goes back to "available")
+    if ($('#auDownload')) $('#auDownload').onclick = async () => { if (st.manual) await downloadUpdate(); else { setTimeout(refresh, 1500); await installUpdate(v); } refresh(); };
+    if ($('#auApply')) $('#auApply').onclick = async () => { await installUpdate(v); refresh(); };   // 0.3.3: a newer version may have come out meanwhile ("ready" goes back to "available")
     if ($('#auNotes')) $('#auNotes').onclick = () => showNotes(app.latest);
     return app.state === 'downloading' || app.state === 'checking';
   };
@@ -529,7 +537,7 @@ export async function mountAutoCards(input) {
     try {
       const r = await post('/api/update/settings', { autoInstallCards: input.checked });
       if (r.ok === false) throw new Error(r.error);
-      toast(input.checked ? 'New cards install by themselves, also while Proliferate is open.' : 'You will be asked before new cards install.', 'good');
+      toast(input.checked ? 'New cards install by themselves, also while Nenuco is open.' : 'You will be asked before new cards install.', 'good');
     } catch (e) { toast(e.message, 'bad'); input.checked = !input.checked; }
   };
 }

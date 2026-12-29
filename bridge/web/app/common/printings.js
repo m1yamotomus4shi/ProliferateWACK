@@ -207,3 +207,20 @@ export async function pickPrinting(card) {
     want.forEach(p => asked.delete(idOf(p)));
   }
 }
+
+/**
+ * The art of a deck that is no list yet (the Deck Builder). list = [{name, set, number, finish}], at = the first card; one = only that card,
+ * else the next one follows until the window is closed. pick(card, {print: {set, number}, foil: {finish} | null}) puts it into the deck.
+ * Answers how many cards got another picture.
+ */
+export async function openPrintings(list, at, { one = false, pick }) {
+  let n = 0;
+  for (let i = at; i < list.length; i++) {
+    const c = list[i], r = await pickPrinting({ name: c.name, count: 1, print: c.set ? { set: c.set, collectorNumber: c.number } : null, foil: !!c.finish });
+    if (!r) break;
+    n++;
+    if (!r.proxy) await pick(c, { print: { set: r.set, number: r.number }, foil: r.finish ? { finish: r.finish } : null });
+    if (one) break;
+  }
+  return n;
+}

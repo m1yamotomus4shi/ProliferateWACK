@@ -336,7 +336,7 @@ export function renderTest(body, ctx) {
 
   let missed = 0;   // status calls in a row without an answer
   const ANSWER_MS = 15000;
-  const NO_ANSWER = 'Proliferate is not answering right now; this screen keeps asking. If it stays like this, close Proliferate, wait two minutes and open it again.';
+  const NO_ANSWER = 'Nenuco is not answering right now; this screen keeps asking. If it stays like this, close Nenuco, wait two minutes and open it again.';
   async function poll(initial = false) {
     clearTimeout(timer);
     let s;
@@ -465,7 +465,7 @@ export function renderTest(body, ctx) {
     const secs = s.ms != null ? s.ms / 1000 : s.seconds;
     set('[data-line]', `${s.done} of ${nGames(s.total)} · ${fmtClock(secs)} elapsed${left != null ? ` · ${left}` : ''}.`);
     set('[data-hint]', stopping ? 'Games already being played are being stopped; finished games keep their results.'
-      : 'You can leave this screen; the test keeps running. Closing Proliferate stops it and saves the finished games.');
+      : 'You can leave this screen; the test keeps running. Closing Nenuco stops it and saves the finished games.');
     const cancel = p.querySelector('[data-cancel]');
     if (stopping) cancel.disabled = true;
     else if (!cancel.dataset.busy) cancel.disabled = false;
@@ -477,7 +477,7 @@ export function renderTest(body, ctx) {
 
 /** 0.3.3: a run that did not play all its games says so in Past runs ("" = complete, or saved before 0.3.3). */
 export function pastState(run) {
-  const s = { cancelled: 'stopped early', error: 'stopped by an error', unfinished: 'unfinished: Proliferate closed during it', running: 'running now' }[run.status] || '';
+  const s = { cancelled: 'stopped early', error: 'stopped by an error', unfinished: 'unfinished: Nenuco closed during it', running: 'running now' }[run.status] || '';
   return s || (run.kind !== 'tournament' && run.partial ? 'stopped early' : '');
 }
 /** "60 games", or "10 of 60 games" for a run that did not get to its end. */

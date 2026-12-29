@@ -113,7 +113,7 @@ function titleFor(d) {
   if (/\bsearch|from your library/i.test(p)) return 'Search your library';
   if (/\breveal/i.test(p)) return 'Reveal';
   if (/\bchoose a source\b/i.test(p)) return 'Choose a source';
-  if (/\bproliferate\b/i.test(p)) return 'Proliferate';
+  if (/\bproliferate\b/i.test(p)) return 'Nenuco';
   if (/\boptional costs?\b/i.test(p)) return 'Optional costs';
   if (/\bchoose an? (player|opponent)\b/i.test(p)) { const w = RegExp.$1.toLowerCase(); return `Choose ${w === 'opponent' ? 'an' : 'a'} ${w}`; }
   return null;

@@ -267,7 +267,7 @@ public final class Release {
         String d = System.getProperty("proliferate.data", System.getenv("PROLIFERATE_DATA_DIR"));
         if (d != null && !d.isBlank()) return Path.of(d).toAbsolutePath();
         String local = System.getenv("LOCALAPPDATA");
-        if (local != null && !local.isBlank()) return Path.of(local, "Proliferate");
+        if (local != null && !local.isBlank()) return Path.of(local, "Proliferate");   // (the name of before: everybody's settings are there)
         // 2026-12-20 Mac app: the Mac's place for app data (window profile, card data copy, logs, update state)
         // (os.name read here, not Platform.MAC: the Updater runs with bridge.jar alone, without Forge's classes)
         if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac")) return Path.of(System.getProperty("user.home"), "Library", "Application Support", "Proliferate");

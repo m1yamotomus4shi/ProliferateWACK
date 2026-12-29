@@ -27,8 +27,8 @@ export function versionProblem(hostProtocol, hostApp) {
   if (p === PROTOCOL) return '';
   const v = hostApp ? ` (${hostApp})` : '';
   return p > PROTOCOL
-    ? `Your host's Proliferate${v} is newer than yours, so you can't play together. Update Proliferate, then join again.`
-    : `Your host's Proliferate${v} is older than yours, so you can't play together. Ask your host to update, then join again.`;
+    ? `Your host's Nenuco${v} is newer than yours, so you can't play together. Update Nenuco, then join again.`
+    : `Your host's Nenuco${v} is older than yours, so you can't play together. Ask your host to update, then join again.`;
 }
 
 /**
@@ -96,7 +96,7 @@ export function connectLobby(url, { room, name, key = '', app = '', watch = fals
           // R15 live-friends (M3): a host with another protocol can't play with us: say so plainly, no reconnects
           const problem = versionProblem(m.protocol, m.app);
           if (problem) { closed = true; clearTimeout(timer); try { my.close(); } catch { /* gone */ } call('onGone', problem, 'version'); break; }
-          if (app && m.app && m.app !== app && !warned) { warned = true; call('onNotice', `Your host has Proliferate ${m.app}, you have ${app}. You can play together; if anything looks odd, both update.`); }
+          if (app && m.app && m.app !== app && !warned) { warned = true; call('onNotice', `Your host has Nenuco ${m.app}, you have ${app}. You can play together; if anything looks odd, both update.`); }
           opened = true; lastOk = Date.now(); retry = 0; if (m.key) lobbyKey = m.key; if (m.watchers) watch = !!m.watching; call('onStatus', 'open'); call('onLobby', m); live = my; sendDeck(); if (m.music) call('onMusic', m.music); lobbyLook(m.looks, send, m.faces); proxyRoom(m.proxies); break;
         }
         case 'rtt': send({ type: 'rtt', n: m.n }); break;   // fork: the host measures the connection

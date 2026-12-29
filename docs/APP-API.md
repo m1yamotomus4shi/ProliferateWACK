@@ -590,7 +590,8 @@ there `mtgar.bridge.Updater` is started, and this server ends 0.8 s later (any g
 the server and the launcher to exit. It moves app/, runtime/, home/, Proliferate.exe, README.txt and LICENSE-GPL3.txt
 into `previous-version/` and the new ones into place, then copies user data from the old home/ (logs, anything not
 in the new version). The new release's `forge-run/res` (cards) wins, and the old card-update state is left behind.
-Then it starts the new Proliferate.exe and waits until it answers. If the install or that first start fails, it puts
+Then it starts the new Proliferate.exe and waits until it answers; `previous-version/` is deleted then. The app's open
+window comes back by itself, so no second one is opened. If the install or that first start fails, it puts
 the previous version back and starts it. Errors: not packaged, nothing ready, folder not writable, incomplete install.
 
 ### POST /api/update/settings   `{"autoInstallCards": true}`

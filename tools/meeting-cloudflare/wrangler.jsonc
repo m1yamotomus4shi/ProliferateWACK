@@ -1,0 +1,14 @@
+{
+  // Nenuco's meeting point: friends list, invites, open tables. How to put it online: README.md. It fits the free plan.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nenuco",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,        // its address: https://nenuco.<your name at Cloudflare>.workers.dev
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "send_metrics": false,
+  "observability": { "enabled": false },   // no logs of requests
+  "vars": { "LOCATION": "enam" }           // where it lives: enam = eastern North America, sam = South America, weur = western Europe
+}

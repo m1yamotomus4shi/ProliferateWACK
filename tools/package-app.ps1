@@ -87,9 +87,9 @@ Write-Host "== 3/6 Java runtime (jlink, keeps bin\java.exe for the server proces
 if ($LASTEXITCODE) { throw "jlink failed" }
 
 Write-Host "== 4/6 jpackage app image"
-& "$jdk\bin\jpackage.exe" --type app-image --name Proliferate --app-version $appVersion --vendor "Proliferate (fan project)" `
+& "$jdk\bin\jpackage.exe" --type app-image --name Proliferate --app-version $appVersion --vendor "Nenuco The Gathering (fan project)" `
     --input "$stage\lib" --main-jar bridge.jar --main-class mtgar.bridge.ProliferateMain --runtime-image "$stage\runtime" `
-    --java-options "-Xmx512m" --icon (Join-Path $root "tools/assets/brand/proliferate-bloom.ico") --dest $dist
+    --java-options "-Xmx512m" --icon (Join-Path $root "tools/assets/brand/nenuco.ico") --dest $dist
 if ($LASTEXITCODE) { throw "jpackage failed" }
 
 Write-Host "== 5/6 app content (web pages, Forge resources, starter decks, licenses)"
@@ -131,19 +131,19 @@ $forgeCommit = (Get-Content (Join-Path $root "engine\FORGE_COMMIT") -Raw).Trim()
 # 2026-12-18 final QA (7): online rooms are named only in the friends build (the public build has no online play)
 $onlineNote = if ($Friends) { ", online rooms (only when you host or join one)" } else { "" }
 @"
-Proliferate $Version - free, unofficial fan-made card game table (rules engine: Forge, GPL-3.0).
+Nenuco $Version - free, unofficial fan-made card game table (rules engine: Forge, GPL-3.0).
 Original Proliferate by Smiles. Copyright (C) 2026 Smiles; credits and the attribution term: NOTICE.txt.
 Double-click Proliferate.exe. The first start reads the card database (up to a minute).
-$(if ($Store) { "Installed from the Microsoft Store." } else { 'Windows may say "Windows protected your PC" (the app is not code-signed): click More info > Run anyway.' + "`nIf nothing happens at all: move this folder to a plain path such as C:\Proliferate (Windows cannot start it from a folder`nwhose name has a semicolon, or letters your Windows language does not use, for example inside some user folders)." })
+$(if ($Store) { "Installed from the Microsoft Store." } else { 'Windows may say "Windows protected your PC" (the app is not code-signed): click More info > Run anyway.' + "`nIf nothing happens at all: move this folder to a plain path such as C:\Nenuco (Windows cannot start it from a folder`nwhose name has a semicolon, or letters your Windows language does not use, for example inside some user folders)." })
 Your decks: Documents\Proliferate\decks   Test reports: Documents\Proliferate\results   Logs: home\logs
 (or %LOCALAPPDATA%\Proliferate\logs if this folder is read-only). If it does not start, a message shows the log.
-$(if ($Store) { "Updates: the Microsoft Store installs new versions; Proliferate checks for new cards by itself (Settings > Card updates)." } else { "Updates: Proliferate checks for new versions and new cards by itself (Settings > App updates / Card updates).`nThe previous version is kept in previous-version\ after an update.`nUpdating by hand: close every Proliferate window, wait half a minute, then unzip the new version`nto the same place as before and let Windows replace the files.`nIf you had added new cards, install them once more." })
+$(if ($Store) { "Updates: the Microsoft Store installs new versions; Nenuco checks for new cards by itself (Settings > Card updates)." } else { "Updates: Nenuco checks for new versions and new cards by itself (Settings > App updates / Card updates).`nThe old version is removed once the new one works.`nUpdating by hand: close every Nenuco window, wait half a minute, then unzip the new version`nto the same place as before and let Windows replace the files.`nIf you had added new cards, install them once more." })
 Upgrading from Stackwise: your old Documents\Stackwise folder is copied (not moved) to Documents\Proliferate.
-Proliferate is a free, unofficial fan project. It is not approved or endorsed by Wizards of the Coast.
+Nenuco is a free, unofficial fan project. It is not approved or endorsed by Wizards of the Coast.
 Portions of the materials used are property of Wizards of the Coast. (c)Wizards of the Coast LLC.
 Card images are loaded from Scryfall at runtime and are not included.
 Licence: GNU GPL v3 (LICENSE-GPL3.txt). Bundled components and their licences: THIRD-PARTY-NOTICES.txt.
-Source code of this version (Proliferate and its changes to Forge in engine/patches): https://github.com/$repo
+Source code of this version (Nenuco and its changes to Forge in engine/patches): https://github.com/$repo
 (tag v$Version). Forge: https://github.com/Card-Forge/forge at commit $forgeCommit.
 Privacy: no account, no tracking. Network use: card images/prices (Scryfall), update checks (GitHub), optional deck
 insights (Commander Spellbook, only when switched on)$onlineNote.

@@ -442,6 +442,28 @@ Test: `java bridge/Launcher.java test gameCode` (`MEET_REAL=1` uses ntfy.sh itse
 **Copy decks** (`DeckCopy.java`, `common/deckcopy.js`) uses the same service and encryption with a code of its own: the
 device that gets the decks sends `{k:"d", id, c:offer}`, and the decks go directly over a data channel. No UPnP or open port.
 
+## Games through the meeting point (fork, 0.8.5)
+
+In a build with `meeting=` in `release.properties`, a game code first tries the meeting point (`tools/meeting-cloudflare`,
+`tables.js`): the host keeps one WebSocket to it while the room is open, each friend has one, and it passes text between them.
+Only when that fails does `Meet` introduce the players for a direct connection. People from the open list never take that second
+way (`stranger` in `POST /api/online/meet/join`; the host refuses direct offers once a room was on the list).
+
+`Tunnel.java` is the connection. `P2p` sees one more `Rtc.Peer`, so sockets, limits and the friends' port are the same.
+
+- **Keys.** PBKDF2 of the game code (as in `Meet`) gives, by HMAC, the room number for the meeting point and a key both sides
+  prove themselves with. Friend and host swap fresh P-256 keys sealed with it, the host's bound to the friend's. Each direction then has an
+  AES-256-GCM key of its own and counts its records: one that is changed, repeated, left out or moved ends the connection. The
+  keys can't be worked out later, not even with the game code.
+- **Bundles.** What is said within 30 ms goes out together, for all friends in one message, because the free plan counts messages.
+- **The host's room** belongs to a random key of the host's app, so nobody else can take it while the host is there.
+
+Whoever has the game code can join, as before. The meeting point sees addresses, times and sizes. One program object serves every
+game: the free plan pays for one that is awake all day.
+
+Tests: `tunnelSecrets` (a dishonest meeting point), `tunnelRoom` (a whole game, and the meeting point restarts), `tunnelBroken`
+(no meeting point), `test/tables.test.mjs`.
+
 ## Continue a game (fork)
 
 The host's app writes a friends' game to `friends-game.json` (next to `records.json`) at every upkeep: the room (codes, seat
@@ -512,3 +534,20 @@ replaces it, and a game played to its end removes it. Stopping a game or closing
 While a room is open the host sends each friend `{"type":"rtt","n":7}` every 2.5 s; the lobby page answers with the same
 message. The middle of the last five times is `ms` in the seat list: under 150 ms good, under 400 OK, else slow. The lobby is
 sent again only when that grade changes. An older friend's app doesn't answer, and nothing is shown. Test: `connectionCheck`.
+
+## Friends list and open tables
+
+Shown only in a build with `meeting=` in `release.properties` (how to get that address: `tools/meeting-cloudflare/README.md`).
+
+| Part | File |
+| --- | --- |
+| The list on this PC, requests, invites, who knocks | `bridge/src/mtgar/bridge/Friends.java` (data: `friends/` in the app's data folder) |
+| Room side: invite, open table, let in | `OnlineHost.friendsApi`, `syncTable`; `/api/online/friends`, `/api/online/friends/<what>` |
+| The page, and the same in the host's room | `bridge/web/app/views/friends.js` |
+| Notices on every page (`people` in `/api/status`) | `bridge/web/app/common/friendnews.js` |
+| The meeting point | `tools/meeting-cloudflare` |
+| Tests | `FriendsListTests.java`; `npm test` in `tools/meeting-cloudflare` |
+
+A person is a key pair made on the PC; the friend code comes from it, and the app proves at every connection that it has the
+key. An invite or the host's yes brings the game code, then `Meet` connects as usual.
+The list of open tables never shows the game code. Nothing connects before somebody opens the Friends page for the first time.

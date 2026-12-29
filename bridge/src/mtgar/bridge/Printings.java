@@ -60,4 +60,11 @@ final class Printings {
         out.add("printings", a);
         return out;
     }
+
+    /** The printing with the card's own name on it: the usual one of "Eleven, the Mage" is the one that says "Cecily, Haunted Mage". */
+    static PaperCard ownName(PaperCard p) {
+        if (p == null || p.getFunctionalVariant() == null || p.getFunctionalVariant().isEmpty()) return p;
+        for (PaperCard q : FModel.getMagicDb().getCommonCards().getAllCards(p.getName())) if (q.getFunctionalVariant() == null || q.getFunctionalVariant().isEmpty()) return q;
+        return p;
+    }
 }

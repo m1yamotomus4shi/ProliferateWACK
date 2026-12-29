@@ -15,7 +15,8 @@ import forge.deck.Deck;
  * {"text","commanders","name","format"} | {"file"} | {"precon"}.
  *   GET  /api/curve/optimize/styles  -> {"ok","styles":[{"id","label","blurb"}]}
  *   POST /api/curve/optimize/plan    deck + {"style"?, "bracket"?: 2-5, "budget"?: dollars, "lands"?: true (swap lands only,
- *                                    at the deck's own bracket)} -> OptimizerPlan.plan (no network)
+ *                                    at the deck's own bracket), "mine"?: true (cards with a free copy in My Collection
+ *                                    first)} -> OptimizerPlan.plan (no network)
  *   POST /api/curve/optimize/prices  deck + {"style"?, "online": true, "names"?: [..]} -> fetches missing Scryfall prices
  *                                    for the deck and the best candidates (or only "names", at most 150: the plan's
  *                                    unpriced suggestions), 24 h cache -> {"ok","fetched","requests","asked","offline"?,"error"?}
@@ -27,7 +28,23 @@ import forge.deck.Deck;
 final class OptimizerApi {
     private OptimizerApi() {}
 
-    static JsonObject api(HttpCall ex, String path, String method, File myDecks, BracketAnalyzer.Data data, Path dataDir) throws Exception {
+    /** The cards with a free copy (in the bulk or a binder; what lies in an owned deck stays there), lower case, for the collection read last. */
+    private record Free(CollectionState of, java.util.Set<String> names) {}
+    private static volatile Free free;
+
+    /** "Cards I own first": does the player have a free copy of this card? */
+    static java.util.function.Predicate<String> owned(CollectionState s) {
+        Free f = free;
+        if (f == null || f.of != s) {
+            java.util.Set<String> names = new java.util.HashSet<>();
+            s.cards.forEach((n, piles) -> { if (piles.keySet().stream().anyMatch(p -> p.deck() == 0)) { String k = BracketAnalyzer.norm(n); names.add(k); if (k.contains(" // ")) names.add(k.substring(0, k.indexOf(" // "))); } });
+            free = f = new Free(s, names);
+        }
+        java.util.Set<String> names = f.names;
+        return n -> { String k = BracketAnalyzer.norm(n); return names.contains(k) || k.contains(" // ") && names.contains(k.substring(0, k.indexOf(" // "))); };
+    }
+
+    static JsonObject api(HttpCall ex, String path, String method, File myDecks, BracketAnalyzer.Data data, Path dataDir, BuilderApi.Mine mine) throws Exception {
         OptimizerPrices.setDir(dataDir);
         OptimizerOnline.setDir(dataDir);   // R13 insights: spellbook-cache.json, scryfall-*.json.gz next to records.json
         ScryfallBulk.setDir(dataDir);
@@ -68,8 +85,11 @@ final class OptimizerApi {
                 } catch (RuntimeException bad) { return AppServer.error("budget must be a number of dollars (or null for no limit)"); }
                 if (budget != null && (budget.isNaN() || budget.isInfinite())) return AppServer.error("budget out of range");
                 if (budget != null && (budget < 0 || budget > 100000)) return AppServer.error("budget out of range");
-                JsonObject plan = OptimizerPlan.plan(deck, data, style, bracket, budget, names(req, "keep"),
-                        req.has("lands") && req.get("lands").isJsonPrimitive() && req.get("lands").getAsBoolean());   // 0.3.4 (fb-0106): lands only
+                java.util.function.Predicate<String> owned = null;
+                if (yes(req, "mine")) try { owned = owned(mine == null ? new CollectionState() : mine.now()); }
+                catch (java.io.IOException e) { System.err.println("Optimize: collection: " + e); return AppServer.error("I couldn't read your collection just now. Open My Collection once, then try again."); }
+                JsonObject plan = OptimizerPlan.plan(deck, data, style, bracket, budget, names(req, "keep"), names(req, "added"),
+                        yes(req, "lands"), owned);   // 0.3.4 (fb-0106): lands only
                 if (plan.has("text")) plan.addProperty("text", OptimizerPlan.withUnused(plan.get("text").getAsString(), unused));
                 return plan;
             }
@@ -137,6 +157,8 @@ final class OptimizerApi {
             for (com.google.gson.JsonElement e : o.getAsJsonArray(k)) if (out.size() < 150 && e.isJsonPrimitive()) out.add(e.getAsString());
         return out;
     }
+
+    private static boolean yes(JsonObject o, String k) { return o.has(k) && o.get(k).isJsonPrimitive() && o.get(k).getAsBoolean(); }
 
     private static String str(JsonObject o, String k) {
         return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : null;

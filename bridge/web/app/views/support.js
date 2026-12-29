@@ -14,29 +14,29 @@ export function render(view) {
       <div class="cup">${icon('coffee')}</div>
       <h1>Free forever. Powered by coffee.</h1>
       <p>Every feature works without paying, and always will. No accounts, ads, premium tiers or locked features.
-         Tips here support the WACK Version and its developer. They don't go to Smiles, who made the original Proliferate. Thank you!</p>
+         Tips here support Nenuco and its developer. They don't go to Smiles, who made the original Proliferate. Thank you!</p>
       ${kofiSet || ghSet ? `<div class="row" style="justify-content:center;gap:14px">
         ${kofiSet ? `<button class="btn xl primary" data-kofi>${icon('coffee')} Buy me a coffee</button>` : ''}
         ${ghSet ? `<button class="btn ${kofiSet ? 'lg' : 'xl primary'}" data-gh>${icon('heart')} Sponsor on GitHub</button>` : ''}
       </div>
       <p class="small" style="margin:18px auto 0">Links open in your browser.</p>
       <label class="small supporter-toggle" style="display:inline-flex;gap:8px;align-items:center;margin:12px auto 0;cursor:pointer">
-        <input type="checkbox" data-supporter ${nudge.isSupporter() ? 'checked' : ''}> I've supported the WACK Version: no more tip reminders
+        <input type="checkbox" data-supporter ${nudge.isSupporter() ? 'checked' : ''}> I've supported Nenuco: no more tip reminders
       </label>
-      <p class="small supporter-thanks" style="margin:6px auto 0;color:var(--accent)" ${nudge.isSupporter() ? '' : 'hidden'}>♥ Thank you for supporting the WACK Version!</p>`
+      <p class="small supporter-thanks" style="margin:6px auto 0;color:var(--accent)" ${nudge.isSupporter() ? '' : 'hidden'}>♥ Thank you for supporting Nenuco!</p>`
       : `<p class="small" style="margin:18px auto 0"><span class="chip">Coming soon</span> Tipping isn't open yet. Until then, the best help is below.</p>`}
     </section>
 
     <div class="grid ${kofiSet && ghSet ? 'c2' : kofiSet || ghSet ? 'c3' : 'c2'}" style="margin-top:22px"><!-- R15 screens-firstrun: no empty third column with one link -->
-      ${kofiSet ? `<div class="panel"><h3>${icon('coffee', 'sm')} Ko-fi</h3><p class="dim small">One-off tips of any size, sent straight to the developer of the WACK Version.</p></div>` : ''}
+      ${kofiSet ? `<div class="panel"><h3>${icon('coffee', 'sm')} Ko-fi</h3><p class="dim small">One-off tips of any size, sent straight to the developer of Nenuco.</p></div>` : ''}
       ${ghSet ? `<div class="panel" style="margin-top:0"><h3>${icon('heart', 'sm')} GitHub Sponsors</h3><p class="dim small">One-time or monthly support from your GitHub account, for those who prefer it.</p></div>` : ''}
-      <div class="panel" style="margin-top:0"><h3>${icon('heart', 'sm')} Where a tip goes</h3><p class="dim small">The time behind each update of the WACK Version: fixes, new cards and new features.</p></div><!-- 2026-12-17: say plainly what tips pay for -->
+      <div class="panel" style="margin-top:0"><h3>${icon('heart', 'sm')} Where a tip goes</h3><p class="dim small">The time behind each update of Nenuco: fixes, new cards and new features.</p></div><!-- 2026-12-17: say plainly what tips pay for -->
       <div class="panel" style="margin-top:0"><h3>${icon('star', 'sm')} Free ways to help</h3><p class="dim small"><a href="https://github.com/m1yamotomus4shi/ProliferateWACK/issues" target="_blank" rel="noopener">Report bugs</a>, share decks the AI struggles with, star the project, or tell a friend. It all helps.</p><!-- R15 screens-firstrun: say where to report (same repository as common/legal.js) --></div>
     </div>
 
     <section class="panel" style="margin-top:22px">
       <h3>What a tip does — and doesn't do</h3>
-      <p class="dim small">Tips buy nothing: no features, no card data, no priority. Proliferate keeps no record of who donated.
+      <p class="dim small">Tips buy nothing: no features, no card data, no priority. Nenuco keeps no record of who donated.
          Card data and images stay free for everyone, as Scryfall's terms require.</p>
       <div class="divider"></div>
       <div class="legal">${LEGAL_HTML}</div>

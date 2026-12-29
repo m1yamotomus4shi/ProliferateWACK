@@ -1,6 +1,6 @@
 # Security policy
 
-Proliferate: WACK Version is a hobby project, a modified version of [Proliferate](https://github.com/cmiles7888/Proliferate).
+Nenuco The Gathering is a hobby project, a modified version of [Proliferate](https://github.com/cmiles7888/Proliferate).
 Report its problems here, not to the original author. Thank you for helping keep its players safe.
 
 ## Reporting a vulnerability

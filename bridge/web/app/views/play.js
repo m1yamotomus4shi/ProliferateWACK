@@ -16,7 +16,7 @@ import { mountPractice } from './play-practice.js';   // R10 goldfish: Practice 
 import { legalInName, legalInBody, mountLegalIn } from '../common/legalin.js';   // fb-0024
 import { FORMATS, FORMAT_IDS, fullLabel, formatLife, archenemyLife, generatesDecks, mountVariantOptions, variantBody, likelyFormat } from './formats.js';   // R10 formats; 2026-12-18 final QA (P-1): + likelyFormat
 /** 2026-12-18 final QA (P-8): what a screen says when nothing answers (the app shell says the same). */
-const STOPPED = { message: "Proliferate's server has stopped. Close this window and start Proliferate again (or Try again if it was only restarting)." };
+const STOPPED = { message: "Nenuco's server has stopped. Close this window and start Nenuco again (or Try again if it was only restarting)." };
 
 const AVATAR = ['#8cc8f2', '#f39a7c', '#8ccf9a'];
 // R10 value pack: Forge's AI profiles (res/ai/*.ai); the server's /api/ai/styles says which this Forge has.
